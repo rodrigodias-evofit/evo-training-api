@@ -20,7 +20,18 @@ export type ErrorCode =
   | 'THEME_LOW_CONTRAST'
   | 'CONFLICT'
   | 'NOT_IMPLEMENTED'
-  | 'INTERNAL';
+  | 'INTERNAL'
+  // HIST-ET-009 (catálogo), 010 (autorizações) e 011 (ficha do aluno): acrescentados no fim.
+  | 'EXERCISE_NAME_TAKEN'
+  | 'EXERCISE_READONLY'
+  | 'VIDEO_QUERY_INVALID'
+  | 'SUBSTITUTE_INVALID'
+  | 'CONSENT_REQUIRED'
+  | 'CONSENT_TEXT_STALE'
+  | 'FEATURE_DISABLED'
+  | 'CONSENT_TRANSITION_INVALID'
+  | 'MARK_EXERCISE_INVALID'
+  | 'MARK_CONFIRM_REQUIRED';
 // as histórias seguintes acrescentam códigos a esta união e a messages.pt-BR.ts
 
 export class AppError extends Error {

@@ -56,6 +56,52 @@ const pageParams = [
 const auditActions = ['auth.login', 'auth.login_failed', 'auth.logout', 'auth.password_reset', 'user.role_change', 'user.disable', 'link.change', 'invite.create', 'invite.accept', 'week.approve', 'week.change_decision', 'consent.grant', 'consent.decline', 'consent.revoke', 'access.health_read', 'access.photo_view', 'export.request', 'export.download', 'account.erase', 'flag.change', 'authz.denied', 'ai.call', 'team.update']; // src/modules/audit/audit.actions.ts; o teste de contrato confere
 const consentKinds = ['health', 'health_diary', 'meal_ai', 'album', 'album_coach', 'bodyfat'];
 
+// ---- HIST-ET-009, 010 e 011 ------------------------------------------------
+// `details` do erro é sempre uma lista; nestas rotas ela traz um objeto com os campos abaixo (x-details-item).
+const withDetails = (response, item) => ({ ...response, 'x-details-item': item });
+const date = { type: 'string', format: 'date' };
+const lookupCode = { type: 'string', pattern: '^[a-z_]{2,30}$' };
+const uniqueArray = (items, extra = {}) => ({ type: 'array', items, uniqueItems: true, ...extra });
+const exerciseKinds = ['strength', 'gymnastics', 'cardio', 'accessory'];
+const exerciseRegions = ['neck', 'shoulder', 'elbow_wrist', 'upper_back', 'lower_back', 'hip', 'knee', 'ankle_foot'];
+const injuryRegions = [...exerciseRegions, 'other'];
+const consentStateNames = ['never', 'granted', 'declined', 'revoked'];
+const athleteRefParam = {
+  name: 'athleteId',
+  in: 'path',
+  required: true,
+  description: 'UUID do aluno, ou "me" para o próprio aluno. Outro texto devolve 404.',
+  schema: { type: 'string', minLength: 1, maxLength: 64 },
+};
+const pageOf = (item) => obj(['items', 'nextCursor'], { items: { type: 'array', items: ref(item) }, nextCursor: nullable({ type: 'string' }) });
+const exerciseProps = {
+  id: uuid,
+  slug: { type: 'string' },
+  namePt: { type: 'string' },
+  patternCode: { type: 'string' },
+  kind: { type: 'string', enum: exerciseKinds },
+  isTechnique: { type: 'boolean' },
+  highImpact: { type: 'boolean' },
+  stressRegions: { type: 'array', items: { type: 'string', enum: exerciseRegions } },
+  videoQuery: { type: 'string' },
+  equipment: { type: 'array', items: { type: 'string' } },
+  scope: { type: 'string', enum: ['base', 'team'] },
+  archived: { type: 'boolean' },
+};
+const exerciseRequired = Object.keys(exerciseProps);
+const tuple2 = { type: 'array', prefixItems: [{ type: 'number' }, { type: 'number' }], minItems: 2, maxItems: 2 };
+const profileUpdateProps = {
+  goal: nullable({ type: 'string', enum: ['strength', 'hypertrophy', 'conditioning', 'weight_loss', 'general'] }),
+  level: nullable({ type: 'string', enum: ['beginner', 'intermediate', 'advanced'] }),
+  daysPerWeek: nullable({ type: 'integer', minimum: 1, maximum: 7 }),
+  minutesPerSession: nullable({ type: 'integer', minimum: 20, maximum: 180 }),
+};
+const profileFields = ['goal', 'level', 'daysPerWeek', 'minutesPerSession'];
+// Dado de saúde: x-health lista as autorizações exigidas; src/contract.rules.spec.ts confere quais rotas a levam.
+const health = { 'x-health': ['health'] };
+const consentRequired = (extra = '') => withDetails(errorResponse(`CONSENT_REQUIRED (falta a autorização health do aluno na versão vigente do texto; o corpo não diz se há lesão) ou FORBIDDEN (${extra}papel ou vínculo não permitem)`), obj(['kinds'], { kinds: { type: 'array', items: { type: 'string', enum: consentKinds } } }));
+const pathExerciseId = { name: 'id', in: 'path', required: true, schema: uuid };
+
 const doc = {
   openapi: '3.1.0',
   info: { title: 'Evo-Training API', version },
@@ -452,6 +498,297 @@ const doc = {
         },
       },
     },
+    // ---- HIST-ET-011: ficha, marcas, lesões (rotas 29 a 36) ----
+    '/v1/athletes/{athleteId}/profile': {
+      get: {
+        operationId: 'getAthleteProfile',
+        summary: 'Ficha do aluno e equipamento (aluno, treinador vinculado ou administrador)',
+        security: bearer,
+        parameters: [athleteRefParam],
+        responses: {
+          200: { description: 'ok; aluno sem ficha recebe campos nulos, complete false e bodyweightOnly true', content: json(ref('AthleteProfile')) },
+          ...authed,
+          403: errorResponse('FORBIDDEN (treinador sem vínculo ativo com o aluno)'),
+          404: errorResponse('NOT_FOUND (aluno inexistente, de outra equipe ou id mal escrito; corpo igual em todos os casos)'),
+          ...common,
+        },
+      },
+      put: {
+        operationId: 'putAthleteProfile',
+        summary: 'Gravar a ficha e trocar a lista de equipamento (não altera showOnBoard)',
+        security: bearer,
+        'x-roles': ['coach'],
+        parameters: [athleteRefParam],
+        requestBody: { required: true, content: json(ref('PutProfileRequest')) },
+        responses: {
+          200: { description: 'ficha gravada', content: json(ref('AthleteProfile')) },
+          400: errorResponse('VALIDATION_FAILED (formato errado: campo fora da faixa ou do enum, equipamento repetido ou mal escrito)'),
+          ...authed,
+          403: errorResponse('FORBIDDEN (administrador e aluno não escrevem a ficha; treinador sem vínculo ativo)'),
+          404: errorResponse('NOT_FOUND (aluno inexistente, de outra equipe ou id mal escrito)'),
+          422: errorResponse('VALIDATION_FAILED (código de equipamento que não existe; nada é gravado)'),
+          ...common,
+        },
+      },
+    },
+    '/v1/athletes/{athleteId}/marks': {
+      get: {
+        operationId: 'listAthleteMarks',
+        summary: 'Marca de 1RM vigente de cada exercício, por nome do exercício',
+        security: bearer,
+        'x-roles': ['athlete', 'coach'],
+        parameters: [athleteRefParam],
+        responses: {
+          200: { description: 'ok', content: json(ref('AthleteMarksResponse')) },
+          ...authed,
+          ...forbidden,
+          404: errorResponse('NOT_FOUND (aluno inexistente, de outra equipe ou id mal escrito)'),
+          ...common,
+        },
+      },
+    },
+    '/v1/athletes/{athleteId}/marks/{exerciseId}': {
+      put: {
+        operationId: 'putAthleteMark',
+        summary: 'Gravar a marca de 1RM de um exercício de força (repetir o mesmo dia corrige o valor)',
+        security: bearer,
+        'x-roles': ['athlete', 'coach'],
+        parameters: [athleteRefParam, pathParam('exerciseId')],
+        requestBody: { required: true, content: json(ref('PutMarkRequest')) },
+        responses: {
+          200: { description: 'marca gravada', content: json(ref('AthleteMark')) },
+          400: errorResponse('VALIDATION_FAILED (formato errado: peso fora de 0 a 999 ou com mais de 2 casas, data mal escrita, exerciseId inválido)'),
+          ...authed,
+          ...forbidden,
+          404: errorResponse('NOT_FOUND (aluno inexistente, de outra equipe ou id mal escrito)'),
+          409: withDetails(errorResponse('MARK_CONFIRM_REQUIRED (acima de 300 kg ou mais de 30% acima da marca anterior; nada é gravado; reenviar com confirmUnusual true)'), obj(['oneRmKg', 'previousKg'], { oneRmKg: { type: 'number' }, previousKg: nullable({ type: 'number' }) })),
+          422: withDetails(errorResponse('MARK_EXERCISE_INVALID (exercício inexistente, arquivado ou que não é de força) ou VALIDATION_FAILED (measuredOn depois de hoje no fuso da equipe)'), obj(['reason'], { reason: { type: 'string', enum: ['not_found', 'archived', 'not_strength'] } })),
+          ...common,
+        },
+      },
+    },
+    '/v1/athletes/{athleteId}/injuries': {
+      get: {
+        operationId: 'listAthleteInjuries',
+        summary: 'Lesões do aluno (dado de saúde; ativas primeiro). O aluno sem a autorização health recebe lista vazia e hiddenByConsent true',
+        security: bearer,
+        'x-roles': ['athlete', 'coach'],
+        ...health,
+        parameters: [athleteRefParam],
+        responses: {
+          200: { description: 'ok', content: json(ref('AthleteInjuriesResponse')) },
+          ...authed,
+          403: consentRequired('administrador nunca lê lesão; '),
+          404: errorResponse('NOT_FOUND (aluno inexistente, de outra equipe ou id mal escrito)'),
+          ...common,
+        },
+      },
+      post: {
+        operationId: 'createAthleteInjury',
+        summary: 'Registrar lesão (região obrigatória; exige a autorização health do aluno)',
+        security: bearer,
+        'x-roles': ['athlete', 'coach'],
+        ...health,
+        parameters: [athleteRefParam],
+        requestBody: { required: true, content: json(ref('CreateInjuryRequest')) },
+        responses: {
+          201: { description: 'lesão registrada', content: json(ref('AthleteInjury')) },
+          400: errorResponse('VALIDATION_FAILED (formato errado: região ausente ou fora da lista, nota com mais de 300 caracteres, data mal escrita)'),
+          ...authed,
+          403: consentRequired('administrador nunca escreve lesão; '),
+          404: errorResponse('NOT_FOUND (aluno inexistente, de outra equipe ou id mal escrito)'),
+          409: errorResponse('CONFLICT (já existe lesão ativa na mesma região e no mesmo padrão)'),
+          422: errorResponse('VALIDATION_FAILED (startedOn depois de hoje no fuso da equipe, ou patternCode que não existe)'),
+          ...common,
+        },
+      },
+    },
+    '/v1/athletes/{athleteId}/injuries/{injuryId}': {
+      patch: {
+        operationId: 'updateAthleteInjury',
+        summary: 'Encerrar a lesão ou mudar a nota (lesão encerrada não reabre)',
+        security: bearer,
+        'x-roles': ['athlete', 'coach'],
+        ...health,
+        parameters: [athleteRefParam, pathParam('injuryId')],
+        requestBody: { required: true, content: json(ref('UpdateInjuryRequest')) },
+        responses: {
+          200: { description: 'lesão atualizada', content: json(ref('AthleteInjury')) },
+          400: errorResponse('VALIDATION_FAILED (formato errado: injuryId inválido, nota com mais de 300 caracteres, data mal escrita)'),
+          ...authed,
+          403: consentRequired('administrador nunca escreve lesão; '),
+          404: errorResponse('NOT_FOUND (aluno ou lesão inexistente, de outro aluno ou de outra equipe)'),
+          422: errorResponse('VALIDATION_FAILED (closedOn antes de startedOn ou depois de hoje; lesão já encerrada; nota alterada em lesão encerrada)'),
+          ...common,
+        },
+      },
+    },
+    '/v1/athletes/me/preferences': {
+      put: {
+        operationId: 'putMyPreferences',
+        summary: 'O aluno escolhe se aparece no quadro da turma (padrão desligado)',
+        security: bearer,
+        'x-roles': ['athlete'],
+        requestBody: { required: true, content: json(ref('PreferencesRequest')) },
+        responses: { ...noContent, ...invalid, ...authed, ...forbidden, ...common },
+      },
+    },
+    // ---- HIST-ET-010: autorizações e chaves gerais (rotas 37, 38, 39 e 104) ----
+    '/v1/consents/texts': {
+      get: {
+        operationId: 'getConsentTexts',
+        summary: 'Texto vigente das seis autorizações',
+        security: bearer,
+        responses: { 200: { description: 'ok; um texto por tipo, na ordem fixa dos tipos', content: json(ref('ConsentTextsResponse')) }, ...authed, ...common },
+      },
+    },
+    '/v1/athletes/me/consents': {
+      get: {
+        operationId: 'listMyConsents',
+        summary: 'Estado das seis autorizações do aluno',
+        security: bearer,
+        'x-roles': ['athlete'],
+        responses: { 200: { description: 'ok; seis itens na ordem fixa dos tipos', content: json(ref('ConsentsResponse')) }, ...authed, ...forbidden, ...common },
+      },
+      post: {
+        operationId: 'decideMyConsent',
+        summary: 'Ativar, recusar ou revogar uma autorização (repetir a mesma decisão devolve o estado sem gravar)',
+        security: bearer,
+        'x-roles': ['athlete'],
+        requestBody: { required: true, content: json(ref('DecideConsentRequest')) },
+        responses: {
+          200: { description: 'estado do tipo depois da decisão', content: json(ref('ConsentStatus')) },
+          ...invalid,
+          ...authed,
+          403: errorResponse('FEATURE_DISABLED (bodyfat com a chave desligada) ou FORBIDDEN (só o aluno decide)'),
+          409: withDetails(errorResponse('CONSENT_TEXT_STALE (textVersion não é a vigente; nada é gravado)'), obj(['currentVersion'], { currentVersion: { type: 'integer' } })),
+          422: errorResponse('CONSENT_TRANSITION_INVALID (por exemplo declined depois de granted, ou revoked sem granted antes) ou VALIDATION_FAILED (eraseData fora de revoked de album, health_diary ou health)'),
+          ...common,
+        },
+      },
+    },
+    '/v1/features': {
+      get: {
+        operationId: 'getFeatures',
+        summary: 'Chaves gerais (iguais para todas as equipes)',
+        security: bearer,
+        responses: { 200: { description: 'ok', content: json(ref('FeaturesResponse')) }, ...authed, ...common },
+      },
+    },
+    // ---- HIST-ET-009: catálogo de exercícios (rotas 40 a 46) ----
+    '/v1/catalog/meta': {
+      get: {
+        operationId: 'getCatalogMeta',
+        summary: 'Equipamentos, padrões, formatos, intenções e tabelas de conversão (igual para todos os papéis)',
+        security: bearer,
+        responses: { 200: { description: 'ok', content: json(ref('CatalogMeta')) }, ...authed, ...common },
+      },
+    },
+    '/v1/catalog/exercises': {
+      get: {
+        operationId: 'listExercises',
+        summary: 'Exercícios da plataforma e da equipe, por nome sem acento e id',
+        security: bearer,
+        parameters: [
+          queryParam('q', { type: 'string', minLength: 1, maxLength: 80 }, 'Parte do nome, sem diferenciar acento nem caixa.'),
+          queryParam('pattern', lookupCode, 'Código do padrão de movimento.'),
+          queryParam('kind', { type: 'string', enum: exerciseKinds }),
+          queryParam('equipment', { type: 'string', minLength: 1, maxLength: 600 }, 'Códigos separados por vírgula; devolve o exercício que exige pelo menos um deles.'),
+          queryParam('includeArchived', { type: 'string', enum: ['true', 'false'] }, 'Padrão false. Só vale para administrador e treinador; do aluno é ignorado.'),
+          ...pageParams,
+        ],
+        responses: {
+          200: { description: 'ok', content: json(ref('ExercisesPage')) },
+          400: errorResponse('VALIDATION_FAILED (formato errado: kind desconhecido, cursor ilegível, limit fora de 1 a 100)'),
+          ...authed,
+          422: errorResponse('VALIDATION_FAILED (código de pattern ou de equipment que não existe)'),
+          ...common,
+        },
+      },
+      post: {
+        operationId: 'createExercise',
+        summary: 'Criar exercício da equipe',
+        security: bearer,
+        'x-roles': ['admin', 'coach'],
+        requestBody: { required: true, content: json(ref('CreateExerciseRequest')) },
+        responses: {
+          201: { description: 'exercício criado', content: json(ref('ExerciseDetail')) },
+          400: errorResponse('VALIDATION_FAILED (formato errado: nome vazio ou longo, stressRegions vazia, repetida ou fora da lista)'),
+          ...authed,
+          ...forbidden,
+          409: errorResponse('EXERCISE_NAME_TAKEN (já existe exercício visível com o mesmo nome)'),
+          422: errorResponse('VIDEO_QUERY_INVALID (consulta de vídeo fora da regra) ou VALIDATION_FAILED (padrão ou equipamento que não existe)'),
+          ...common,
+        },
+      },
+    },
+    '/v1/catalog/exercises/{id}': {
+      get: {
+        operationId: 'getExercise',
+        summary: 'Exercício com os substitutos por equipamento ausente',
+        security: bearer,
+        parameters: [pathExerciseId],
+        responses: {
+          200: { description: 'ok', content: json(ref('ExerciseDetail')) },
+          ...invalid,
+          ...authed,
+          404: errorResponse('NOT_FOUND (exercício inexistente, de outra equipe ou arquivado visto por aluno; corpo igual em todos os casos)'),
+          ...common,
+        },
+      },
+      patch: {
+        operationId: 'updateExercise',
+        summary: 'Editar exercício da equipe (qualquer subconjunto dos campos da criação)',
+        security: bearer,
+        'x-roles': ['admin', 'coach'],
+        parameters: [pathExerciseId],
+        requestBody: { required: true, content: json(ref('UpdateExerciseRequest')) },
+        responses: {
+          200: { description: 'exercício atualizado', content: json(ref('ExerciseDetail')) },
+          ...invalid,
+          ...authed,
+          403: errorResponse('EXERCISE_READONLY (exercício da plataforma) ou FORBIDDEN (o papel do usuário não pode usar esta rota)'),
+          ...notFound('exercício'),
+          409: errorResponse('EXERCISE_NAME_TAKEN (já existe exercício visível com o mesmo nome)'),
+          422: errorResponse('VIDEO_QUERY_INVALID (consulta de vídeo fora da regra) ou VALIDATION_FAILED (padrão ou equipamento que não existe)'),
+          ...common,
+        },
+      },
+      delete: {
+        operationId: 'archiveExercise',
+        summary: 'Arquivar exercício da equipe (repetir também responde 204)',
+        security: bearer,
+        'x-roles': ['admin', 'coach'],
+        parameters: [pathExerciseId],
+        responses: {
+          ...noContent,
+          ...invalid,
+          ...authed,
+          403: errorResponse('EXERCISE_READONLY (exercício da plataforma) ou FORBIDDEN (o papel do usuário não pode usar esta rota)'),
+          ...notFound('exercício'),
+          ...common,
+        },
+      },
+    },
+    '/v1/catalog/exercises/{id}/substitutes': {
+      put: {
+        operationId: 'setExerciseSubstitutes',
+        summary: 'Trocar a lista inteira de substitutos por equipamento ausente (lista vazia apaga todos)',
+        security: bearer,
+        'x-roles': ['admin', 'coach'],
+        parameters: [pathExerciseId],
+        requestBody: { required: true, content: json(ref('SetSubstitutesRequest')) },
+        responses: {
+          200: { description: 'lista gravada', content: json(ref('SubstitutesResponse')) },
+          ...invalid,
+          ...authed,
+          403: errorResponse('EXERCISE_READONLY (exercício da plataforma) ou FORBIDDEN (o papel do usuário não pode usar esta rota)'),
+          ...notFound('exercício'),
+          422: withDetails(errorResponse('SUBSTITUTE_INVALID (um item não serve; nada é gravado)'), obj(['index', 'reason'], { index: { type: 'integer' }, reason: { type: 'string', enum: ['not_required', 'duplicate', 'self', 'not_found', 'requires_missing', 'archived'] } })),
+          ...common,
+        },
+      },
+    },
   },
   components: {
     securitySchemes: {
@@ -620,7 +957,7 @@ const doc = {
         items: { type: 'array', items: ref('AthleteListItem') },
         nextCursor: nullable({ type: 'string' }),
       }),
-      ConsentState: obj(['kind', 'state'], { kind: { type: 'string', enum: consentKinds }, state: { type: 'string' } }),
+      ConsentState: obj(['kind', 'state', 'stale'], { kind: { type: 'string', enum: consentKinds }, state: { type: 'string', enum: consentStateNames }, stale: { type: 'boolean' } }),
       AthleteSummary: obj(['id', 'name', 'email', 'status', 'coach', 'consents'], {
         id: uuid,
         name: { type: 'string' },
@@ -645,6 +982,141 @@ const doc = {
         items: { type: 'array', items: ref('AuditItem') },
         nextCursor: nullable({ type: 'string' }),
       }),
+      // ---- HIST-ET-011 ----
+      AthleteProfile: obj(['athleteId', ...Object.keys(profileUpdateProps), 'showOnBoard', 'equipment', 'complete', 'missing', 'bodyweightOnly'], {
+        athleteId: uuid,
+        ...profileUpdateProps,
+        showOnBoard: { type: 'boolean' },
+        equipment: { type: 'array', items: { type: 'string' } },
+        complete: { type: 'boolean' },
+        missing: { type: 'array', items: { type: 'string', enum: profileFields } },
+        bodyweightOnly: { type: 'boolean' },
+      }),
+      PutProfileRequest: obj([...Object.keys(profileUpdateProps), 'equipment'], {
+        ...profileUpdateProps,
+        equipment: uniqueArray(lookupCode, { maxItems: 17 }),
+      }),
+      AthleteMark: obj(['exerciseId', 'exerciseNamePt', 'oneRmKg', 'measuredOn', 'source'], {
+        exerciseId: uuid,
+        exerciseNamePt: { type: 'string' },
+        oneRmKg: { type: 'number' },
+        measuredOn: date,
+        source: { type: 'string', enum: ['tested', 'estimated'] },
+      }),
+      AthleteMarksResponse: obj(['marks'], { marks: { type: 'array', items: ref('AthleteMark') } }),
+      PutMarkRequest: obj(['oneRmKg', 'measuredOn', 'source'], {
+        oneRmKg: { type: 'number', exclusiveMinimum: 0, maximum: 999, multipleOf: 0.01 },
+        measuredOn: date,
+        source: { type: 'string', enum: ['tested', 'estimated'] },
+        confirmUnusual: { type: 'boolean' },
+      }),
+      AthleteInjury: obj(['id', 'region', 'patternCode', 'note', 'status', 'startedOn', 'closedOn', 'recordedBy'], {
+        id: uuid,
+        region: { type: 'string', enum: injuryRegions },
+        patternCode: nullable({ type: 'string' }),
+        note: nullable({ type: 'string' }),
+        status: { type: 'string', enum: ['active', 'closed'] },
+        startedOn: date,
+        closedOn: nullable(date),
+        recordedBy: uuid,
+      }),
+      AthleteInjuriesResponse: obj(['injuries', 'hiddenByConsent'], {
+        injuries: { type: 'array', items: ref('AthleteInjury') },
+        hiddenByConsent: { type: 'boolean' },
+      }),
+      CreateInjuryRequest: obj(['region', 'startedOn'], {
+        region: { type: 'string', enum: injuryRegions },
+        patternCode: nullable(lookupCode),
+        note: { type: 'string', maxLength: 300 },
+        startedOn: date,
+      }),
+      UpdateInjuryRequest: obj([], {
+        status: { type: 'string', enum: ['closed'] },
+        note: nullable({ type: 'string', maxLength: 300 }),
+        closedOn: date,
+      }),
+      PreferencesRequest: obj(['showOnBoard'], { showOnBoard: { type: 'boolean' } }),
+      // ---- HIST-ET-010 ----
+      ConsentTextsResponse: obj(['texts'], {
+        texts: {
+          type: 'array',
+          items: obj(['kind', 'version', 'bodyPt', 'publishedAt'], {
+            kind: { type: 'string', enum: consentKinds },
+            version: { type: 'integer' },
+            bodyPt: { type: 'string' },
+            publishedAt: dateTime,
+          }),
+        },
+      }),
+      ConsentStatus: obj(['kind', 'state', 'decidedAt', 'textVersion', 'currentTextVersion', 'stale'], {
+        kind: { type: 'string', enum: consentKinds },
+        state: { type: 'string', enum: consentStateNames },
+        decidedAt: nullable(dateTime),
+        textVersion: nullable({ type: 'integer' }),
+        currentTextVersion: { type: 'integer' },
+        stale: { type: 'boolean' },
+      }),
+      ConsentsResponse: obj(['consents'], { consents: { type: 'array', items: ref('ConsentStatus') } }),
+      DecideConsentRequest: obj(['kind', 'textVersion', 'decision'], {
+        kind: { type: 'string', enum: consentKinds },
+        textVersion: { type: 'integer', minimum: 1 },
+        decision: { type: 'string', enum: ['granted', 'declined', 'revoked'] },
+        eraseData: { type: 'boolean' },
+      }),
+      FeaturesResponse: obj(['realPhotoAi', 'bodyFatEstimate'], { realPhotoAi: { type: 'boolean' }, bodyFatEstimate: { type: 'boolean' } }),
+      // ---- HIST-ET-009 ----
+      CatalogMeta: obj(['methodVersion', 'equipment', 'patterns', 'formats', 'conversions', 'intents'], {
+        methodVersion: { type: 'string' },
+        equipment: { type: 'array', items: ref('CatalogCodeName') },
+        patterns: { type: 'array', items: ref('CatalogCodeName') },
+        formats: {
+          type: 'array',
+          items: obj(['code', 'labelPt', 'params'], {
+            code: { type: 'string' },
+            labelPt: { type: 'string' },
+            params: { type: 'array', items: obj(['name', 'min', 'max'], { name: { type: 'string' }, min: { type: 'integer' }, max: { type: 'integer' } }) },
+          }),
+        },
+        conversions: obj(['lbToKg', 'runEquivalents', 'rpePct', 'duToSu'], {
+          lbToKg: { type: 'array', items: obj(['lb', 'kg'], { lb: { type: 'number' }, kg: { type: 'number' } }) },
+          runEquivalents: { type: 'array', items: obj(['runM', 'bikeCal', 'rowM', 'doubleUnders'], { runM: { type: 'number' }, bikeCal: tuple2, rowM: { type: 'number' }, doubleUnders: { type: 'number' } }) },
+          rpePct: { type: 'array', items: obj(['pct', 'rpe'], { pct: { type: 'number' }, rpe: tuple2 }) },
+          duToSu: { type: 'number', const: 2 },
+        }),
+        intents: { type: 'array', items: obj(['code', 'labelPt'], { code: { type: 'string' }, labelPt: { type: 'string' } }) },
+      }),
+      CatalogCodeName: obj(['code', 'namePt'], { code: { type: 'string' }, namePt: { type: 'string' } }),
+      Exercise: obj(exerciseRequired, exerciseProps),
+      ExerciseSubstitute: obj(['missingEquipmentCode', 'substitute'], {
+        missingEquipmentCode: { type: 'string' },
+        substitute: obj(['id', 'slug', 'namePt'], { id: uuid, slug: { type: 'string' }, namePt: { type: 'string' } }),
+      }),
+      ExerciseDetail: obj([...exerciseRequired, 'substitutes'], { ...exerciseProps, substitutes: { type: 'array', items: ref('ExerciseSubstitute') } }),
+      ExercisesPage: pageOf('Exercise'),
+      CreateExerciseRequest: obj(['namePt', 'patternCode', 'kind', 'stressRegions', 'equipment'], {
+        namePt: { type: 'string', minLength: 1, maxLength: 80 },
+        patternCode: lookupCode,
+        kind: { type: 'string', enum: exerciseKinds },
+        stressRegions: uniqueArray({ type: 'string', enum: exerciseRegions }, { minItems: 1, maxItems: 8 }),
+        videoQuery: { type: 'string', minLength: 1, maxLength: 100 },
+        equipment: uniqueArray(lookupCode, { maxItems: 6 }),
+        highImpact: { type: 'boolean', default: false },
+        isTechnique: { type: 'boolean', default: false },
+      }),
+      UpdateExerciseRequest: obj([], {
+        namePt: { type: 'string', minLength: 1, maxLength: 80 },
+        patternCode: lookupCode,
+        kind: { type: 'string', enum: exerciseKinds },
+        stressRegions: uniqueArray({ type: 'string', enum: exerciseRegions }, { minItems: 1, maxItems: 8 }),
+        videoQuery: { type: 'string', minLength: 1, maxLength: 100 },
+        equipment: uniqueArray(lookupCode, { maxItems: 6 }),
+        highImpact: { type: 'boolean' },
+        isTechnique: { type: 'boolean' },
+      }),
+      SetSubstitutesRequest: obj(['substitutes'], {
+        substitutes: { type: 'array', maxItems: 6, items: obj(['missingEquipmentCode', 'substituteId'], { missingEquipmentCode: lookupCode, substituteId: uuid }) },
+      }),
+      SubstitutesResponse: obj(['substitutes'], { substitutes: { type: 'array', items: ref('ExerciseSubstitute') } }),
     },
   },
 };

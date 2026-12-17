@@ -1,6 +1,7 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { cursorSchema, pageLimitSchema } from '../../../../platform/http/index.js';
+import { consentKindSchema, consentStateNameSchema } from '../../../access/index.js';
 
 const coachRefSchema = z.object({ id: z.uuid(), name: z.string() });
 const athleteBase = {
@@ -27,8 +28,9 @@ export const athletesPageSchema = z.object({
 // Rota 28: GET /v1/athletes/:athleteId (aceita "me"; texto que não é UUID nem "me" vira 404 no gate, nunca 400)
 export const athleteRefParamSchema = z.object({ athleteId: z.string().min(1).max(64) });
 export const consentStateSchema = z.object({
-  kind: z.enum(['health', 'health_diary', 'meal_ai', 'album', 'album_coach', 'bodyfat']),
-  state: z.string(), // os valores vêm com a HIST-ET-010; até lá a lista vem vazia
+  kind: consentKindSchema,
+  state: consentStateNameSchema, // lista fechada pela HIST-ET-010 (L-92)
+  stale: z.boolean(), // concedida em texto já substituído; vale como não concedida
 });
 export const athleteSummarySchema = z.object({ ...athleteBase, consents: z.array(consentStateSchema) });
 
