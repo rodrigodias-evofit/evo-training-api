@@ -14,6 +14,7 @@ export interface TestAppOptions {
   logLevel?: 'fatal' | 'info';
   poolMax?: number; // conexões do papel app (padrão 10)
   mailDir?: string; // pasta dos .eml (MAIL_DIR)
+  overrides?: Array<[provide: unknown, value: unknown]>; // troca de provedor, por exemplo [LOG_STREAM, fluxoEmMemoria]
 }
 
 export async function createTestApp(opts: TestAppOptions): Promise<INestApplication> {
@@ -28,7 +29,9 @@ export async function createTestApp(opts: TestAppOptions): Promise<INestApplicat
   if (opts.mailDir) process.env.MAIL_DIR = opts.mailDir;
   process.env.WEB_BASE_URL = 'http://web.exemplo.test';
   process.env.AI_PROVIDER = 'fake';
-  const mod = await Test.createTestingModule({ imports: [AppModule], controllers: opts.controllers ?? [] }).compile();
+  let builder = Test.createTestingModule({ imports: [AppModule], controllers: opts.controllers ?? [] });
+  for (const [provide, value] of opts.overrides ?? []) builder = builder.overrideProvider(provide as never).useValue(value);
+  const mod = await builder.compile();
   const app = mod.createNestApplication<NestExpressApplication>();
   app.useLogger(app.get(Logger)); // como em main.ts: todo log passa pelo filtro de campos do pino
   configureApp(app, { TRUST_PROXY: 'true', CORS_ORIGINS: '' }); // X-Forwarded-For escolhe o IP de cada teste

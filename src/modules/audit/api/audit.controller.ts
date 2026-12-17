@@ -1,15 +1,17 @@
 import { Controller, Get, HttpCode, Query } from '@nestjs/common';
-import { notImplemented } from '../../../platform/errors/index.js';
 import { Roles } from '../../../platform/http/index.js';
+import { AuditQueryService } from '../app/audit-query.service.js';
 import { AuditQueryDto } from './dto/audit.dto.js';
 
-/** Rota 25, só administrador. Corpo na etapa 2 (HIST-ET-007). A consulta não grava auditoria. */
+/** Rota 25, só administrador. A consulta não grava auditoria. */
 @Roles('admin')
 @Controller('v1/team/audit')
 export class AuditController {
+  constructor(private readonly query: AuditQueryService) {}
+
   @Get()
   @HttpCode(200)
   list(@Query() query: AuditQueryDto) {
-    return notImplemented(query);
+    return this.query.list(query);
   }
 }

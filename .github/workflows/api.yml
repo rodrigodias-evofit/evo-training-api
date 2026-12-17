@@ -1,12 +1,17 @@
-# Espelho de scripts/verificar. Copie para .github/workflows/api.yml quando o repositório remoto existir.
+# Os mesmos passos de scripts/verificar, sem a fila `heavy`, que só existe na máquina local.
 name: api
 on:
-  pull_request:
   push:
-    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: api-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   verificar:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:18
@@ -17,8 +22,10 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres -d evo_dev" --health-interval 5s --health-timeout 3s --health-retries 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24.24.0 }
       - run: corepack enable
       - name: Papéis do banco e segredos de teste (descartáveis)
@@ -32,8 +39,8 @@ jobs:
             -v migrator_pw="$EVO_MIGRATOR_PASSWORD" -v app_pw="$EVO_APP_PASSWORD" -v ops_pw="$EVO_OPS_PASSWORD" \
             -f docker/initdb/00-roles.sql
       - run: yarn install --immutable
-      - run: yarn eslint .
       - run: yarn prisma generate
+      - run: yarn eslint .
       - run: yarn tsc --noEmit
       - run: node scripts/check-boundaries.mjs
       - run: node scripts/check-rls.mjs

@@ -94,11 +94,13 @@ describe('entrada hostil responde 400, nunca 500', () => {
     cursor({ at: '+275760-09-13T00:00:00.000Z', id: randomUUID() }),
     cursor({ at: '0000-01-01T00:00:00.000Z', id: randomUUID() }),
     cursor({ at: '2026-01-01T00:00:00.000Z', id: '-'.repeat(36) }),
+    cursor({ at: '2026-01-01', id: randomUUID() }),
+    cursor({ at: '2026-01-01T00:00:00Z', id: randomUUID() }),
     cursor(null),
     cursor([]),
     'nao-e-cursor',
   ];
-  it.each(['/v1/athletes', '/v1/team/users', '/v1/team/invites', '/v1/catalog/exercises'])('cursor adulterado em %s', async (path) => {
+  it.each(['/v1/athletes', '/v1/team/users', '/v1/team/invites', '/v1/team/audit', '/v1/catalog/exercises'])('cursor adulterado em %s', async (path) => {
     for (const c of bad) expect({ c, status: (await get(`${path}?cursor=${c}`)).status }).toEqual({ c, status: 400 });
   });
   it('cursor de um aluno que não existe nesta equipe', async () => {

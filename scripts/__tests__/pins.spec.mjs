@@ -21,7 +21,7 @@ describe('versões fixas', () => {
   it('o ambiente é Node v24.24.0', () => {
     expect(process.version).toBe('v24.24.0');
   });
-  it('contract/VERSION é 0.1.0', () => {
-    expect(readFileSync(new URL('../../contract/VERSION', import.meta.url), 'utf8').trim()).toBe('0.1.0');
+  it('contract/VERSION é igual à versão do package.json', () => {
+    expect(readFileSync(new URL('../../contract/VERSION', import.meta.url), 'utf8').trim()).toBe(JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version);
   });
 });

@@ -72,6 +72,8 @@ export const routeCases: RouteCase[] = [
     // Administrador de outra equipe: o aluno novo é da equipe A, então 404.
     expect: adminsOnly(200, { otherTeamAdmin: 404 }),
   },
+  // Só administrador; a consulta é da equipe do token (o administrador da B vê só a B).
+  { n: 25, contract: 'GET /v1/team/audit', method: 'GET', build: () => ({ path: '/v1/team/audit' }), expect: adminsOnly(200) },
   { n: 27, contract: 'GET /v1/athletes', method: 'GET', build: () => ({ path: '/v1/athletes' }), expect: only(['admin', 'coach', 'adminCoach', 'otherCoach', 'otherTeamAdmin'], 200) },
   // O gate decide: administrador vê todos; treinador vinculado vê o seu; o aluno vê a si; treinador sem vínculo 403; outra equipe 404.
   { n: 28, contract: 'GET /v1/athletes/{athleteId}', method: 'GET', build: (w) => ({ path: `/v1/athletes/${w.athleteId}` }), expect: only(['admin', 'coach', 'athlete', 'adminCoach'], 200, 403, { otherTeamAdmin: 404 }) },
@@ -94,12 +96,10 @@ export const routeCases: RouteCase[] = [
 ];
 
 /**
- * Rotas autenticadas do contrato que ainda respondem 501 (a HIST-ET-007 as implementa). Lista curta e explícita:
- * o spec reprova se uma rota daqui deixar de responder 501 (então ela passa a ter linha na matriz) ou se também estiver em `routeCases`.
+ * Rotas autenticadas do contrato que ainda respondem 501. Vazia desde a HIST-ET-007 (rota 25 implementada).
+ * Uma rota nova que nasça com 501 entra aqui; o spec reprova se ela passar a responder outra coisa sem sair da lista.
  */
-export const pendingUntil007: Array<{ n: number; contract: string; method: string; path: string; as: Persona }> = [
-  { n: 25, contract: 'GET /v1/team/audit', method: 'GET', path: '/v1/team/audit', as: 'admin' },
-];
+export const pendingUntil007: Array<{ n: number; contract: string; method: string; path: string; as: Persona }> = [];
 
 /** Rotas do sprint 2 que ainda respondem 501. Cada história tira as suas daqui e põe na matriz; no fim do sprint a lista some. */
 export const pendingS2: string[] = [

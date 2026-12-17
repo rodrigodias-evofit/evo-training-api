@@ -155,3 +155,6 @@ export async function connect(url: string): Promise<pg.Client> {
   await c.connect();
   return c;
 }
+
+/** Conexão simples no papel global `evo_ops` (sem contexto de equipe), para provar o que esse papel não pode fazer. */
+export const createGlobalRoleClient = (td: TestDatabase): Promise<pg.Client> => connect(td.opsUrl);

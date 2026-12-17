@@ -162,3 +162,50 @@ describe('cruzamento entre equipes, guiado por tenantCol, pk e mode', () => {
     }
   });
 });
+
+describe('audit_log (política própria)', () => {
+  it('como app: UPDATE, DELETE e TRUNCATE falham (privilégio ou gatilho)', async () => {
+    await expect(app.query('UPDATE audit_log SET action = action')).rejects.toMatchObject({ code: '42501' });
+    await expect(app.query('DELETE FROM audit_log')).rejects.toMatchObject({ code: '42501' });
+    await expect(app.query('TRUNCATE audit_log')).rejects.toMatchObject({ code: '42501' });
+  });
+
+  it('a equipe B não lê linhas da A e a A lê as próprias; sem contexto devolve 0', async () => {
+    const ctx = async (tenant: string | null, sql: string, params: unknown[] = []) => {
+      await app.query('BEGIN');
+      try {
+        await app.query(`SELECT set_config('app.tenant_id', $1, true)`, [tenant ?? '']);
+        return (await app.query(sql, params)).rows;
+      } finally {
+        await app.query('ROLLBACK');
+      }
+    };
+    expect((await ctx(teamB.tenantId, 'SELECT 1 FROM audit_log WHERE tenant_id = $1', [teamA.tenantId]))).toHaveLength(0);
+    expect((await ctx(teamA.tenantId, 'SELECT 1 FROM audit_log WHERE tenant_id = $1', [teamA.tenantId])).length).toBeGreaterThan(0);
+    expect(await ctx(null, 'SELECT 1 FROM audit_log')).toHaveLength(0);
+  });
+
+  it('INSERT com o tenant_id da outra equipe falha com 42501, e com o da própria passa', async () => {
+    await app.query('BEGIN');
+    try {
+      await app.query(`SELECT set_config('app.tenant_id', $1, true)`, [teamB.tenantId]);
+      await app.query('SAVEPOINT s');
+      await expect(
+        app.query(`INSERT INTO audit_log (tenant_id, actor_kind, action, meta) VALUES ($1, 'system', 'auth.logout', '{"sessionId":"00000000-0000-4000-8000-000000000000"}')`, [teamA.tenantId]),
+      ).rejects.toMatchObject({ code: '42501' });
+      await app.query('ROLLBACK TO s');
+      const own = await app.query(`INSERT INTO audit_log (tenant_id, actor_kind, action, meta) VALUES ($1, 'system', 'auth.logout', '{"sessionId":"00000000-0000-4000-8000-000000000000"}')`, [teamB.tenantId]);
+      expect(own.rowCount).toBe(1);
+    } finally {
+      await app.query('ROLLBACK');
+    }
+  });
+});
+
+describe('tabelas globais (G): o app só lê', () => {
+  it.each(tableRegistry.filter((t) => t.scope === 'G' && t.mode === 'read').map((t) => [t.name] as const))('%s: sem INSERT, UPDATE nem DELETE para app', async (name) => {
+    const g = await admin.query(`SELECT privilege_type FROM information_schema.role_table_grants WHERE table_name = $1 AND grantee = 'app'`, [name]);
+    const types = g.rows.map((r) => r.privilege_type as string);
+    expect(types.filter((x) => ['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'].includes(x))).toEqual([]);
+  });
+});
