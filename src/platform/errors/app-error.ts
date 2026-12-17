@@ -31,7 +31,10 @@ export type ErrorCode =
   | 'FEATURE_DISABLED'
   | 'CONSENT_TRANSITION_INVALID'
   | 'MARK_EXERCISE_INVALID'
-  | 'MARK_CONFIRM_REQUIRED';
+  | 'MARK_CONFIRM_REQUIRED'
+  // HIST-ET-021 (turmas e WOD)
+  | 'WOD_RULE_VIOLATION'
+  | 'WOD_NOT_EDITABLE';
 // as histórias seguintes acrescentam códigos a esta união e a messages.pt-BR.ts
 
 export class AppError extends Error {

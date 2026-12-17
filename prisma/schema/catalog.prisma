@@ -37,6 +37,8 @@ model Exercise {
   equipment        ExerciseEquipment[]
   substitutes      ExerciseSubstitute[] @relation("SubstituteOwner")
   usedAsSubstitute ExerciseSubstitute[] @relation("SubstituteTarget")
+  wodMovements     WodMovement[]        @relation("MovementExercise")
+  wodMovementsScaled WodMovement[]      @relation("MovementScaledExercise")
 
   @@unique([tenantId, slug], map: "exercises_slug_uq")
   @@unique([tenantId, nameKey], map: "exercises_name_key_uq")

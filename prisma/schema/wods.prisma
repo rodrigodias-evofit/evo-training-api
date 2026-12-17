@@ -1,0 +1,118 @@
+model Cohort {
+  id         String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId   String         @map("tenant_id") @db.Uuid
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime       @default(now()) @map("updated_at") @db.Timestamptz(3)
+  name       String         @db.VarChar(80)
+  nameKey    String         @map("name_key")
+  createdBy  String         @map("created_by") @db.Uuid
+  archivedAt DateTime?      @map("archived_at") @db.Timestamptz(3)
+  creator    User           @relation("CohortCreator", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  members    CohortMember[]
+  wods       Wod[]
+
+  @@unique([tenantId, id])
+  @@map("cohorts")
+}
+
+model CohortMember {
+  tenantId  String   @map("tenant_id") @db.Uuid
+  cohortId  String   @map("cohort_id") @db.Uuid
+  athleteId String   @map("athlete_id") @db.Uuid
+  addedAt   DateTime @default(now()) @map("added_at") @db.Timestamptz(3)
+  cohort    Cohort   @relation(fields: [tenantId, cohortId], references: [tenantId, id], onDelete: Cascade, onUpdate: NoAction)
+  athlete   User     @relation("CohortMemberAthlete", fields: [tenantId, athleteId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([cohortId, athleteId])
+  @@index([athleteId], map: "cohort_members_athlete")
+  @@map("cohort_members")
+}
+
+model Wod {
+  id           String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId     String      @map("tenant_id") @db.Uuid
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime    @default(now()) @map("updated_at") @db.Timestamptz(3)
+  authorId     String      @map("author_id") @db.Uuid
+  cohortId     String?     @map("cohort_id") @db.Uuid
+  title        String      @db.VarChar(80)
+  format       String
+  formatParams Json        @default("{}") @map("format_params")
+  timeCapSec   Int?        @map("time_cap_sec")
+  modality     String
+  pairSplit    String?     @map("pair_split")
+  state        String      @default("draft")
+  publishedAt  DateTime?   @map("published_at") @db.Timestamptz(3)
+  notes        String?     @db.VarChar(300)
+  author       User        @relation("WodAuthor", fields: [tenantId, authorId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  cohort       Cohort?     @relation(fields: [tenantId, cohortId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  blocks       WodBlock[]
+  results      WodResult[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, state, publishedAt(sort: Desc)], map: "wods_state_published")
+  @@map("wods")
+}
+
+model WodBlock {
+  id          String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String        @map("tenant_id") @db.Uuid
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  wodId       String        @map("wod_id") @db.Uuid
+  position    Int           @db.SmallInt
+  title       String?       @db.VarChar(60)
+  description String?       @db.VarChar(200)
+  wod         Wod           @relation(fields: [tenantId, wodId], references: [tenantId, id], onDelete: Cascade, onUpdate: NoAction)
+  movements   WodMovement[]
+
+  @@unique([tenantId, id])
+  @@unique([wodId, position])
+  @@map("wod_blocks")
+}
+
+model WodMovement {
+  id               String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  blockId          String    @map("block_id") @db.Uuid
+  position         Int       @db.SmallInt
+  exerciseId       String    @map("exercise_id") @db.Uuid
+  reps             Int?
+  durationSec      Int?      @map("duration_sec")
+  distanceM        Int?      @map("distance_m")
+  calories         Int?
+  rxText           String?   @map("rx_text") @db.VarChar(60)
+  scaledExerciseId String?   @map("scaled_exercise_id") @db.Uuid
+  scaledText       String?   @map("scaled_text") @db.VarChar(60)
+  block            WodBlock  @relation(fields: [tenantId, blockId], references: [tenantId, id], onDelete: Cascade, onUpdate: NoAction)
+  exercise         Exercise  @relation("MovementExercise", fields: [exerciseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  scaledExercise   Exercise? @relation("MovementScaledExercise", fields: [scaledExerciseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenantId, id])
+  @@unique([blockId, position])
+  @@map("wod_movements")
+}
+
+model WodResult {
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  clientRev   Int       @default(1) @map("client_rev")
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(3)
+  receivedAt  DateTime  @default(now()) @map("received_at") @db.Timestamptz(3)
+  wodId       String    @map("wod_id") @db.Uuid
+  athleteId   String    @map("athlete_id") @db.Uuid
+  scale       String
+  resultKind  String    @map("result_kind")
+  timeMs      Int?      @map("time_ms")
+  rounds      Int?      @db.SmallInt
+  extraReps   Int?      @map("extra_reps") @db.SmallInt
+  loadKg      Decimal?  @map("load_kg") @db.Decimal(5, 1)
+  performedAt DateTime  @map("performed_at") @db.Timestamptz(3)
+  wod         Wod       @relation(fields: [tenantId, wodId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  athlete     User      @relation("WodResultAthlete", fields: [tenantId, athleteId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenantId, id])
+  @@index([wodId, scale, timeMs], map: "wod_results_board")
+  @@map("wod_results")
+}

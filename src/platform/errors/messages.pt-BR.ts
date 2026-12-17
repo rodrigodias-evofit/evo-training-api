@@ -33,4 +33,14 @@ export const messages: Record<ErrorCode, string> = {
   CONSENT_TRANSITION_INVALID: 'Esta mudança de autorização não é possível agora.',
   MARK_EXERCISE_INVALID: 'Escolha um exercício de força do catálogo.',
   MARK_CONFIRM_REQUIRED: 'Este valor está fora do comum. Confirme para salvar.',
+  WOD_RULE_VIOLATION: 'O WOD não segue as regras do formato. Confira os movimentos.',
+  WOD_NOT_EDITABLE: 'Este WOD já foi publicado. Duplique para editar.',
 };
+
+// Textos do rodapé do WOD (HIST-ET-021): divisão por atleta em trio e em dupla.
+export const wodTexts = {
+  perAthlete: (n: number) => `${n} por atleta`,
+  perAthleteNamed: (name: string, n: number) => `${name}: ${n} por atleta`,
+  pairAlternate: 'Dupla: revezam',
+  pairFree: 'Dupla: divisão livre',
+} as const;

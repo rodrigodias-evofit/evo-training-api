@@ -32,4 +32,10 @@ export const tableRegistry: readonly TableEntry[] = [
   { name: 'exercise_substitutes', scope: 'M', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'custom', athleteColumn: null, exporter: null, eraser: null },
   { name: 'equipment_types', scope: 'G', health: false, tenantCol: null, pk: ['code'], mode: 'read', athleteColumn: null, exporter: null, eraser: null },
   { name: 'movement_patterns', scope: 'G', health: false, tenantCol: null, pk: ['code'], mode: 'read', athleteColumn: null, exporter: null, eraser: null },
+  { name: 'cohorts', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: null, exporter: null, eraser: null },
+  { name: 'cohort_members', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['cohort_id', 'athlete_id'], mode: 'crud', athleteColumn: 'athlete_id', exporter: null, eraser: null },
+  { name: 'wods', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: null, exporter: null, eraser: null },
+  { name: 'wod_blocks', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: null, exporter: null, eraser: null },
+  { name: 'wod_movements', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: null, exporter: null, eraser: null },
+  { name: 'wod_results', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: 'athlete_id', exporter: null, eraser: null },
 ];

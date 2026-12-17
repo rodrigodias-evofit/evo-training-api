@@ -23,6 +23,10 @@ model User {
   linksAsCoach     AthleteLink[]     @relation("LinkCoach")
   linksCreated     AthleteLink[]     @relation("LinkCreator")
   exercisesCreated Exercise[]
+  cohortsCreated   Cohort[]          @relation("CohortCreator")
+  cohortMemberships CohortMember[]   @relation("CohortMemberAthlete")
+  wodsAuthored     Wod[]             @relation("WodAuthor")
+  wodResults       WodResult[]       @relation("WodResultAthlete")
 
   @@unique([tenantId, id], map: "users_tenant_id_id_uq")
   @@index([tenantId, status], map: "users_tenant_status_idx")

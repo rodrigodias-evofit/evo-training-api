@@ -122,9 +122,12 @@ describe('coerência com o que já existe', () => {
       'patch /v1/athletes/{athleteId}/injuries/{injuryId} 403',
       'post /v1/athletes/me/consents 409',
       'post /v1/athletes/{athleteId}/injuries 403',
+      'post /v1/wods 422',
+      'post /v1/wods/{wodId}/publish 422',
       'put /v1/athletes/{athleteId}/marks/{exerciseId} 409',
       'put /v1/athletes/{athleteId}/marks/{exerciseId} 422',
       'put /v1/catalog/exercises/{id}/substitutes 422',
+      'put /v1/wods/{wodId} 422',
     ]);
   });
 });
