@@ -28,9 +28,11 @@ describe('migrate-diff-check', () => {
     const d = parseDiff('CREATE UNIQUE INDEX "a_ix" ON "t"("c");\nALTER TABLE "t" ADD CONSTRAINT "t_fk" FOREIGN KEY ("c") REFERENCES "u"("id");');
     expect(d.map((x) => x.name)).toEqual(['a_ix', 't_fk']);
   });
-  it('a lista real do repositório nasce vazia', async () => {
+  it('a lista real do repositório só tem diferenças justificadas, uma entrada por nome', async () => {
     const { readFileSync } = await import('node:fs');
-    expect(JSON.parse(readFileSync(new URL('../migrate-diff.allow.json', import.meta.url), 'utf8'))).toEqual({ allowed: [] });
+    const real = JSON.parse(readFileSync(new URL('../migrate-diff.allow.json', import.meta.url), 'utf8'));
+    expect(real.allowed.map((a) => a.name)).toEqual(['week_versions_ai_fkey']);
+    expect(real.allowed.every((a) => typeof a.reason === 'string' && a.reason.length > 20)).toBe(true);
     expect(evaluate('-- This is an empty migration.\n', { allowed: [] })).toEqual([]);
   });
 });

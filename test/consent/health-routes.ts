@@ -9,6 +9,8 @@ export const healthRoutes: Record<string /* 'GET /v1/...' */, (w: ConsentWorld) 
   'GET /v1/athletes/:athleteId/injuries': (w) => ({ method: 'GET', path: `/v1/athletes/${w.athleteId}/injuries` }),
   'POST /v1/athletes/:athleteId/injuries': (w) => ({ method: 'POST', path: `/v1/athletes/${w.athleteId}/injuries`, body: { region: 'knee', startedOn: '2026-01-01' } }),
   'PATCH /v1/athletes/:athleteId/injuries/:injuryId': (w) => ({ method: 'PATCH', path: `/v1/athletes/${w.athleteId}/injuries/${w.athleteId}`, body: { status: 'closed' } }),
+  // HIST-ET-018: alertas de dor. O alerta é o da fixture da equipe A (sem autorização concedida no seed). A rota 67 é uma lista: ver `omittingHealthRoutes`.
+  'POST /v1/pain-alerts/:alertId/seen': (w) => ({ method: 'POST', path: `/v1/pain-alerts/${w.A.ids.painAlertId}/seen` }),
 };
 
 /**
@@ -16,3 +18,14 @@ export const healthRoutes: Record<string /* 'GET /v1/...' */, (w: ConsentWorld) 
  * entrar em `healthRoutes`. Lista curta: as histórias 018, 023, 025 e 026 a esvaziam.
  */
 export const pendingHealthRoutes: Record<string, (w: ConsentWorld) => RequestSpec> = {};
+
+/**
+ * Rotas de saúde que são LISTAS (HIST-ET-018, rota 67): sem a autorização em vigor elas não dão 403, elas tiram o aluno da lista e respondem 200 sem erro e sem pista.
+ * `visible(corpo)` diz se o item do aluno principal aparece. O teste de varredura exige visível com tudo concedido e invisível depois de cada revogação.
+ */
+export const omittingHealthRoutes: Record<string, { spec: (w: ConsentWorld) => RequestSpec; visible: (body: unknown, w: ConsentWorld) => boolean }> = {
+  'GET /v1/pain-alerts': {
+    spec: () => ({ method: 'GET', path: '/v1/pain-alerts?unseen=true' }),
+    visible: (body, w) => ((body as { items?: Array<{ id: string }> }).items ?? []).some((i) => i.id === w.A.ids.painAlertListId),
+  },
+};

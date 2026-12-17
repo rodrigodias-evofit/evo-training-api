@@ -10,7 +10,7 @@ import { api, createTestApp } from '../support/app.js';
 import { connect, createTestDatabase, type TestDatabase } from '../support/db.js';
 import { grantConsent, seedFull, type TeamSeed } from '../support/seed-full.js';
 import { newMailDir } from '../support/team-flows.js';
-import { PERSONAS, pendingS2, pendingUntil007, routeCases, type Persona, type World } from './matrix.js';
+import { PERSONAS, pendingS2, pendingS3, pendingS4, pendingUntil007, routeCases, type Persona, type World } from './matrix.js';
 
 let td: TestDatabase;
 let admin: pg.Client;
@@ -18,6 +18,7 @@ let app: INestApplication;
 let A: TeamSeed;
 let B: TeamSeed;
 let world: World;
+let weekSeq = 0;
 
 const userOf = (p: Persona): { team: TeamSeed; id: string; token: string } | null => {
   switch (p) {
@@ -74,6 +75,37 @@ beforeAll(async () => {
       }
       return { id, token, injuryId };
     },
+    async completeProfile() {
+      await admin.query(
+        `INSERT INTO athlete_profiles (tenant_id, athlete_id, goal, level, days_per_week, minutes_per_session, updated_by) VALUES ($1, $2, 'general', 'beginner', 3, 60, $3)
+         ON CONFLICT (athlete_id) DO UPDATE SET goal = 'general', level = 'beginner', days_per_week = 3, minutes_per_session = 60`,
+        [A.tenantId, A.athleteId, A.coachId],
+      );
+    },
+    async newWeek(state) {
+      const n = weekSeq++;
+      const start = new Date(Date.UTC(2030, 0, 1 + n * 14)).toISOString().slice(0, 10);
+      const weekId = (await admin.query('INSERT INTO weeks (tenant_id, athlete_id, coach_id, start_date) VALUES ($1, $2, $3, $4) RETURNING id', [A.tenantId, A.athleteId, A.coachId, start])).rows[0].id as string;
+      const published = state === 'published';
+      const versionId = (await admin.query(
+        `INSERT INTO week_versions (tenant_id, week_id, version_no, state, intent, phase, source, started_from, method_version, created_by, approved_by, approved_at, published_at)
+         VALUES ($1, $2, 1, $3, 'progredir', 'base', 'manual', 'empty', 'method-v1', $4, $5, $6, $6) RETURNING id`,
+        [A.tenantId, weekId, state, A.coachId, published ? A.adminId : null, published ? new Date() : null],
+      )).rows[0].id as string;
+      return { weekId, versionId };
+    },
+    sessionId: A.ids.workoutSessionId!,
+    async newPainAlert() {
+      const a = await world.healthAthlete();
+      const session = (await admin.query(
+        `INSERT INTO workout_sessions (id, tenant_id, athlete_id, week_version_id, day_index, device_id, started_at) VALUES ($1, $2, $3, $4, 1, $5, now()) RETURNING id`,
+        [randomUUID(), A.tenantId, a.id, A.ids.weekVersionId, randomUUID()],
+      )).rows[0].id as string;
+      return (await admin.query(
+        `INSERT INTO pain_alerts (id, tenant_id, athlete_id, session_id, exercise_id, note) VALUES ($1, $2, $3, $4, $5, 'Dor de exemplo') RETURNING id`,
+        [randomUUID(), A.tenantId, a.id, session, A.ids.exerciseId],
+      )).rows[0].id as string;
+    },
     async newAthlete() {
       const id = randomUUID();
       await admin.query(`INSERT INTO users (id, tenant_id, email, name, password_hash, is_athlete, birth_date) VALUES ($1, $2, $3, 'Aluno Matriz', 'x', true, '1990-01-01')`, [id, A.tenantId, `${id}@exemplo.test`]);
@@ -96,8 +128,10 @@ describe('cobertura da matriz', () => {
   );
 
   it('toda rota autenticada do contrato tem linha na matriz ou está na lista pendente', () => {
-    const covered = new Set([...routeCases.map((r) => r.contract), ...pendingUntil007.map((r) => r.contract), ...pendingS2]);
+    const covered = new Set([...routeCases.map((r) => r.contract), ...pendingUntil007.map((r) => r.contract), ...pendingS2, ...pendingS3, ...pendingS4]);
     expect(pendingS2.filter((k) => !authenticated.includes(k) || routeCases.some((c) => c.contract === k))).toEqual([]);
+    expect(pendingS3.filter((k) => !authenticated.includes(k) || routeCases.some((c) => c.contract === k))).toEqual([]);
+    expect(pendingS4.filter((k) => !authenticated.includes(k) || routeCases.some((c) => c.contract === k))).toEqual([]);
     expect(authenticated.filter((k) => !covered.has(k))).toEqual([]);
   });
   it('toda linha da matriz existe no contrato e a lista pendente não repete linha da matriz', () => {

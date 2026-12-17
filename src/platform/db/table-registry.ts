@@ -38,6 +38,18 @@ export const tableRegistry: readonly TableEntry[] = [
   { name: 'athlete_equipment', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['athlete_id', 'equipment_code'], mode: 'crud', athleteColumn: 'athlete_id', exporter: null, eraser: null },
   { name: 'athlete_marks', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: 'athlete_id', exporter: null, eraser: null },
   { name: 'injuries', scope: 'T', health: true, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: 'athlete_id', exporter: null, eraser: null },
+  { name: 'ai_requests', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: 'athlete_id', exporter: null, eraser: null },
+  { name: 'ai_budget_periods', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['tenant_id', 'period'], mode: 'crud', athleteColumn: null, exporter: null, eraser: null },
+  { name: 'weeks', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: 'athlete_id', exporter: null, eraser: null },
+  { name: 'week_versions', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: null, exporter: null, eraser: null },
+  { name: 'week_days', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: null, exporter: null, eraser: null },
+  { name: 'week_blocks', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: null, exporter: null, eraser: null },
+  { name: 'week_items', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: null, exporter: null, eraser: null },
+  // HIST-ET-018: treino do aluno. O alerta de dor é dado de saúde (L-4); o exportador e o apagador são da HIST-ET-027.
+  { name: 'workout_sessions', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: 'athlete_id', exporter: null, eraser: null },
+  { name: 'workout_sets', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: 'athlete_id', exporter: null, eraser: null },
+  { name: 'pain_alerts', scope: 'T', health: true, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: 'athlete_id', exporter: null, eraser: null },
+  // HIST-ET-021: turmas e WOD.
   { name: 'cohorts', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: null, exporter: null, eraser: null },
   { name: 'cohort_members', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['cohort_id', 'athlete_id'], mode: 'crud', athleteColumn: 'athlete_id', exporter: null, eraser: null },
   { name: 'wods', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: null, exporter: null, eraser: null },

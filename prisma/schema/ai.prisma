@@ -1,0 +1,41 @@
+model AiRequest {
+  id            String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  kind          String
+  requestedBy   String    @map("requested_by") @db.Uuid
+  athleteId     String?   @map("athlete_id") @db.Uuid
+  status        String
+  failureCode   String?   @map("failure_code")
+  provider      String?
+  model         String?
+  attempts      Int       @default(0) @db.SmallInt
+  tokensIn      Int?      @map("tokens_in")
+  tokensOut     Int?      @map("tokens_out")
+  costMicro     BigInt?   @map("cost_micro")
+  costEstimated Boolean   @default(false) @map("cost_estimated")
+  reservedMicro BigInt    @map("reserved_micro")
+  latencyMs     Int?      @map("latency_ms")
+  requestHash   Bytes?    @map("request_hash")
+  period        String    @db.Char(7)
+  finishedAt    DateTime? @map("finished_at") @db.Timestamptz(3)
+  requester     User      @relation("AiRequestRequester", fields: [tenantId, requestedBy], references: [tenantId, id], map: "ai_requests_requested_by_fkey", onDelete: Restrict, onUpdate: Cascade)
+  athlete       User?     @relation("AiRequestAthlete", fields: [tenantId, athleteId], references: [tenantId, id], map: "ai_requests_athlete_id_fkey", onDelete: Restrict, onUpdate: Cascade)
+  weekVersions  WeekVersion[]
+
+  @@unique([tenantId, id], map: "ai_requests_tenant_id_id_key")
+  @@index([tenantId, period, kind], map: "ai_requests_tenant_id_period_kind_idx")
+  @@index([requestedBy, kind, createdAt(sort: Desc)], map: "ai_requests_requested_by_kind_created_at_idx")
+  @@map("ai_requests")
+}
+
+model AiBudgetPeriod {
+  tenantId      String @map("tenant_id") @db.Uuid
+  period        String @db.Char(7)
+  limitMicro    BigInt @map("limit_micro")
+  reservedMicro BigInt @default(0) @map("reserved_micro")
+  spentMicro    BigInt @default(0) @map("spent_micro")
+
+  @@id([tenantId, period])
+  @@map("ai_budget_periods")
+}

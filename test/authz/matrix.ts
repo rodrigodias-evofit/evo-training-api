@@ -20,6 +20,14 @@ export interface World {
   newExercise(): Promise<string>;
   /** Aluno novo da equipe A, vinculado ao `coach`, com a autorização `health` concedida (e uma lesão ativa se pedido), com token próprio. */
   healthAthlete(withInjury?: boolean): Promise<{ id: string; token: string; injuryId: string | null }>;
+  /** Semana nova do aluno da equipe A (dias 1 a 7 vazios), em datas distintas entre si, com a versão no estado pedido. */
+  /** Deixa a ficha do aluno da equipe A completa (outras linhas da matriz a alteram). */
+  completeProfile(): Promise<void>;
+  newWeek(state: 'draft' | 'in_review' | 'published'): Promise<{ weekId: string; versionId: string }>;
+  /** Sessão do aluno da equipe A (HIST-ET-018). */
+  sessionId: string;
+  /** Alerta de dor novo de um aluno novo da equipe A, vinculado ao `coach`, com a autorização `health` concedida. */
+  newPainAlert(): Promise<string>;
 }
 
 export interface Request {
@@ -145,6 +153,85 @@ export const routeCases: RouteCase[] = [
   },
   { n: 36, contract: 'PUT /v1/athletes/me/preferences', method: 'PUT', build: () => ({ path: '/v1/athletes/me/preferences', body: { showOnBoard: true } }), expect: only(['athlete'], 204) },
   { n: 104, contract: 'GET /v1/features', method: 'GET', build: () => ({ path: '/v1/features' }), expect: everyone(200) },
+  // HIST-ET-012: uso de IA da equipe (administrador) e pedido de IA (só o treinador que pediu; id inexistente: 404 para quem pode ver a rota).
+  { n: 24, contract: 'GET /v1/team/ai-usage', method: 'GET', build: () => ({ path: '/v1/team/ai-usage' }), expect: adminsOnly(200) },
+  // Semana de treino (HIST-ET-013). Rotas por aluno: o gate decide (treinador sem vínculo: 403). Rotas por versão: quem não tem vínculo recebe 404.
+  { n: 47, contract: 'GET /v1/athletes/{athleteId}/weeks/intent-options', method: 'GET', build: (w) => ({ path: `/v1/athletes/${w.athleteId}/weeks/intent-options` }), expect: only(['coach'], 200) },
+  {
+    n: 48, contract: 'POST /v1/athletes/{athleteId}/weeks', method: 'POST',
+    build: async (w) => { await w.completeProfile(); return { path: `/v1/athletes/${w.athleteId}/weeks`, body: { startDate: '2027-06-07', intent: 'progredir', startedFrom: 'empty', restrictionConfirmed: true }, headers: idem() }; },
+    expect: only(['coach'], 202),
+  },
+  { n: 49, contract: 'GET /v1/athletes/{athleteId}/weeks', method: 'GET', build: (w) => ({ path: `/v1/athletes/${w.athleteId}/weeks` }), expect: only(['coach', 'athlete'], 200) },
+  {
+    n: 50, contract: 'GET /v1/week-versions/{versionId}', method: 'GET',
+    build: async (w) => ({ path: `/v1/week-versions/${(await w.newWeek('published')).versionId}` }),
+    expect: only(['coach', 'athlete'], 200, 403, { adminCoach: 404, otherCoach: 404 }),
+  },
+  {
+    n: 55, contract: 'POST /v1/week-versions/{versionId}/submit', method: 'POST',
+    build: async (w) => ({ path: `/v1/week-versions/${(await w.newWeek('draft')).versionId}/submit`, body: {} }),
+    expect: only(['coach'], 200, 403, { adminCoach: 404, otherCoach: 404 }),
+  },
+  {
+    n: 58, contract: 'DELETE /v1/week-versions/{versionId}', method: 'DELETE',
+    build: async (w) => ({ path: `/v1/week-versions/${(await w.newWeek('draft')).versionId}` }),
+    expect: only(['coach'], 204, 403, { adminCoach: 404, otherCoach: 404 }),
+  },
+  // HIST-ET-014 (revisão da semana): treinador vinculado; adminCoach e otherCoach não têm vínculo (404); admin e aluno: 403.
+  {
+    n: 51, contract: 'PUT /v1/week-versions/{versionId}/content', method: 'PUT',
+    build: async (w) => {
+      const { versionId } = await w.newWeek('draft');
+      return { path: `/v1/week-versions/${versionId}/content`, body: { days: [] }, headers: { 'if-match': '1' } };
+    },
+    expect: only(['coach'], 200, 403, { adminCoach: 404, otherCoach: 404 }),
+  },
+  {
+    n: 52, contract: 'POST /v1/week-versions/{versionId}/validate', method: 'POST',
+    build: async (w) => ({ path: `/v1/week-versions/${(await w.newWeek('draft')).versionId}/validate`, body: {} }),
+    expect: only(['coach'], 200, 403, { adminCoach: 404, otherCoach: 404 }),
+  },
+  {
+    n: 53, contract: 'GET /v1/week-versions/{versionId}/diff', method: 'GET',
+    build: async (w) => ({ path: `/v1/week-versions/${(await w.newWeek('draft')).versionId}/diff` }),
+    expect: only(['coach'], 200, 403, { adminCoach: 404, otherCoach: 404 }),
+  },
+  {
+    // Sem item pendente na semana nova, a persona com vínculo recebe 404 (item que não é da versão) depois de passar pelo vínculo: 404 também prova que a decisão não gravou.
+    n: 54, contract: 'PUT /v1/week-versions/{versionId}/change-decisions', method: 'PUT',
+    build: async (w) => ({ path: `/v1/week-versions/${(await w.newWeek('draft')).versionId}/change-decisions`, body: { decisions: [{ itemId: GHOST, decision: 'confirm' }] } }),
+    expect: only(['coach'], 404, 403, { adminCoach: 404, otherCoach: 404 }),
+  },
+  // HIST-ET-015: aprovar (o aluno de teste não tem `health`: a caixa de restrição vem marcada), nova versão e semana do aluno (só o aluno).
+  {
+    n: 56, contract: 'POST /v1/week-versions/{versionId}/approve', method: 'POST',
+    build: async (w) => ({ path: `/v1/week-versions/${(await w.newWeek('draft')).versionId}/approve`, body: { confirmedWarnings: [], restrictionConfirmed: true }, headers: idem() }),
+    expect: only(['coach'], 200, 403, { adminCoach: 404, otherCoach: 404 }),
+  },
+  {
+    n: 57, contract: 'POST /v1/week-versions/{versionId}/new-version', method: 'POST',
+    build: async (w) => ({ path: `/v1/week-versions/${(await w.newWeek('published')).versionId}/new-version`, body: {}, headers: idem() }),
+    expect: only(['coach'], 201, 403, { adminCoach: 404, otherCoach: 404 }),
+  },
+  { n: 62, contract: 'GET /v1/athletes/me/weeks/current', method: 'GET', build: () => ({ path: '/v1/athletes/me/weeks/current' }), expect: only(['athlete'], 200) },
+  { n: 61, contract: 'GET /v1/ai-requests/{requestId}', method: 'GET', build: () => ({ path: `/v1/ai-requests/${GHOST}` }), expect: only(['coach', 'adminCoach', 'otherCoach'], 404) },
+  // Treino do aluno (HIST-ET-018). Pacote e lote: só o aluno. Sessões: o aluno dono ou o treinador vinculado; quem não tem vínculo recebe 404 (corpo igual ao de id inexistente).
+  { n: 63, contract: 'GET /v1/athletes/me/offline-pack', method: 'GET', build: () => ({ path: '/v1/athletes/me/offline-pack' }), expect: only(['athlete'], 200) },
+  {
+    n: 64, contract: 'POST /v1/sync/batch', method: 'POST',
+    build: () => ({ path: '/v1/sync/batch', body: { ops: [{ seq: 0, entity: 'meal', id: GHOST, rev: 1, deleted: false, data: {} }] } }), // entidade sem tratador: 200 com ENTITY_UNSUPPORTED
+    expect: only(['athlete'], 200),
+  },
+  { n: 65, contract: 'GET /v1/athletes/{athleteId}/sessions', method: 'GET', build: (w) => ({ path: `/v1/athletes/${w.athleteId}/sessions` }), expect: only(['coach', 'athlete'], 200, 403, { adminCoach: 404, otherCoach: 404 }) },
+  { n: 66, contract: 'GET /v1/sessions/{sessionId}', method: 'GET', build: (w) => ({ path: `/v1/sessions/${w.sessionId}` }), expect: only(['coach', 'athlete'], 200, 403, { adminCoach: 404, otherCoach: 404 }) },
+  // A fila de dor mostra só o que o gate libera: treinador sem vínculo recebe lista vazia (200), nunca erro.
+  { n: 67, contract: 'GET /v1/pain-alerts', method: 'GET', build: () => ({ path: '/v1/pain-alerts?unseen=true' }), expect: only(['coach', 'adminCoach', 'otherCoach'], 200) },
+  {
+    n: 68, contract: 'POST /v1/pain-alerts/{alertId}/seen', method: 'POST',
+    build: async (w) => ({ path: `/v1/pain-alerts/${await w.newPainAlert()}/seen` }),
+    expect: only(['coach'], 204, 403, { adminCoach: 404, otherCoach: 404 }),
+  },
   // Turmas, WOD e quadro (HIST-ET-021). Escrita só do treinador; o administrador lê só a lista de turmas; o aluno só o quadro.
   { n: 69, contract: 'GET /v1/cohorts', method: 'GET', build: () => ({ path: '/v1/cohorts' }), expect: only(['admin', 'coach', 'adminCoach', 'otherCoach', 'otherTeamAdmin'], 200) },
   {
@@ -172,3 +259,21 @@ export const pendingUntil007: Array<{ n: number; contract: string; method: strin
 
 /** Rotas do sprint 2 que ainda respondem 501. Vazia desde a HIST-ET-011 (rotas 29 a 36 implementadas). */
 export const pendingS2: string[] = [];
+
+/**
+ * Rotas da semana de treino (51 a 54, 56, 57 e 62; HIST-ET-014 e 015) que existem só no contrato: os controladores nascem na etapa 2. As rotas 47 a 50, 55 e 58 saíram daqui com a HIST-ET-013.
+ * Cada história tira as suas daqui e põe na matriz; src/contract.routes.spec.ts deixa estas rotas de fora da conferência de controlador
+ * e reprova se uma delas ganhar controlador sem sair da lista. No fim do sprint a lista some.
+ */
+export const pendingS3: string[] = [
+];
+
+/**
+ * Rotas do sprint 4 (59, 60 e 63 a 68; HIST-ET-017 e 018) que existem só no contrato: os controladores nascem na etapa 2.
+ * Cada história tira as suas daqui e põe na matriz; src/contract.routes.spec.ts deixa estas rotas de fora da conferência de controlador
+ * e reprova se uma delas ganhar controlador sem sair da lista. No fim do sprint a lista some.
+ */
+export const pendingS4: string[] = [
+  'POST /v1/week-versions/{versionId}/pdf',
+  'GET /v1/week-versions/{versionId}/pdf',
+];

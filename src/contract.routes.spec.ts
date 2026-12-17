@@ -10,6 +10,7 @@ import { PUBLIC_KEY, ROLES_KEY } from './platform/http/decorators.js';
 import { THROTTLERS } from './platform/http/http.module.js';
 import { rateLimitIp } from './platform/http/client-ip.js';
 import { openapi, type Json } from './testing/contract-compare.js';
+import { pendingS3, pendingS4 } from '../test/authz/matrix.js';
 
 interface Route { key: string; isPublic: boolean; roles: string[]; successStatus: number; controller: string }
 
@@ -41,15 +42,27 @@ const controllers = [HttpModule, ...featureModules].flatMap((m) => (Reflect.getM
 const routes = controllers.flatMap(routesOf);
 
 const verbs = ['get', 'post', 'put', 'patch', 'delete'];
-const contractOps = Object.entries(openapi.paths).flatMap(([path, item]) =>
+const allContractOps = Object.entries(openapi.paths).flatMap(([path, item]) =>
   verbs.filter((v) => item[v]).map((v) => ({ key: `${v} ${path}`, op: item[v] as Json })),
 );
+// Rotas 47 a 58 e 62 (semana de treino) e 59, 60 e 63 a 68 (PDF e treino do aluno): o contrato sai antes dos controladores (etapa 1).
+// As listas são a `pendingS3` e a `pendingS4` da matriz.
+const keyOf = (k: string): string => { const [m, ...rest] = k.split(' '); return `${m!.toLowerCase()} ${rest.join(' ')}`; };
+const pendingAll = [...pendingS3, ...pendingS4];
+const pendingOps = new Set(pendingAll.map(keyOf));
+const contractOps = allContractOps.filter((o) => !pendingOps.has(o.key));
 const byKey = new Map(routes.map((r) => [r.key, r]));
 
 describe('contract/openapi.json contra os controladores', () => {
   it('há controladores e operações', () => {
     expect(routes.length).toBeGreaterThan(20);
     expect(contractOps.length).toBe(routes.length);
+  });
+  it('as listas pendentes (pendingS3 e pendingS4) só têm rotas do contrato que ainda não têm controlador', () => {
+    expect([...pendingOps].filter((k) => !allContractOps.some((o) => o.key === k))).toEqual([]);
+    expect([...pendingOps].filter((k) => byKey.has(k)), 'rota com controlador: tire da pendingS3 e ponha na matriz').toEqual([]);
+    expect(allContractOps.length - contractOps.length).toBe(pendingAll.length);
+    expect(new Set(pendingAll).size, 'rota repetida nas listas pendentes').toBe(pendingAll.length);
   });
   it('toda rota de controlador está no contrato, e toda operação do contrato tem controlador', () => {
     expect(contractOps.map((o) => o.key).sort()).toEqual([...byKey.keys()].sort());

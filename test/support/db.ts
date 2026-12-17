@@ -6,6 +6,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import pg from 'pg';
+import { migratePgBoss } from '../../scripts/lib/pgboss-migrate.mjs';
+import { QUEUES } from '../../src/platform/queue/queues.js';
 import { baseUrls, withDatabase } from './env.js';
 
 const root = new URL('../..', import.meta.url).pathname;
@@ -21,6 +23,7 @@ export interface TestDatabase {
 export function migrationsHash(): string {
   const dir = join(root, 'prisma', 'migrations');
   const h = createHash('sha256');
+  for (const f of ['scripts/lib/pgboss-migrate.mjs', 'src/platform/queue/queues.ts']) h.update(f + readFileSync(join(root, f), 'utf8')); // o esquema pgboss e as filas também fazem parte do modelo
   for (const m of readdirSync(dir).sort()) {
     for (const f of ['migration.sql', 'down.sql']) {
       try {
@@ -76,6 +79,7 @@ async function ensureTemplate(c: pg.Client): Promise<string> {
     const url = withDatabase(baseUrls().migrator, name);
     await perDatabaseGrants(url);
     migrateDeploy(url);
+    await migratePgBoss(url, QUEUES);
   }
   return name;
 }
@@ -141,7 +145,20 @@ function wrap(name: string): TestDatabase {
       const c = new pg.Client({ connectionString: baseUrls().migrator });
       await c.connect();
       try {
-        await c.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+        // O migrator não pode encerrar conexões de outro papel. Uma conexão `app` que ainda fecha depois do `app.close()`
+        // (o pool da fila fecha de forma assíncrona) faz o DROP falhar com 42501: espera até 10 s e tenta de novo.
+        for (let i = 0; ; i++) {
+          try {
+            await c.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+            break;
+          } catch (e) {
+            if ((e as { code?: string }).code !== '42501' || i >= 100) {
+              const left = await c.query('SELECT usename, application_name, state FROM pg_stat_activity WHERE datname = $1', [name]);
+              throw new Error(`DROP ${name} falhou; conexões abertas: ${JSON.stringify(left.rows)}`, { cause: e });
+            }
+            await new Promise((r) => setTimeout(r, 100));
+          }
+        }
       } finally {
         await c.end();
       }

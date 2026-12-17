@@ -40,6 +40,9 @@ model Exercise {
   substitutes        ExerciseSubstitute[] @relation("SubstituteOwner")
   usedAsSubstitute   ExerciseSubstitute[] @relation("SubstituteTarget")
   marks              AthleteMark[]
+  weekItems          WeekItem[]
+  workoutSets        WorkoutSet[]
+  painAlerts         PainAlert[]
   wodMovements       WodMovement[]        @relation("MovementExercise")
   wodMovementsScaled WodMovement[]        @relation("MovementScaledExercise")
 

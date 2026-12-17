@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+/** Valor vazio (`NOME=` no .env) vale como ausente: o padrão do esquema se aplica. */
+const blank = <T extends z.ZodType>(schema: T) => z.preprocess((v) => (v === '' ? undefined : v), schema);
+
 export const EnvSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -16,18 +19,56 @@ export const EnvSchema = z
     CORS_ORIGINS: z.string().default(''),
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
     AI_PROVIDER: z.enum(['openrouter', 'fake']).default('fake'),
+    // HIST-ET-012: adaptador de IA. A chave nunca aparece em registro, resposta nem erro.
+    OPENROUTER_API_KEY: blank(z.string().min(1).optional()),
+    AI_BASE_URL: blank(z.url().default('https://openrouter.ai/api/v1').transform((u) => u.replace(/\/+$/, ''))),
+    AI_MODEL_WEEK: blank(z.string().min(1).max(120).optional()),
+    AI_MODEL_VISION: blank(z.string().min(1).max(120).optional()),
+    AI_EST_WEEK_MICRO: blank(z.coerce.number().int().min(0).default(150000)), // reserva por pedido de semana, em milionésimos de dólar
+    AI_EST_MEAL_MICRO: blank(z.coerce.number().int().min(0).default(30000)),
+    AI_LIMIT_WEEK_PER_HOUR: blank(z.coerce.number().int().min(1).default(10)),
+    AI_LIMIT_MEAL_PER_DAY: blank(z.coerce.number().int().min(1).default(20)),
+    AI_TIMEOUT_MS_TOTAL: blank(z.coerce.number().int().min(1000).default(90000)),
+    AI_TIMEOUT_MS_ATTEMPT: blank(z.coerce.number().int().min(1000).default(60000)),
+    AI_PRICE_IN_MICRO_PER_MTOK: blank(z.coerce.number().int().min(0).default(0)), // 0 = preço desconhecido
+    AI_PRICE_OUT_MICRO_PER_MTOK: blank(z.coerce.number().int().min(0).default(0)),
+    QUEUE_STOP_TIMEOUT_MS: blank(z.coerce.number().int().min(1000).max(300000).default(30000)), // espera, ao desligar, pelo trabalho em andamento
     STORAGE_DRIVER: z.enum(['disk', 's3']).default('disk'),
+    // HIST-ET-017: armazenamento de objetos e serviço de PDF. Nenhum destes valores aparece em registro, resposta nem erro.
+    STORAGE_DIR: blank(z.string().min(1).default('./.dev/storage')), // pasta do driver disk
+    S3_ENDPOINT: blank(z.url().optional()), // só para servidor compatível com S3; com ele o endereço usa caminho
+    S3_BUCKET: blank(z.string().min(1).optional()),
+    S3_REGION: blank(z.string().min(1).optional()),
+    S3_ACCESS_KEY_ID: blank(z.string().min(1).optional()),
+    S3_SECRET_ACCESS_KEY: blank(z.string().min(1).optional()),
+    PDF_DRIVER: z.enum(['fake', 'http']).default('fake'),
+    PDF_BASE_URL: blank(z.url().default('http://127.0.0.1:4312').transform((u) => u.replace(/\/+$/, ''))),
+    PDF_SHARED_SECRET: blank(z.string().refine((v) => Buffer.byteLength(v) >= 32, 'PDF_SHARED_SECRET precisa de pelo menos 32 bytes').optional()), // HMAC com o serviço de PDF
+    PDF_TIMEOUT_MS_WEEK: blank(z.coerce.number().int().min(1000).default(40000)),
+    PDF_TIMEOUT_MS_WOD: blank(z.coerce.number().int().min(1000).default(15000)), // usado pela HIST-ET-022
+    VIDEO_SEARCH_BASE_URL: blank(z.url().refine((u) => u.startsWith('https://'), 'VIDEO_SEARCH_BASE_URL precisa ser https').default('https://www.youtube.com/results?search_query=')), // repassada ao PDF em video_base_url (L-23, L-35)
     MAIL_DRIVER: z.enum(['file', 'smtp']).default('file'),
     MAIL_DIR: z.string().min(1).optional(), // pasta dos .eml do driver file (padrão ./.dev/mail)
     WEB_BASE_URL: z.url().default('http://localhost:4311').transform((u) => u.replace(/\/+$/, '')), // base dos links dos e-mails
   })
   .superRefine((env, ctx) => {
+    if (env.AI_PROVIDER === 'openrouter') {
+      if (!env.OPENROUTER_API_KEY) ctx.addIssue({ code: 'custom', message: 'OPENROUTER_API_KEY é obrigatória com AI_PROVIDER=openrouter', path: ['OPENROUTER_API_KEY'] });
+      if (!env.AI_MODEL_WEEK) ctx.addIssue({ code: 'custom', message: 'AI_MODEL_WEEK é obrigatório com AI_PROVIDER=openrouter', path: ['AI_MODEL_WEEK'] });
+    }
+    if (env.STORAGE_DRIVER === 's3') {
+      for (const name of ['S3_BUCKET', 'S3_REGION', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'] as const) {
+        if (!env[name]) ctx.addIssue({ code: 'custom', message: `${name} é obrigatória com STORAGE_DRIVER=s3`, path: [name] });
+      }
+    }
+    if (env.PDF_DRIVER === 'http' && !env.PDF_SHARED_SECRET) ctx.addIssue({ code: 'custom', message: 'PDF_SHARED_SECRET é obrigatória com PDF_DRIVER=http', path: ['PDF_SHARED_SECRET'] });
     if (env.NODE_ENV !== 'production') return;
     if (!env.WEB_SHARED_SECRET) ctx.addIssue({ code: 'custom', message: 'WEB_SHARED_SECRET é obrigatório em produção', path: ['WEB_SHARED_SECRET'] });
     const bad: Array<[string, boolean]> = [
       ['COOKIE_SECURE=false', env.COOKIE_SECURE === 'false'],
       ['AI_PROVIDER=fake', env.AI_PROVIDER === 'fake'],
       ['STORAGE_DRIVER=disk', env.STORAGE_DRIVER === 'disk'],
+      ['PDF_DRIVER=fake', env.PDF_DRIVER === 'fake'],
       ['MAIL_DRIVER=file', env.MAIL_DRIVER === 'file'],
     ];
     if (!env.WEB_BASE_URL.startsWith('https://')) ctx.addIssue({ code: 'custom', message: 'WEB_BASE_URL precisa ser https em produção', path: ['WEB_BASE_URL'] });

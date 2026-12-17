@@ -1,0 +1,77 @@
+// HIST-ET-018. O id vem do aparelho (UUID v7), por isso não há `@default`. O índice parcial `workout_sets_item_setno_uq`
+// (único por sessão, item e número da série, só para série ativa) e o `pain_alerts_unseen_idx` ficam só no SQL: o Prisma não declara índice parcial.
+model WorkoutSession {
+  id            String        @id @db.Uuid
+  tenantId      String        @map("tenant_id") @db.Uuid
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  athleteId     String        @map("athlete_id") @db.Uuid
+  weekVersionId String        @map("week_version_id") @db.Uuid
+  dayIndex      Int           @map("day_index") @db.SmallInt
+  deviceId      String        @map("device_id") @db.Uuid
+  startedAt     DateTime      @map("started_at") @db.Timestamptz(3)
+  finishedAt    DateTime?     @map("finished_at") @db.Timestamptz(3)
+  effortRpe     Decimal?      @map("effort_rpe") @db.Decimal(3, 1)
+  note          String?       @db.VarChar(500)
+  clientRev     Int           @default(1) @map("client_rev")
+  deletedAt     DateTime?     @map("deleted_at") @db.Timestamptz(3)
+  receivedAt    DateTime      @default(now()) @map("received_at") @db.Timestamptz(3)
+  athlete       User          @relation("SessionAthlete", fields: [tenantId, athleteId], references: [tenantId, id], map: "workout_sessions_athlete_fkey", onDelete: Restrict, onUpdate: Cascade)
+  version       WeekVersion   @relation(fields: [tenantId, weekVersionId], references: [tenantId, id], map: "workout_sessions_version_fkey", onDelete: Restrict, onUpdate: Cascade)
+  sets          WorkoutSet[]
+  painAlerts    PainAlert[]
+
+  @@unique([tenantId, id], map: "workout_sessions_tenant_id_id_key")
+  @@index([athleteId, startedAt(sort: Desc)], map: "workout_sessions_athlete_started_idx")
+  @@index([tenantId, weekVersionId], map: "workout_sessions_tenant_version_idx")
+  @@map("workout_sessions")
+}
+
+model WorkoutSet {
+  id          String         @id @db.Uuid
+  tenantId    String         @map("tenant_id") @db.Uuid
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  athleteId   String         @map("athlete_id") @db.Uuid
+  sessionId   String         @map("session_id") @db.Uuid
+  weekItemId  String?        @map("week_item_id") @db.Uuid
+  exerciseId  String         @map("exercise_id") @db.Uuid
+  setNo       Int            @map("set_no") @db.SmallInt
+  loadKg      Decimal?       @map("load_kg") @db.Decimal(5, 1)
+  reps        Int?           @db.SmallInt
+  rpe         Decimal?       @db.Decimal(3, 1)
+  done        Boolean        @default(false)
+  performedAt DateTime       @map("performed_at") @db.Timestamptz(3)
+  clientRev   Int            @default(1) @map("client_rev")
+  deletedAt   DateTime?      @map("deleted_at") @db.Timestamptz(3)
+  receivedAt  DateTime       @default(now()) @map("received_at") @db.Timestamptz(3)
+  athlete     User           @relation("SetAthlete", fields: [tenantId, athleteId], references: [tenantId, id], map: "workout_sets_athlete_fkey", onDelete: Restrict, onUpdate: Cascade)
+  session     WorkoutSession @relation(fields: [tenantId, sessionId], references: [tenantId, id], map: "workout_sets_session_fkey", onDelete: Cascade, onUpdate: Cascade)
+  item        WeekItem?      @relation(fields: [tenantId, weekItemId], references: [tenantId, id], map: "workout_sets_item_fkey", onDelete: SetNull, onUpdate: Cascade)
+  exercise    Exercise       @relation(fields: [exerciseId], references: [id], map: "workout_sets_exercise_id_fkey", onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([tenantId, id], map: "workout_sets_tenant_id_id_key")
+  @@index([sessionId, setNo], map: "workout_sets_session_setno_idx")
+  @@index([athleteId, exerciseId, performedAt(sort: Desc)], map: "workout_sets_athlete_exercise_idx")
+  @@map("workout_sets")
+}
+
+model PainAlert {
+  id         String         @id @db.Uuid
+  tenantId   String         @map("tenant_id") @db.Uuid
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  athleteId  String         @map("athlete_id") @db.Uuid
+  sessionId  String         @map("session_id") @db.Uuid
+  exerciseId String         @map("exercise_id") @db.Uuid
+  note       String?        @db.VarChar(300)
+  seenAt     DateTime?      @map("seen_at") @db.Timestamptz(3)
+  seenBy     String?        @map("seen_by") @db.Uuid
+  clientRev  Int            @default(1) @map("client_rev")
+  deletedAt  DateTime?      @map("deleted_at") @db.Timestamptz(3)
+  receivedAt DateTime       @default(now()) @map("received_at") @db.Timestamptz(3)
+  athlete    User           @relation("PainAthlete", fields: [tenantId, athleteId], references: [tenantId, id], map: "pain_alerts_athlete_fkey", onDelete: Restrict, onUpdate: Cascade)
+  session    WorkoutSession @relation(fields: [tenantId, sessionId], references: [tenantId, id], map: "pain_alerts_session_fkey", onDelete: Cascade, onUpdate: Cascade)
+  exercise   Exercise       @relation(fields: [exerciseId], references: [id], map: "pain_alerts_exercise_id_fkey", onDelete: Restrict, onUpdate: NoAction)
+  seenByUser User?          @relation("PainSeenBy", fields: [tenantId, seenBy], references: [tenantId, id], map: "pain_alerts_seen_by_fkey", onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([tenantId, id], map: "pain_alerts_tenant_id_id_key")
+  @@map("pain_alerts")
+}

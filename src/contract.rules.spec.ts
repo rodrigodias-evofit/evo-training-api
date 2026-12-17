@@ -37,18 +37,30 @@ describe('os controladores da ficha estão registrados', () => {
 
 describe('dado de saúde nunca se mistura com dado comum', () => {
   const healthKeys = ops.filter((o) => o.op['x-health']);
-  it('só as rotas de lesão (33, 34, 35) levam a marca x-health, e todas exigem a autorização health', () => {
+  const painKeys = ['get /v1/pain-alerts', 'post /v1/pain-alerts/{alertId}/seen']; // rotas 67 e 68 (HIST-ET-018): só o treinador, só alerta de dor
+  const injuryHealthKeys = healthKeys.filter((o) => !painKeys.includes(o.key));
+  it('só as rotas de lesão (33, 34, 35) e de alerta de dor (67, 68) levam a marca x-health, e todas exigem a autorização health', () => {
     expect(healthKeys.map((o) => o.key).sort()).toEqual([
-      'get /v1/athletes/{athleteId}/injuries', 'patch /v1/athletes/{athleteId}/injuries/{injuryId}', 'post /v1/athletes/{athleteId}/injuries',
+      'get /v1/athletes/{athleteId}/injuries', 'get /v1/pain-alerts', 'patch /v1/athletes/{athleteId}/injuries/{injuryId}', 'post /v1/athletes/{athleteId}/injuries',
+      'post /v1/pain-alerts/{alertId}/seen',
     ]);
     for (const o of healthKeys) expect(o.op['x-health']).toEqual(['health']);
   });
-  it('rota de saúde não admite administrador e responde CONSENT_REQUIRED', () => {
-    for (const o of healthKeys) {
+  it('rota de lesão não admite administrador e responde CONSENT_REQUIRED', () => {
+    for (const o of injuryHealthKeys) {
       expect((o.op['x-roles'] as string[]).sort(), o.key).toEqual(['athlete', 'coach']);
       expect(String((o.op.responses as Json)['403'] && ((o.op.responses as Json)['403'] as Json).description), o.key).toContain('CONSENT_REQUIRED');
       expect(((o.op.responses as Json)['403'] as Json)['x-details-item'], o.key).toMatchObject({ required: ['kinds'] });
     }
+  });
+  it('rotas de alerta de dor: só o treinador; a lista omite em silêncio e a marcação responde CONSENT_REQUIRED', () => {
+    for (const k of painKeys) expect(healthKeys.find((o) => o.key === k)!.op['x-roles'], k).toEqual(['coach']);
+    const list = healthKeys.find((o) => o.key === 'get /v1/pain-alerts')!.op.responses as Json;
+    expect(Object.keys(list).filter((c) => /^4/.test(c)).sort(), 'a lista não tem erro de autorização: aluno sem (a) fica fora').toEqual(['400', '401', '403', '429']);
+    expect(String((list['403'] as Json).description)).not.toContain('CONSENT_REQUIRED');
+    const seen = healthKeys.find((o) => o.key === 'post /v1/pain-alerts/{alertId}/seen')!.op.responses as Json;
+    expect(String((seen['403'] as Json).description)).toContain('CONSENT_REQUIRED');
+    expect((seen['403'] as Json)['x-details-item']).toMatchObject({ required: ['kinds'] });
   });
   it('lesão só aparece em respostas de rota de saúde; nenhuma resposta comum alcança o schema de lesão', () => {
     const healthSchemas = new Set(['AthleteInjury', 'AthleteInjuriesResponse']);
@@ -107,6 +119,23 @@ describe('coerência com o que já existe', () => {
       'put /v1/athletes/{athleteId}/marks/{exerciseId} 422',
       'put /v1/catalog/exercises/{id}/substitutes 422',
       'put /v1/wods/{wodId} 422',
-    ]);
+      // Semana de treino (rotas 48 a 58): erros com details tipado.
+      'delete /v1/week-versions/{versionId} 409',
+      'post /v1/athletes/{athleteId}/weeks 409',
+      'post /v1/athletes/{athleteId}/weeks 422',
+      'post /v1/week-versions/{versionId}/approve 409',
+      'post /v1/week-versions/{versionId}/approve 422',
+      'post /v1/week-versions/{versionId}/new-version 409',
+      'post /v1/week-versions/{versionId}/submit 409',
+      'post /v1/week-versions/{versionId}/validate 422',
+      'put /v1/week-versions/{versionId}/change-decisions 409',
+      'put /v1/week-versions/{versionId}/content 409',
+      'put /v1/week-versions/{versionId}/content 422',
+      // PDF da semana (rotas 59 e 60) e treino do aluno (rotas 64 e 68): erros com details tipado.
+      'get /v1/week-versions/{versionId}/pdf 409',
+      'post /v1/week-versions/{versionId}/pdf 409',
+      'post /v1/sync/batch 413',
+      'post /v1/pain-alerts/{alertId}/seen 403',
+    ].sort());
   });
 });

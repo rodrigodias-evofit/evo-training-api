@@ -147,6 +147,58 @@ async function seedProfile(c: pg.Client, t: TeamSeed): Promise<void> {
   await c.query(`INSERT INTO injuries (tenant_id, athlete_id, region, pattern_code, status, started_on, recorded_by) VALUES ($1, $2, 'shoulder', NULL, 'active', '2026-01-05', $3)`, [t.tenantId, t.athleteId, t.coachId]);
 }
 
+/** HIST-ET-012: um pedido de IA e um período de orçamento por equipe. */
+async function seedAi(c: pg.Client, t: TeamSeed): Promise<void> {
+  const r = await c.query(
+    `INSERT INTO ai_requests (tenant_id, kind, requested_by, athlete_id, status, reserved_micro, period)
+     VALUES ($1, 'week', $2, $3, 'queued', 150000, '2000-01') RETURNING id`,
+    [t.tenantId, t.coachId, t.athleteId],
+  );
+  t.ids.aiRequestId = r.rows[0].id;
+  await c.query(`INSERT INTO ai_budget_periods (tenant_id, period, limit_micro, reserved_micro, spent_micro) VALUES ($1, '2000-01', 20000000, 150000, 0)`, [t.tenantId]);
+}
+
+/** HIST-ET-013: uma semana por equipe, com versão publicada, um dia, um bloco e um item (fixture de isolamento da árvore). */
+async function seedWeeks(c: pg.Client, t: TeamSeed): Promise<void> {
+  const week = (await c.query(`INSERT INTO weeks (tenant_id, athlete_id, coach_id, start_date) VALUES ($1, $2, $3, '2027-03-01') RETURNING id`, [t.tenantId, t.athleteId, t.coachId])).rows[0].id as string;
+  const ver = (await c.query(
+    `INSERT INTO week_versions (tenant_id, week_id, version_no, state, intent, phase, source, started_from, method_version, created_by, approved_by, approved_at, published_at)
+     VALUES ($1, $2, 1, 'draft', 'progredir', 'base', 'manual', 'empty', 'method-v1', $3, $4, now(), now()) RETURNING id`,
+    [t.tenantId, week, t.coachId, t.adminId],
+  )).rows[0].id as string; // nasce rascunho: a árvore de versão publicada é imutável (HIST-ET-015)
+  const day = (await c.query(`INSERT INTO week_days (tenant_id, version_id, day_index, parts) VALUES ($1, $2, 1, 1) RETURNING id`, [t.tenantId, ver])).rows[0].id as string;
+  const block = (await c.query(`INSERT INTO week_blocks (tenant_id, day_id, part, position, kind) VALUES ($1, $2, 1, 0, 'strength') RETURNING id`, [t.tenantId, day])).rows[0].id as string;
+  const item = (await c.query(
+    `INSERT INTO week_items (tenant_id, block_id, position, exercise_id, sets, reps, load_kind, origin) VALUES ($1, $2, 0, $3, 3, 8, 'none', 'coach') RETURNING id`,
+    [t.tenantId, block, t.ids.exerciseId],
+  )).rows[0].id as string;
+  await c.query(`UPDATE week_versions SET state = 'published' WHERE id = $1`, [ver]);
+  Object.assign(t.ids, { weekId: week, weekVersionId: ver, weekDayId: day, weekBlockId: block, weekItemId: item });
+}
+
+/** HIST-ET-018: uma sessão, uma série e um alerta de dor por equipe (fixture de isolamento e da varredura de saúde). A autorização `health` NÃO é concedida aqui. */
+async function seedTraining(c: pg.Client, t: TeamSeed): Promise<void> {
+  const session = (await c.query(
+    `INSERT INTO workout_sessions (id, tenant_id, athlete_id, week_version_id, day_index, device_id, started_at, finished_at, effort_rpe, note)
+     VALUES ($1, $2, $3, $4, 1, $5, '2027-03-01T10:00:00Z', '2027-03-01T11:00:00Z', 7, 'Anotação de exemplo') RETURNING id`,
+    [randomUUID(), t.tenantId, t.athleteId, t.ids.weekVersionId, randomUUID()],
+  )).rows[0].id as string;
+  const set = (await c.query(
+    `INSERT INTO workout_sets (id, tenant_id, athlete_id, session_id, week_item_id, exercise_id, set_no, load_kg, reps, rpe, done, performed_at)
+     VALUES ($1, $2, $3, $4, $5, $6, 1, 60, 8, 7, true, '2027-03-01T10:20:00Z') RETURNING id`,
+    [randomUUID(), t.tenantId, t.athleteId, session, t.ids.weekItemId, t.ids.exerciseId],
+  )).rows[0].id as string;
+  const alert = (await c.query(
+    `INSERT INTO pain_alerts (id, tenant_id, athlete_id, session_id, exercise_id, note) VALUES ($1, $2, $3, $4, $5, 'Dor ao descer') RETURNING id`,
+    [randomUUID(), t.tenantId, t.athleteId, session, t.ids.exerciseId],
+  )).rows[0].id as string;
+  // O segundo alerta serve à varredura da fila (rota 67); o primeiro, à marcação como visto (rota 68). Um não altera o outro.
+  const listAlert = (await c.query(
+    `INSERT INTO pain_alerts (id, tenant_id, athlete_id, session_id, exercise_id, note) VALUES ($1, $2, $3, $4, $5, 'Dor ao subir') RETURNING id`,
+    [randomUUID(), t.tenantId, t.athleteId, session, t.ids.exerciseId],
+  )).rows[0].id as string;
+  Object.assign(t.ids, { workoutSessionId: session, workoutSetId: set, painAlertId: alert, painAlertListId: listAlert });
+}
 
 /**
  * Turma com o aluno, um WOD publicado (com bloco, movimento e um resultado do aluno) e um rascunho (HIST-ET-021).
@@ -180,7 +232,7 @@ async function seedWods(c: pg.Client, t: TeamSeed): Promise<void> {
   t.ids.draftWodId = draft;
 }
 
-export const seedSteps: SeedStep[] = [seedIdentity, seedTeamsInvites, seedLinks, seedCatalogRows, seedConsents, seedProfile, seedWods]; // cada história acrescenta uma linha aqui, no fim
+export const seedSteps: SeedStep[] = [seedIdentity, seedTeamsInvites, seedLinks, seedCatalogRows, seedConsents, seedProfile, seedAi, seedWeeks, seedTraining, seedWods]; // cada história acrescenta uma linha aqui, no fim
 
 function emptyTeam(name: string, suffix: 'a' | 'b'): TeamSeed {
   return {
