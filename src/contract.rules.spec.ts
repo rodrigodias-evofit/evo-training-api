@@ -124,6 +124,18 @@ describe('coerência com o que já existe', () => {
       'put /v1/athletes/{athleteId}/marks/{exerciseId} 409',
       'put /v1/athletes/{athleteId}/marks/{exerciseId} 422',
       'put /v1/catalog/exercises/{id}/substitutes 422',
-    ]);
+      // Semana de treino (rotas 48 a 58): erros com details tipado.
+      'delete /v1/week-versions/{versionId} 409',
+      'post /v1/athletes/{athleteId}/weeks 409',
+      'post /v1/athletes/{athleteId}/weeks 422',
+      'post /v1/week-versions/{versionId}/approve 409',
+      'post /v1/week-versions/{versionId}/approve 422',
+      'post /v1/week-versions/{versionId}/new-version 409',
+      'post /v1/week-versions/{versionId}/submit 409',
+      'post /v1/week-versions/{versionId}/validate 422',
+      'put /v1/week-versions/{versionId}/change-decisions 409',
+      'put /v1/week-versions/{versionId}/content 409',
+      'put /v1/week-versions/{versionId}/content 422',
+    ].sort());
   });
 });

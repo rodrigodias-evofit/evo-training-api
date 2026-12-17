@@ -120,3 +120,24 @@ export const pendingS2: string[] = [
   'PATCH /v1/athletes/{athleteId}/injuries/{injuryId}',
   'PUT /v1/athletes/me/preferences',
 ];
+
+/**
+ * Rotas da semana de treino (47 a 58 e 62; HIST-ET-013, 014 e 015) que existem só no contrato: os controladores nascem na etapa 2.
+ * Cada história tira as suas daqui e põe na matriz; src/contract.routes.spec.ts deixa estas rotas de fora da conferência de controlador
+ * e reprova se uma delas ganhar controlador sem sair da lista. No fim do sprint a lista some.
+ */
+export const pendingS3: string[] = [
+  'GET /v1/athletes/{athleteId}/weeks/intent-options',
+  'POST /v1/athletes/{athleteId}/weeks',
+  'GET /v1/athletes/{athleteId}/weeks',
+  'GET /v1/week-versions/{versionId}',
+  'PUT /v1/week-versions/{versionId}/content',
+  'POST /v1/week-versions/{versionId}/validate',
+  'GET /v1/week-versions/{versionId}/diff',
+  'PUT /v1/week-versions/{versionId}/change-decisions',
+  'POST /v1/week-versions/{versionId}/submit',
+  'POST /v1/week-versions/{versionId}/approve',
+  'POST /v1/week-versions/{versionId}/new-version',
+  'DELETE /v1/week-versions/{versionId}',
+  'GET /v1/athletes/me/weeks/current',
+];

@@ -43,7 +43,22 @@ export type ErrorCode =
   | 'AI_TIMEOUT'
   | 'AI_RATE_LIMITED'
   | 'AI_PROVIDER_ERROR'
-  | 'AI_INVALID_OUTPUT';
+  | 'AI_INVALID_OUTPUT'
+  // HIST-ET-013, 014 e 015 (semana de treino): acrescentados no fim.
+  | 'PROFILE_INCOMPLETE'
+  | 'WEEK_OVERLAP'
+  | 'WEEK_RULE_VIOLATION'
+  | 'INJURY_NEEDS_MANUAL_PLAN'
+  | 'RESTRICTION_CONFIRM_REQUIRED'
+  | 'REVISION_CONFLICT'
+  | 'PRECONDITION_REQUIRED'
+  | 'WEEK_NOT_EDITABLE'
+  | 'WEEK_GENERATING'
+  | 'CHANGE_NOT_PENDING'
+  | 'WEEK_PENDING_CHANGES'
+  | 'WARNING_NOT_CONFIRMED'
+  | 'WEEK_OPEN_VERSION_EXISTS'
+  | 'WEEK_NOT_PUBLISHED';
 // as histórias seguintes acrescentam códigos a esta união e a messages.pt-BR.ts
 
 export class AppError extends Error {
