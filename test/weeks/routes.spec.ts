@@ -85,10 +85,11 @@ describe('rota 48: criar semana', () => {
     expect(r.body.error).toMatchObject({ code: 'VALIDATION_FAILED', details: [{ field: 'startedFrom' }] });
   });
   it('previous copia a árvore da publicada, como itens do treinador e sem marca de mudança', async () => {
-    const src = await publishedWeek(w, '2029-06-04');
-    const day = (await w.admin.query('INSERT INTO week_days (tenant_id, version_id, day_index, parts) VALUES ($1, $2, 1, 1) RETURNING id', [w.A.tenantId, src.versionId])).rows[0].id;
-    const blk = (await w.admin.query("INSERT INTO week_blocks (tenant_id, day_id, part, position, kind) VALUES ($1, $2, 1, 0, 'strength') RETURNING id", [w.A.tenantId, day])).rows[0].id;
-    await w.admin.query("INSERT INTO week_items (tenant_id, block_id, position, exercise_id, sets, reps, load_kind, load_value, origin, change_field, change_from, change_to, change_state) VALUES ($1, $2, 0, $3, 3, 8, 'rpe', 7, 'ai', 'rpe', 6, 7, 'confirmed')", [w.A.tenantId, blk, w.A.ids.exerciseId]);
+    await publishedWeek(w, '2029-06-04', 'progredir', 'base', w.A, async (versionId) => {
+      const day = (await w.admin.query('INSERT INTO week_days (tenant_id, version_id, day_index, parts) VALUES ($1, $2, 1, 1) RETURNING id', [w.A.tenantId, versionId])).rows[0].id;
+      const blk = (await w.admin.query("INSERT INTO week_blocks (tenant_id, day_id, part, position, kind) VALUES ($1, $2, 1, 0, 'strength') RETURNING id", [w.A.tenantId, day])).rows[0].id;
+      await w.admin.query("INSERT INTO week_items (tenant_id, block_id, position, exercise_id, sets, reps, load_kind, load_value, origin, change_field, change_from, change_to, change_state) VALUES ($1, $2, 0, $3, 3, 8, 'rpe', 7, 'ai', 'rpe', 6, 7, 'confirmed')", [w.A.tenantId, blk, w.A.ids.exerciseId]);
+    });
     const r = await createWeek(w, { startDate: '2029-06-11', intent: 'progredir', startedFrom: 'previous', restrictionConfirmed: true });
     expect(r.status).toBe(202);
     const items = (await w.admin.query('SELECT i.origin, i.change_state, i.load_value::float8 AS v FROM week_items i JOIN week_blocks b ON b.id = i.block_id JOIN week_days d ON d.id = b.day_id WHERE d.version_id = $1', [r.body.versionId])).rows;

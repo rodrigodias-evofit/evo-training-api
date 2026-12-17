@@ -8,3 +8,6 @@ export { WeekMethodContext, toMethodTree } from './app/week-method-context.js';
 export type { VersionRow, TreeDay, TreeBlock, TreeItem, NewDay, NewBlock, NewItem } from './domain/week.types.js';
 export { WeekValidator, type ValidationDto } from './app/validate-week.js';
 export { buildChangeSummary, type Counts, type DiffItem } from './app/summary.js';
+export { PDF_REQUESTER } from './domain/pdf-request.port.js';
+export type { PdfRequestPort, WeekApprovedEvent } from './domain/pdf-request.port.js';
+export { athleteWeekSchema } from './api/approve.dto.js';

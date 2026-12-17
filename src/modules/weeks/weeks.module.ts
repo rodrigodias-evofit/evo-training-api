@@ -8,11 +8,14 @@ import { AuditModule } from '../audit/index.js';
 import { AiModule, AiRequestService, AiRequestSubjectRegistry } from '../ai/index.js';
 import { AthletesModule } from '../athletes/index.js';
 import { CatalogModule } from '../catalog/index.js';
+import { ApproveController } from './api/approve.controller.js';
 import { ContentController } from './api/content.controller.js';
 import { WeeksController } from './api/weeks.controller.js';
 import { AiWeekWorker } from './app/ai-week.worker.js';
+import { ApproveWeek } from './app/approve.js';
 import { ChangeDecisions } from './app/change-decisions.js';
 import { CreateWeek } from './app/create-week.js';
+import { CurrentWeek } from './app/current-week.js';
 import { DeleteDraft } from './app/delete-draft.js';
 import { DiffWeek } from './app/diff-week.js';
 import { EditContent } from './app/edit-content.js';
@@ -20,6 +23,7 @@ import { GetWeek } from './app/get-week.js';
 import { HealthContext } from './app/health-context.js';
 import { IntentOptions } from './app/intent-options.js';
 import { ListWeeks } from './app/list-weeks.js';
+import { NewVersion } from './app/new-version.js';
 import { SubmitDraft } from './app/submit-draft.js';
 import { TreeReader } from './app/tree-reader.js';
 import { TreeWriter } from './app/tree-writer.js';
@@ -29,7 +33,10 @@ import { WeekAccess } from './app/week-access.js';
 import { WeekMethodContext } from './app/week-method-context.js';
 import { WeekSubject } from './app/week-subject.js';
 import { WeekViews } from './app/week-views.js';
+import { PDF_REQUESTER } from './domain/pdf-request.port.js';
+import { ApproveRepository } from './infra/approve.repository.js';
 import { ExerciseLookup } from './infra/exercise-lookup.js';
+import { NoopPdfRequester } from './infra/noop-pdf-requester.js';
 import { ReviewRepository } from './infra/review.repository.js';
 import { WeeksRepository } from './infra/weeks.repository.js';
 
@@ -37,16 +44,18 @@ import { WeeksRepository } from './infra/weeks.repository.js';
 export const staleAfterSec = (env: Pick<Env, 'AI_TIMEOUT_MS_TOTAL'>): number => Math.max(300, Math.ceil(env.AI_TIMEOUT_MS_TOTAL / 1000) + 120);
 
 @Module({
-  imports: [AccessModule, AiModule, AthletesModule, CatalogModule, AuditModule],
-  controllers: [WeeksController, ContentController],
+  imports: [AccessModule, AiModule, AthletesModule, AuditModule, CatalogModule],
+  controllers: [WeeksController, ContentController, ApproveController],
   providers: [
     { provide: Clock, useClass: SystemClock },
     WeeksRepository, ExerciseLookup, TreeReader, TreeWriter, WeekMethodContext, WeekAccess, WeekViews, VersionGuard, HealthContext, WeekSubject,
     IntentOptions, CreateWeek, ListWeeks, GetWeek, SubmitDraft, DeleteDraft, AiWeekWorker,
     // HIST-ET-014 (revisão)
     ReviewRepository, WeekValidator, ValidateWeek, EditContent, DiffWeek, ChangeDecisions,
+    // HIST-ET-015: aprovação, nova versão e semana do aluno. A HIST-ET-017 troca o provedor do PDF.
+    ApproveRepository, ApproveWeek, NewVersion, CurrentWeek, { provide: PDF_REQUESTER, useClass: NoopPdfRequester },
   ],
-  exports: [WeeksRepository, TreeReader, TreeWriter, WeekViews, VersionGuard, WeekMethodContext, WeekAccess, HealthContext, ExerciseLookup, WeekValidator],
+  exports: [PDF_REQUESTER, WeeksRepository, TreeReader, TreeWriter, WeekViews, VersionGuard, WeekMethodContext, WeekAccess, HealthContext, ExerciseLookup, WeekValidator],
 })
 export class WeeksModule implements OnModuleInit {
   constructor(

@@ -4,6 +4,6 @@ export type Need = { link?: true; consent?: ConsentKind[]; board?: true; adminOk
 /** Cada história acrescenta os seus no fim. */
 export type AccessReason = 'athlete.list' | 'athlete.summary' | 'link.change' | 'health.read' | 'health.write' | 'consent.state' | 'meal.photo'
   | 'athlete.profile' | 'athlete.marks' | 'injury.read' | 'injury.write' | 'generation.context' | 'week.read' | 'week.write'
-  | 'week.validate';
+  | 'week.validate' | 'week.approve';
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;

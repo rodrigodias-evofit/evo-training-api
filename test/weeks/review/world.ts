@@ -42,7 +42,30 @@ export interface SeedBlock { part?: number; kind: string; items: SeedItem[] }
 export interface SeedDay { dayIndex: number; parts?: number; blocks: SeedBlock[] }
 
 /** Grava uma árvore direto no banco (papel admin do teste). Devolve os ids dos itens na ordem dada. */
+const TREE_GUARDS = ['week_days', 'week_blocks', 'week_items'] as const;
+
+/**
+ * Grava a árvore direto no banco, como dono das tabelas. Versão `published` ou `archived` tem a árvore imutável (migração 0015):
+ * para montar o cenário, o teste desliga os três gatilhos de guarda só dentro desta transação.
+ */
 export async function seedTree(w: WeeksWorld, versionId: string, days: SeedDay[], t: TeamSeed = w.A): Promise<string[]> {
+  const { state } = (await w.admin.query('SELECT state FROM week_versions WHERE id = $1', [versionId])).rows[0] as { state: string };
+  const frozen = state === 'published' || state === 'archived';
+  if (!frozen) return insertTree(w, versionId, days, t);
+  await w.admin.query('BEGIN');
+  try {
+    for (const tb of TREE_GUARDS) await w.admin.query(`ALTER TABLE ${tb} DISABLE TRIGGER ${tb}_immutable`);
+    const ids = await insertTree(w, versionId, days, t);
+    for (const tb of TREE_GUARDS) await w.admin.query(`ALTER TABLE ${tb} ENABLE TRIGGER ${tb}_immutable`);
+    await w.admin.query('COMMIT');
+    return ids;
+  } catch (e) {
+    await w.admin.query('ROLLBACK');
+    throw e;
+  }
+}
+
+async function insertTree(w: WeeksWorld, versionId: string, days: SeedDay[], t: TeamSeed): Promise<string[]> {
   const ids: string[] = [];
   for (const d of days) {
     const dayId = (await w.admin.query('INSERT INTO week_days (tenant_id, version_id, day_index, parts) VALUES ($1, $2, $3, $4) RETURNING id', [t.tenantId, versionId, d.dayIndex, d.parts ?? 1])).rows[0].id;
