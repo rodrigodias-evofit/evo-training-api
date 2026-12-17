@@ -53,7 +53,7 @@ describe('ids curtos (L-39)', () => {
       weekInput({
         oneRmFor: [realId(2), realId(500)],
         baseWeek: {
-          days: [{ dayIndex: 1, focus: 'mixed', parts: 1, blocks: [{ part: 1, kind: 'strength', format: null, formatParams: { minutes: null, rounds: null, workSec: null, restSec: null },
+          days: [{ dayIndex: 1, focus: 'mixed', parts: 1, blocks: [{ part: 1, kind: 'strength', format: null, formatParams: { minutes: null, rounds: null, step: null, everyMin: null, times: null },
             items: [{ exercise: realId(2), sets: 4, reps: 5, perSide: false, durationSec: null, distanceM: null, calories: null, load: { kind: 'pct_1rm', value: 70 } }] }] }],
         },
       }),

@@ -1,3 +1,4 @@
+import { formatBadge, type Format } from '../../../method/index.js';
 import type { ExerciseAliases } from '../contracts/exercise-aliases.js';
 import { WeekDraftSchema, type WeekDraft } from '../contracts/week.js';
 
@@ -14,9 +15,20 @@ export type WeekValidator = (draft: WeekDraft) => string[];
 /** O código vai em `reasons`, que volta ao fornecedor como dica: só código curto e sem espaço; o resto vira INVALID. */
 const safe = (s: string): string => (/^[A-Za-z0-9_.-]{1,40}$/.test(s) ? s : 'INVALID');
 
+/** O motor recusa formato sem o parâmetro obrigatório ou fora da faixa; sem esta conferência o erro só apareceria ao mostrar a semana. */
+const formatOk = (format: Format | null, params: Record<string, number | null>): boolean => {
+  if (format === null) return true;
+  try {
+    formatBadge(format, Object.fromEntries(Object.entries(params).filter((e): e is [string, number] => e[1] !== null)));
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 /**
  * A resposta da IA é entrada não confiável. Uma única violação reprova a resposta inteira (RF-4.12).
- * Ordem: esquema fechado, dia e parte, exercício dentro da lista, mudança marcada, e só então as regras duras do método.
+ * Ordem: esquema fechado, dia e parte, parâmetros do formato, exercício dentro da lista, mudança marcada, e só então as regras duras do método.
  */
 export function acceptWeekDraft(
   raw: unknown,
@@ -31,6 +43,7 @@ export function acceptWeekDraft(
     days.add(d.dayIndex);
     for (const b of d.blocks) {
       if (b.part < 1 || b.part > 2) reasons.push(`PART:${d.dayIndex}:${b.part}`);
+      if (!formatOk(b.format, b.formatParams)) reasons.push(`FORMAT_PARAMS:${d.dayIndex}:${b.format}`);
       for (const it of b.items) {
         if (ctx.aliases.toReal(it.exercise) === null) reasons.push(`FORBIDDEN_EXERCISE:${safe(it.exercise)}`); // código desconhecido (e99, slug, uuid): rejeita a resposta inteira (L-39)
         const base = ctx.base.find((x) => x.dayIndex === d.dayIndex && x.blockKind === b.kind && x.exercise === it.exercise);

@@ -28,7 +28,7 @@ describe('buildWeekRequest', () => {
   it('carga em quilos na semana base chega como none', () => {
     const { request } = buildWeekRequest(
       weekInput({
-        baseWeek: { days: [{ dayIndex: 1, focus: 'mixed', parts: 1, blocks: [{ part: 1, kind: 'strength', format: null, formatParams: { minutes: null, rounds: null, workSec: null, restSec: null },
+        baseWeek: { days: [{ dayIndex: 1, focus: 'mixed', parts: 1, blocks: [{ part: 1, kind: 'strength', format: null, formatParams: { minutes: null, rounds: null, step: null, everyMin: null, times: null },
           items: [{ exercise: realId(1), sets: 3, reps: 5, perSide: false, durationSec: null, distanceM: null, calories: null, load: { kind: 'kg', value: 80 } }] }] }] },
       }),
     );

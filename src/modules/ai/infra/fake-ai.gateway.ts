@@ -19,7 +19,7 @@ type Item = WeekDraft['days'][number]['blocks'][number]['items'][number];
 type Block = WeekDraft['days'][number]['blocks'][number];
 
 const FOCUS = DayFocus.options;
-const noParams = { minutes: null, rounds: null, workSec: null, restSec: null };
+const noParams = { minutes: null, rounds: null, step: null, everyMin: null, times: null };
 const item = (exercise: string, over: Partial<Item> = {}): Item => ({
   exercise, sets: null, reps: null, perSide: false, durationSec: null, distanceM: null, calories: null, load: { kind: 'none', value: null }, change: null, ...over,
 });

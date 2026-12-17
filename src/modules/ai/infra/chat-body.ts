@@ -15,7 +15,13 @@ Regras:
 - renovar: mantém a faixa de carga; troca formatos e exercícios.
 6. Use load.kind "pct_1rm" só para exercício listado em "oneRmFor". Para os demais use "rpe". Nunca use quilos.
 7. Se "baseWeek" existir e você mudar a carga ou o RPE de um item dele (mesmo dia, mesmo tipo de bloco, mesmo exercício), preencha "change" com o campo, o valor anterior e o valor novo. Sem mudança, "change" é null. Nunca mude sem marcar.
-8. Se "retryHints" existir, corrija os problemas citados.`;
+8. Se "retryHints" existir, corrija os problemas citados.
+9. "formatParams" depende de "format"; o que o formato não usa fica null:
+- amrap, emom e engine: "minutes" de 1 a 90.
+- n_rounds: "rounds" de 2 a 20.
+- death_by: "step" de 1 a 10 (repetições somadas a cada minuto).
+- intervals: "everyMin" de 1 a 15 e "times" de 2 a 20.
+- for_time, ladder_21_15_9, chipper, tabata e format null: todos null.`;
 
 /** Opções de privacidade do fornecedor: sem retenção e sem treino, em TODO pedido. `provider` nunca sai do corpo. */
 export const PROVIDER_PRIVACY = { data_collection: 'deny', zdr: true, require_parameters: true } as const;

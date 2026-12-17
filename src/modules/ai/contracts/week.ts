@@ -27,7 +27,10 @@ export const Block = z.strictObject({
   part: z.number().int(), // 1 ou 2; a validação do número é do acceptWeekDraft
   kind: BlockKindSchema,
   format: FormatSchema.nullable(),
-  formatParams: z.strictObject({ minutes: z.number().nullable(), rounds: z.number().nullable(), workSec: z.number().nullable(), restSec: z.number().nullable() }),
+  // Os nomes são os que o motor exige em cada formato (src/method/formats.v1.ts). A faixa é conferida no acceptWeekDraft.
+  formatParams: z.strictObject({
+    minutes: z.number().nullable(), rounds: z.number().nullable(), step: z.number().nullable(), everyMin: z.number().nullable(), times: z.number().nullable(),
+  }),
   items: z.array(Item),
 });
 export const Day = z.strictObject({ dayIndex: z.number().int(), focus: DayFocus, parts: z.number().int(), blocks: z.array(Block) }); // dayIndex de 1 a 7; dia N = startDate + N - 1 (L-60)

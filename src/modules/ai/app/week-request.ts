@@ -17,7 +17,7 @@ export interface BaseBlockInput {
   part: number;
   kind: WeekDraft['days'][number]['blocks'][number]['kind'];
   format: WeekDraft['days'][number]['blocks'][number]['format'];
-  formatParams: { minutes: number | null; rounds: number | null; workSec: number | null; restSec: number | null };
+  formatParams: { minutes: number | null; rounds: number | null; step: number | null; everyMin: number | null; times: number | null };
   items: BaseItemInput[];
 }
 export interface BaseDayInput {
@@ -60,7 +60,7 @@ export function buildWeekRequest(input: WeekAiInput): { request: WeekAiRequest; 
             part: b.part,
             kind: b.kind,
             format: b.format,
-            formatParams: { minutes: b.formatParams.minutes, rounds: b.formatParams.rounds, workSec: b.formatParams.workSec, restSec: b.formatParams.restSec },
+            formatParams: { minutes: b.formatParams.minutes, rounds: b.formatParams.rounds, step: b.formatParams.step, everyMin: b.formatParams.everyMin, times: b.formatParams.times },
             items: b.items.flatMap((it) => {
               const short = aliases.toShort(it.exercise);
               if (short === null) return [];

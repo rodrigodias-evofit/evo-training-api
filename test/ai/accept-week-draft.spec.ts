@@ -4,7 +4,7 @@ import { ExerciseAliases } from '../../src/modules/ai/contracts/exercise-aliases
 import type { WeekDraft } from '../../src/modules/ai/contracts/week.js';
 
 const aliases = ExerciseAliases.from(['real-a', 'real-b', 'real-c']);
-const noParams = { minutes: null, rounds: null, workSec: null, restSec: null };
+const noParams = { minutes: null, rounds: null, step: null, everyMin: null, times: null };
 const item = (exercise: string, load = { kind: 'pct_1rm' as 'none' | 'pct_1rm' | 'rpe', value: 70 as number | null }, change: WeekDraft['days'][number]['blocks'][number]['items'][number]['change'] = null) => ({
   exercise, sets: 4, reps: 5, perSide: false, durationSec: null, distanceM: null, calories: null, load, change,
 });
