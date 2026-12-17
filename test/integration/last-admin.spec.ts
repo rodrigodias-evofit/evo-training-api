@@ -20,6 +20,8 @@ beforeAll(async () => {
   td = await createTestDatabase('lastadm');
   admin = await connect(td.adminUrl);
   ({ teamA: A, teamB: B } = await seedFull(td.adminUrl));
+  // O cenário traz um usuário administrador e treinador por equipe; aqui o administrador do cenário é o único.
+  await admin.query('UPDATE users SET is_admin = false WHERE id IN ($1, $2)', [A.ids.adminCoachId, B.ids.adminCoachId]);
   app = await createTestApp({ appUrl: td.appUrl, opsUrl: td.opsUrl });
 });
 afterAll(async () => {

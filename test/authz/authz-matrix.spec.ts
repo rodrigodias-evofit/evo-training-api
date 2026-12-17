@@ -1,0 +1,119 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- corpo de resposta de teste, sem tipo fixo */
+// Matriz rota x persona. Toda rota autenticada do contrato tem linha; rota nova sem linha reprova.
+import type { INestApplication } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import type pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { newToken } from '../../src/platform/crypto/token.js';
+import { api, createTestApp } from '../support/app.js';
+import { connect, createTestDatabase, type TestDatabase } from '../support/db.js';
+import { seedFull, type TeamSeed } from '../support/seed-full.js';
+import { newMailDir } from '../support/team-flows.js';
+import { PERSONAS, pendingS2, pendingUntil007, routeCases, type Persona, type World } from './matrix.js';
+
+let td: TestDatabase;
+let admin: pg.Client;
+let app: INestApplication;
+let A: TeamSeed;
+let B: TeamSeed;
+let world: World;
+
+const userOf = (p: Persona): { team: TeamSeed; id: string; token: string } | null => {
+  switch (p) {
+    case 'anon': return null;
+    case 'admin': return { team: A, id: A.adminId, token: A.tokens.admin };
+    case 'coach': return { team: A, id: A.coachId, token: A.tokens.coach };
+    case 'athlete': return { team: A, id: A.athleteId, token: A.tokens.athlete };
+    case 'adminCoach': return { team: A, id: A.ids.adminCoachId!, token: A.ids.adminCoachToken! };
+    case 'otherCoach': return { team: A, id: A.ids.otherCoachId!, token: A.ids.otherCoachToken! };
+    case 'otherTeamAdmin': return { team: B, id: B.adminId, token: B.tokens.admin };
+  }
+};
+
+beforeAll(async () => {
+  td = await createTestDatabase('authzmx');
+  admin = await connect(td.adminUrl);
+  ({ teamA: A, teamB: B } = await seedFull(td.adminUrl));
+  app = await createTestApp({ appUrl: td.appUrl, opsUrl: td.opsUrl, mailDir: newMailDir() });
+  world = {
+    teamAId: A.tenantId,
+    athleteId: A.athleteId,
+    coachId: A.coachId,
+    async freshToken(p) {
+      const u = userOf(p)!;
+      const roles = (await admin.query('SELECT is_admin, is_coach, is_athlete, birth_date FROM users WHERE id = $1', [u.id])).rows[0];
+      const id = randomUUID();
+      await admin.query(
+        `INSERT INTO users (id, tenant_id, email, name, password_hash, is_admin, is_coach, is_athlete, birth_date) VALUES ($1, $2, $3, 'Pessoa Matriz', 'x', $4, $5, $6, $7)`,
+        [id, u.team.tenantId, `${id}@exemplo.test`, roles.is_admin, roles.is_coach, roles.is_athlete, roles.birth_date],
+      );
+      const { token, hash } = newToken(u.team.tenantId);
+      await admin.query(`INSERT INTO sessions (tenant_id, user_id, token_hash, client, expires_at) VALUES ($1, $2, $3, 'web', now() + interval '1 day')`, [u.team.tenantId, id, hash]);
+      return token;
+    },
+    async newAthlete() {
+      const id = randomUUID();
+      await admin.query(`INSERT INTO users (id, tenant_id, email, name, password_hash, is_athlete, birth_date) VALUES ($1, $2, $3, 'Aluno Matriz', 'x', true, '1990-01-01')`, [id, A.tenantId, `${id}@exemplo.test`]);
+      return id;
+    },
+  };
+});
+afterAll(async () => {
+  await app?.close();
+  await admin?.end();
+  await td?.drop();
+});
+
+describe('cobertura da matriz', () => {
+  const contract = JSON.parse(readFileSync(new URL('../../contract/openapi.json', import.meta.url), 'utf8')) as {
+    paths: Record<string, Record<string, { security?: unknown[] }>>;
+  };
+  const authenticated = Object.entries(contract.paths).flatMap(([path, ops]) =>
+    Object.entries(ops).filter(([, op]) => Array.isArray(op.security) && op.security.length > 0).map(([m]) => `${m.toUpperCase()} ${path}`),
+  );
+
+  it('toda rota autenticada do contrato tem linha na matriz ou está na lista pendente', () => {
+    const covered = new Set([...routeCases.map((r) => r.contract), ...pendingUntil007.map((r) => r.contract), ...pendingS2]);
+    expect(pendingS2.filter((k) => !authenticated.includes(k) || routeCases.some((c) => c.contract === k))).toEqual([]);
+    expect(authenticated.filter((k) => !covered.has(k))).toEqual([]);
+  });
+  it('toda linha da matriz existe no contrato e a lista pendente não repete linha da matriz', () => {
+    expect(routeCases.map((r) => r.contract).filter((k) => !authenticated.includes(k))).toEqual([]);
+    expect(pendingUntil007.map((r) => r.contract).filter((k) => !authenticated.includes(k))).toEqual([]);
+    expect(pendingUntil007.filter((r) => routeCases.some((c) => c.contract === r.contract))).toEqual([]);
+    expect(pendingUntil007.length).toBeLessThanOrEqual(2); // lista curta: some quando a 007 entrar
+  });
+  it('as linhas cobrem todas as personas', () => {
+    for (const r of routeCases) expect(Object.keys(r.expect).sort(), r.contract).toEqual([...PERSONAS].sort());
+  });
+  it.each(pendingUntil007.map((r) => [r.contract, r] as const))('pendente %s ainda responde 501 (se mudar, mova para a matriz)', async (_k, r) => {
+    const res = await api<{ error: { code: string } }>(app, r.method, r.path, { token: userOf(r.as)!.token });
+    expect([res.status, res.body.error.code]).toEqual([501, 'NOT_IMPLEMENTED']);
+  });
+});
+
+describe('matriz rota x persona', () => {
+  for (const row of routeCases) {
+    describe(`rota ${row.n} ${row.contract}`, () => {
+      it.each(PERSONAS.map((p) => [p, row.expect[p]] as const))('%s recebe %i', async (persona, status) => {
+        const req = await row.build(world, persona);
+        const u = userOf(persona);
+        const res = await api<any>(app, row.method, req.path, { token: persona === 'anon' ? undefined : (req.token ?? u!.token), body: req.body, headers: req.headers });
+        expect(res.status, `${persona}: ${res.text}`).toBe(status);
+        if (status >= 400) expect(res.body.error.code).toMatch(/^[A-Z0-9_]+$/);
+      });
+    });
+  }
+});
+
+describe('a recusa por papel não muda nada no banco', () => {
+  it('administrador e treinador negados na rota 23 não criam vínculo', async () => {
+    const a = await world.newAthlete();
+    for (const p of ['coach', 'athlete', 'otherCoach'] as Persona[]) {
+      const r = await api(app, 'PUT', `/v1/team/athletes/${a}/coach`, { token: userOf(p)!.token, body: { coachId: A.coachId } });
+      expect(r.status).toBe(403);
+    }
+    expect((await admin.query('SELECT 1 FROM athlete_links WHERE athlete_id = $1', [a])).rowCount).toBe(0);
+  });
+});

@@ -4,4 +4,4 @@ export { AuthGuard, AUTHZ_DENIED_RECORDER, type AuthzDeniedRecorder } from './au
 export { ContextInterceptor } from './context.interceptor.js';
 export { CurrentActor, Public, Roles, type Role } from './decorators.js';
 export { clientIp } from './client-ip.js';
-export { cursorSchema, pageLimitSchema } from './pagination.js';
+export { cursorSchema, pageLimitSchema, encodeTimeCursor, decodeTimeCursor, encodeIdCursor, decodeIdCursor } from './pagination.js';

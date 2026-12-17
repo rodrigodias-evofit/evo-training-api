@@ -11,6 +11,7 @@ export interface RequestContext {
   actor?: Actor;
   tx?: unknown; // só platform/db conhece o tipo
   inTx: boolean;
+  http?: { method: string; route: string }; // método e padrão da rota (nunca a URL), para o authz.denied do AccessGate
 }
 export const als = new AsyncLocalStorage<RequestContext>();
 export const currentContext = (): RequestContext | undefined => als.getStore();

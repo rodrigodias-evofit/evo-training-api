@@ -21,7 +21,7 @@ export class TeamUserRepository {
   async list(
     role: 'admin' | 'coach' | 'athlete' | undefined,
     status: 'active' | 'disabled' | undefined,
-    cursor: { createdAt: string; id: string } | null,
+    cursor: { at: string; id: string } | null,
     limit: number,
   ): Promise<TeamUserRow[]> {
     return this.db.client().$queryRaw<TeamUserRow[]>`
@@ -30,8 +30,8 @@ export class TeamUserRepository {
         AND (${status ?? null}::text IS NULL OR status = ${status ?? null}::text)
         AND (${role ?? null}::text IS NULL OR (${role ?? null}::text = 'admin' AND is_admin)
              OR (${role ?? null}::text = 'coach' AND is_coach) OR (${role ?? null}::text = 'athlete' AND is_athlete))
-        AND (${cursor?.createdAt ?? null}::timestamptz IS NULL
-             OR (created_at, id) < (${cursor?.createdAt ?? null}::timestamptz, ${cursor?.id ?? null}::uuid))
+        AND (${cursor?.at ?? null}::timestamptz IS NULL
+             OR (created_at, id) < (${cursor?.at ?? null}::timestamptz, ${cursor?.id ?? null}::uuid))
       ORDER BY created_at DESC, id DESC LIMIT ${limit + 1}::int`;
   }
 

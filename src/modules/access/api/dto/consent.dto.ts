@@ -1,8 +1,8 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
+import { CONSENT_KINDS } from '../../domain/consent-kind.js';
 
 // Rotas 37, 38 e 39 (HIST-ET-010). As seis autorizações, sempre nesta ordem.
-export const CONSENT_KINDS = ['health', 'health_diary', 'meal_ai', 'album', 'album_coach', 'bodyfat'] as const;
 export const consentKindSchema = z.enum(CONSENT_KINDS);
 // Lista fechada (L-92): never = sem decisão; granted, declined e revoked = última decisão gravada.
 export const consentStateNameSchema = z.enum(['never', 'granted', 'declined', 'revoked']);

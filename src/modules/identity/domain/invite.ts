@@ -31,18 +31,3 @@ export function maskEmail(email: string): string {
   if (at < 1) return '***';
   return `${email[0]}***@${email.slice(at + 1)}`;
 }
-
-
-export function encodeCursor(createdAt: Date, id: string): string {
-  return Buffer.from(JSON.stringify({ createdAt: createdAt.toISOString(), id })).toString('base64url');
-}
-export function decodeCursor(cursor: string): { createdAt: string; id: string } | null {
-  try {
-    const v = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as { createdAt?: unknown; id?: unknown };
-    if (typeof v.createdAt !== 'string' || typeof v.id !== 'string') return null;
-    if (Number.isNaN(Date.parse(v.createdAt)) || !/^[0-9a-f-]{36}$/i.test(v.id)) return null;
-    return { createdAt: v.createdAt, id: v.id };
-  } catch {
-    return null;
-  }
-}
