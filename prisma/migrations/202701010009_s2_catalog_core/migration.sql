@@ -10,7 +10,7 @@ CREATE TABLE movement_patterns (
 INSERT INTO equipment_types (code, name_pt, sort) VALUES
  ('barbell','Barra',1),('plates','Anilhas',2),('rack','Rack',3),('bench','Banco',4),('pullup_bar','Barra fixa',5),
  ('dumbbell','Halteres',6),('kettlebell','Kettlebell',7),('bike','Bicicleta ergométrica',8),('rower','Remo ergômetro',9),
- ('jump_rope','Corda de pular',10),('box','Caixa de salto',11),('wall_ball','Bola de wall ball',12),('sled','Treno',13),
+ ('jump_rope','Corda de pular',10),('box','Caixa de salto',11),('wall_ball','Bola de wall ball',12),('sled','Trenó',13),
  ('rings','Argolas',14),('medicine_ball','Medicine ball',15),('band','Elástico',16),('treadmill','Esteira',17);
 INSERT INTO movement_patterns (code, name_pt) VALUES
  ('squat','Agachar'),('hinge','Dobrar o quadril'),('lunge','Avanço'),('push_h','Empurrar na horizontal'),('push_v','Empurrar na vertical'),

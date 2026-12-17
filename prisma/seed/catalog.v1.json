@@ -1376,7 +1376,7 @@
     },
     {
       "slug": "sled_push",
-      "namePt": "Empurrar treno",
+      "namePt": "Empurrar trenó",
       "pattern": "carry",
       "kind": "strength",
       "videoQuery": "sled push empurrar treno execucao",
