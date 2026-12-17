@@ -23,6 +23,8 @@ model User {
   linksAsCoach     AthleteLink[]     @relation("LinkCoach")
   linksCreated     AthleteLink[]     @relation("LinkCreator")
   exercisesCreated Exercise[]
+  aiRequests       AiRequest[]       @relation("AiRequestRequester")
+  aiRequestsAsAthlete AiRequest[] @relation("AiRequestAthlete")
 
   @@unique([tenantId, id], map: "users_tenant_id_id_uq")
   @@index([tenantId, status], map: "users_tenant_status_idx")

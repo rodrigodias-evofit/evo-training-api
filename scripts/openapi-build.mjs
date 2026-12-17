@@ -789,6 +789,40 @@ const doc = {
         },
       },
     },
+    // ---- HIST-ET-012: uso de IA da equipe e consulta de pedido (rotas 24 e 61) ----
+    '/v1/team/ai-usage': {
+      get: {
+        operationId: 'getTeamAiUsage',
+        summary: 'Uso e limite de IA da equipe no mês (valores em milionésimos de dólar)',
+        security: bearer,
+        ...admin,
+        parameters: [queryParam('month', { type: 'string', pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' }, 'Mês AAAA-MM no fuso da equipe. Ausente: mês corrente.')],
+        responses: {
+          200: { description: 'ok', content: json(ref('AiUsageResponse')) },
+          400: errorResponse('VALIDATION_FAILED (month fora do formato ano-mês)'),
+          ...authed,
+          ...forbidden,
+          ...common,
+        },
+      },
+    },
+    '/v1/ai-requests/{requestId}': {
+      get: {
+        operationId: 'getAiRequest',
+        summary: 'Estado de um pedido de IA feito pelo próprio treinador',
+        security: bearer,
+        'x-roles': ['coach'],
+        parameters: [pathParam('requestId')],
+        responses: {
+          200: { description: 'ok', content: json(ref('AiRequestStatus')) },
+          400: errorResponse('VALIDATION_FAILED (requestId não é uuid)'),
+          ...authed,
+          ...forbidden,
+          ...notFound('pedido'),
+          ...common,
+        },
+      },
+    },
   },
   components: {
     securitySchemes: {
@@ -1117,6 +1151,31 @@ const doc = {
         substitutes: { type: 'array', maxItems: 6, items: obj(['missingEquipmentCode', 'substituteId'], { missingEquipmentCode: lookupCode, substituteId: uuid }) },
       }),
       SubstitutesResponse: obj(['substitutes'], { substitutes: { type: 'array', items: ref('ExerciseSubstitute') } }),
+      // ---- HIST-ET-012 ----
+      AiUsageByKind: obj(['kind', 'calls', 'succeeded', 'failed', 'costMicro'], {
+        kind: { type: 'string', enum: ['week', 'meal', 'bodyfat_demo'] },
+        calls: { type: 'integer' },
+        succeeded: { type: 'integer' },
+        failed: { type: 'integer' },
+        costMicro: { type: 'integer' },
+      }),
+      AiUsageResponse: obj(['month', 'limitMicro', 'spentMicro', 'reservedMicro', 'warn80', 'byKind'], {
+        month: { type: 'string', pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' },
+        limitMicro: { type: 'integer' },
+        spentMicro: { type: 'integer' },
+        reservedMicro: { type: 'integer' },
+        warn80: { type: 'boolean' },
+        byKind: { type: 'array', items: ref('AiUsageByKind') },
+      }),
+      AiRequestStatus: obj(['id', 'kind', 'status', 'failureCode', 'versionId', 'createdAt', 'finishedAt'], {
+        id: uuid,
+        kind: { type: 'string', enum: ['week', 'meal', 'bodyfat_demo'] },
+        status: { type: 'string', enum: ['queued', 'running', 'succeeded', 'failed'] },
+        failureCode: nullable({ type: 'string' }),
+        versionId: nullable(uuid),
+        createdAt: dateTime,
+        finishedAt: nullable(dateTime),
+      }),
     },
   },
 };

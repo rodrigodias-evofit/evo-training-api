@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+/** Valor vazio (`NOME=` no .env) vale como ausente: o padrão do esquema se aplica. */
+const blank = <T extends z.ZodType>(schema: T) => z.preprocess((v) => (v === '' ? undefined : v), schema);
+
 export const EnvSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -16,12 +19,29 @@ export const EnvSchema = z
     CORS_ORIGINS: z.string().default(''),
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
     AI_PROVIDER: z.enum(['openrouter', 'fake']).default('fake'),
+    // HIST-ET-012: adaptador de IA. A chave nunca aparece em registro, resposta nem erro.
+    OPENROUTER_API_KEY: blank(z.string().min(1).optional()),
+    AI_BASE_URL: blank(z.url().default('https://openrouter.ai/api/v1').transform((u) => u.replace(/\/+$/, ''))),
+    AI_MODEL_WEEK: blank(z.string().min(1).max(120).optional()),
+    AI_MODEL_VISION: blank(z.string().min(1).max(120).optional()),
+    AI_EST_WEEK_MICRO: blank(z.coerce.number().int().min(0).default(150000)), // reserva por pedido de semana, em milionésimos de dólar
+    AI_EST_MEAL_MICRO: blank(z.coerce.number().int().min(0).default(30000)),
+    AI_LIMIT_WEEK_PER_HOUR: blank(z.coerce.number().int().min(1).default(10)),
+    AI_LIMIT_MEAL_PER_DAY: blank(z.coerce.number().int().min(1).default(20)),
+    AI_TIMEOUT_MS_TOTAL: blank(z.coerce.number().int().min(1000).default(90000)),
+    AI_TIMEOUT_MS_ATTEMPT: blank(z.coerce.number().int().min(1000).default(60000)),
+    AI_PRICE_IN_MICRO_PER_MTOK: blank(z.coerce.number().int().min(0).default(0)), // 0 = preço desconhecido
+    AI_PRICE_OUT_MICRO_PER_MTOK: blank(z.coerce.number().int().min(0).default(0)),
     STORAGE_DRIVER: z.enum(['disk', 's3']).default('disk'),
     MAIL_DRIVER: z.enum(['file', 'smtp']).default('file'),
     MAIL_DIR: z.string().min(1).optional(), // pasta dos .eml do driver file (padrão ./.dev/mail)
     WEB_BASE_URL: z.url().default('http://localhost:4311').transform((u) => u.replace(/\/+$/, '')), // base dos links dos e-mails
   })
   .superRefine((env, ctx) => {
+    if (env.AI_PROVIDER === 'openrouter') {
+      if (!env.OPENROUTER_API_KEY) ctx.addIssue({ code: 'custom', message: 'OPENROUTER_API_KEY é obrigatória com AI_PROVIDER=openrouter', path: ['OPENROUTER_API_KEY'] });
+      if (!env.AI_MODEL_WEEK) ctx.addIssue({ code: 'custom', message: 'AI_MODEL_WEEK é obrigatório com AI_PROVIDER=openrouter', path: ['AI_MODEL_WEEK'] });
+    }
     if (env.NODE_ENV !== 'production') return;
     if (!env.WEB_SHARED_SECRET) ctx.addIssue({ code: 'custom', message: 'WEB_SHARED_SECRET é obrigatório em produção', path: ['WEB_SHARED_SECRET'] });
     const bad: Array<[string, boolean]> = [

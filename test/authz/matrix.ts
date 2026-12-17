@@ -93,6 +93,9 @@ export const routeCases: RouteCase[] = [
     build: async (w) => ({ path: `/v1/catalog/exercises/${await w.newExercise()}/substitutes`, body: { substitutes: [] } }),
     expect: only(['admin', 'coach', 'adminCoach', 'otherCoach'], 200, 403, { otherTeamAdmin: 404 }),
   },
+  // HIST-ET-012: uso de IA da equipe (administrador) e pedido de IA (só o treinador que pediu; id inexistente: 404 para quem pode ver a rota).
+  { n: 24, contract: 'GET /v1/team/ai-usage', method: 'GET', build: () => ({ path: '/v1/team/ai-usage' }), expect: adminsOnly(200) },
+  { n: 61, contract: 'GET /v1/ai-requests/{requestId}', method: 'GET', build: () => ({ path: `/v1/ai-requests/${GHOST}` }), expect: only(['coach', 'adminCoach', 'otherCoach'], 404) },
 ];
 
 /**

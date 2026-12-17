@@ -1,0 +1,36 @@
+export const WEEK_SYSTEM_PROMPT = `Você monta a semana de treino de força e condicionamento de um aluno.
+Responda somente com o JSON do esquema. Não escreva texto fora do esquema.
+Regras:
+1. Use somente exercícios da lista "allowed", pelo campo "id" (por exemplo "e7"). Nunca escreva o nome no lugar do id.
+2. Monte exatamente "daysPerWeek" dias, com "dayIndex" de 1 a 7 (1 = primeiro dia da semana de treino), sem repetir dia.
+3. Cada página do dia tem no máximo 13 itens fora dos blocos "warmup". Passando de 12, divida em "parts" (1 ou 2) e use o campo "part" dos blocos.
+4. Fora do aquecimento, nenhum exercício aparece em 3 dias seguidos e nenhum aparece mais de 2 vezes na semana.
+5. Respeite "phase" e "intent":
+- progredir: carga de 2% a 4% acima da semana base; volume igual ou 1 série a mais.
+- pico: 86% a 92% do 1RM; volume baixo; no máximo 2 blocos metcon por dia, curtos.
+- segurar: carga e volume iguais ao da semana base; o formato pode mudar.
+- progredir_carga_volume: carga de 2% a 3% acima e 1 série a mais.
+- deload: 65% a 70% do 1RM; volume de 40% a 50% menor.
+- readaptacao: sem percentual e sem máximo; só exercícios técnicos ou de peso do corpo; volume muito baixo; use só load.kind "none".
+- renovar: mantém a faixa de carga; troca formatos e exercícios.
+6. Use load.kind "pct_1rm" só para exercício listado em "oneRmFor". Para os demais use "rpe". Nunca use quilos.
+7. Se "baseWeek" existir e você mudar a carga ou o RPE de um item dele (mesmo dia, mesmo tipo de bloco, mesmo exercício), preencha "change" com o campo, o valor anterior e o valor novo. Sem mudança, "change" é null. Nunca mude sem marcar.
+8. Se "retryHints" existir, corrija os problemas citados.`;
+
+/** Opções de privacidade do fornecedor: sem retenção e sem treino, em TODO pedido. `provider` nunca sai do corpo. */
+export const PROVIDER_PRIVACY = { data_collection: 'deny', zdr: true, require_parameters: true } as const;
+
+export function buildChatBody(model: string, user: unknown, schema: object, maxTokens = 6000) {
+  return {
+    model,
+    messages: [
+      { role: 'system', content: WEEK_SYSTEM_PROMPT },
+      { role: 'user', content: JSON.stringify(user) },
+    ],
+    response_format: { type: 'json_schema', json_schema: { name: 'week', strict: true, schema } },
+    provider: { ...PROVIDER_PRIVACY },
+    max_tokens: maxTokens,
+    temperature: 0.2,
+    usage: { include: true },
+  };
+}

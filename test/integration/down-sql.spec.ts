@@ -44,6 +44,7 @@ const steps: { name: string; tables: string[]; funcs: string[] }[] = [
     tables: ['equipment_types', 'exercise_equipment', 'exercise_substitutes', 'exercises', 'movement_patterns'],
     funcs: ['exercise_child_tenant_guard', 'exercise_substitute_ref_guard'],
   },
+  { name: '202701010012_s3_ai_core', tables: ['ai_budget_periods', 'ai_requests'], funcs: [] },
 ];
 /** Última migração de cada etiqueta, do mesmo arquivo que o script usa. */
 const releases = JSON.parse(readFileSync(`${root}scripts/release-map.json`, 'utf8')) as Record<string, string>;
