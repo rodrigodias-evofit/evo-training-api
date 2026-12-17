@@ -3,6 +3,9 @@ import type { ErrorCode } from './app-error.js';
 export const messages: Record<ErrorCode, string> = {
   AUTH_REQUIRED: 'Entre na sua conta para continuar.',
   AUTH_SESSION_REVOKED: 'Sua sessão foi encerrada. Entre de novo.',
+  AUTH_INVALID_CREDENTIALS: 'E-mail ou senha incorretos.',
+  PASSWORD_INVALID: 'A senha atual está incorreta.',
+  PASSWORD_WEAK: 'A senha precisa ter de 10 a 128 caracteres.',
   FORBIDDEN: 'Você não tem permissão para fazer isto.',
   NOT_FOUND: 'Não encontramos o que você procura.',
   VALIDATION_FAILED: 'Alguns dados estão inválidos. Confira os campos.',
