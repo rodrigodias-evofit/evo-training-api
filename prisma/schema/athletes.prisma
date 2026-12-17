@@ -1,0 +1,72 @@
+model AthleteProfile {
+  id                String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId          String   @map("tenant_id") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+  athleteId         String   @unique(map: "athlete_profiles_athlete_uq") @map("athlete_id") @db.Uuid
+  goal              String?
+  level             String?
+  daysPerWeek       Int?     @map("days_per_week") @db.SmallInt
+  minutesPerSession Int?     @map("minutes_per_session") @db.SmallInt
+  showOnBoard       Boolean  @default(false) @map("show_on_board")
+  updatedBy         String?  @map("updated_by") @db.Uuid
+  team              Team     @relation(fields: [tenantId], references: [id], map: "athlete_profiles_tenant_id_fkey", onDelete: NoAction, onUpdate: NoAction)
+  athlete           User     @relation("ProfileAthlete", fields: [tenantId, athleteId], references: [tenantId, id], map: "athlete_profiles_athlete_fk", onDelete: NoAction, onUpdate: NoAction)
+  updater           User?    @relation("ProfileUpdater", fields: [tenantId, updatedBy], references: [tenantId, id], map: "athlete_profiles_updated_by_fk", onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenantId, id], map: "athlete_profiles_tenant_id_id_uq")
+  @@map("athlete_profiles")
+}
+
+model AthleteEquipment {
+  tenantId      String        @map("tenant_id") @db.Uuid
+  athleteId     String        @map("athlete_id") @db.Uuid
+  equipmentCode String        @map("equipment_code")
+  team          Team          @relation(fields: [tenantId], references: [id], map: "athlete_equipment_tenant_id_fkey", onDelete: NoAction, onUpdate: NoAction)
+  athlete       User          @relation("EquipmentAthlete", fields: [tenantId, athleteId], references: [tenantId, id], map: "athlete_equipment_athlete_fk", onDelete: NoAction, onUpdate: NoAction)
+  equipment     EquipmentType @relation(fields: [equipmentCode], references: [code], map: "athlete_equipment_equipment_code_fkey", onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([athleteId, equipmentCode])
+  @@map("athlete_equipment")
+}
+
+model AthleteMark {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  athleteId  String   @map("athlete_id") @db.Uuid
+  exerciseId String   @map("exercise_id") @db.Uuid
+  oneRmKg    Decimal  @map("one_rm_kg") @db.Decimal(6, 2)
+  measuredOn DateTime @map("measured_on") @db.Date
+  source     String
+  team       Team     @relation(fields: [tenantId], references: [id], map: "athlete_marks_tenant_id_fkey", onDelete: NoAction, onUpdate: NoAction)
+  athlete    User     @relation("MarkAthlete", fields: [tenantId, athleteId], references: [tenantId, id], map: "athlete_marks_athlete_fk", onDelete: NoAction, onUpdate: NoAction)
+  exercise   Exercise @relation(fields: [exerciseId], references: [id], map: "athlete_marks_exercise_id_fkey", onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenantId, id], map: "athlete_marks_tenant_id_id_uq")
+  @@unique([athleteId, exerciseId, measuredOn], map: "athlete_marks_uq")
+  @@index([athleteId, exerciseId, measuredOn(sort: Desc)], map: "athlete_marks_current_idx")
+  @@map("athlete_marks")
+}
+
+model Injury {
+  id          String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String           @map("tenant_id") @db.Uuid
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime         @default(now()) @map("updated_at") @db.Timestamptz(3)
+  athleteId   String           @map("athlete_id") @db.Uuid
+  region      String
+  patternCode String?          @map("pattern_code")
+  note        String?          @db.VarChar(300)
+  status      String
+  startedOn   DateTime         @map("started_on") @db.Date
+  closedOn    DateTime?        @map("closed_on") @db.Date
+  recordedBy  String           @map("recorded_by") @db.Uuid
+  team        Team             @relation(fields: [tenantId], references: [id], map: "injuries_tenant_id_fkey", onDelete: NoAction, onUpdate: NoAction)
+  athlete     User             @relation("InjuryAthlete", fields: [tenantId, athleteId], references: [tenantId, id], map: "injuries_athlete_fk", onDelete: NoAction, onUpdate: NoAction)
+  recorder    User             @relation("InjuryRecorder", fields: [tenantId, recordedBy], references: [tenantId, id], map: "injuries_recorded_by_fk", onDelete: NoAction, onUpdate: NoAction)
+  pattern     MovementPattern? @relation(fields: [patternCode], references: [code], map: "injuries_pattern_code_fkey", onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenantId, id], map: "injuries_tenant_id_id_uq")
+  @@map("injuries")
+}

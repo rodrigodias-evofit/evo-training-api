@@ -19,6 +19,10 @@ model Team {
   exerciseEquipment   ExerciseEquipment[]
   exerciseSubstitutes ExerciseSubstitute[]
   consents            Consent[]
+  athleteProfiles     AthleteProfile[]
+  athleteEquipment    AthleteEquipment[]
+  athleteMarks        AthleteMark[]
+  injuries            Injury[]
 
   @@map("teams")
 }

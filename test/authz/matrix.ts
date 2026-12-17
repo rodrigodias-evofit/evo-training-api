@@ -18,6 +18,8 @@ export interface World {
   exerciseId: string;
   /** Exercício novo da equipe A, para as rotas que mudam estado. */
   newExercise(): Promise<string>;
+  /** Aluno novo da equipe A, vinculado ao `coach`, com a autorização `health` concedida (e uma lesão ativa se pedido), com token próprio. */
+  healthAthlete(withInjury?: boolean): Promise<{ id: string; token: string; injuryId: string | null }>;
 }
 
 export interface Request {
@@ -97,6 +99,44 @@ export const routeCases: RouteCase[] = [
   { n: 38, contract: 'GET /v1/athletes/me/consents', method: 'GET', build: () => ({ path: '/v1/athletes/me/consents' }), expect: only(['athlete'], 200) },
   // Só o aluno decide: recusar bodyfat é idempotente e não depende da chave desligada.
   { n: 39, contract: 'POST /v1/athletes/me/consents', method: 'POST', build: () => ({ path: '/v1/athletes/me/consents', body: { kind: 'bodyfat', textVersion: 1, decision: 'declined' } }), expect: only(['athlete'], 200) },
+  // Ficha, marcas e lesões (HIST-ET-011). O gate decide: administrador lê a ficha e nunca escreve; só o treinador vinculado ou o próprio aluno chegam a marcas e lesões.
+  { n: 29, contract: 'GET /v1/athletes/{athleteId}/profile', method: 'GET', build: (w) => ({ path: `/v1/athletes/${w.athleteId}/profile` }), expect: only(['admin', 'coach', 'athlete', 'adminCoach'], 200, 403, { otherTeamAdmin: 404 }) },
+  {
+    n: 30, contract: 'PUT /v1/athletes/{athleteId}/profile', method: 'PUT',
+    build: (w) => ({ path: `/v1/athletes/${w.athleteId}/profile`, body: { goal: 'general', level: null, daysPerWeek: 3, minutesPerSession: null, equipment: ['band'] } }),
+    expect: only(['coach'], 200),
+  },
+  { n: 31, contract: 'GET /v1/athletes/{athleteId}/marks', method: 'GET', build: (w) => ({ path: `/v1/athletes/${w.athleteId}/marks` }), expect: only(['coach', 'athlete'], 200) },
+  {
+    n: 32, contract: 'PUT /v1/athletes/{athleteId}/marks/{exerciseId}', method: 'PUT',
+    build: (w) => ({ path: `/v1/athletes/${w.athleteId}/marks/${w.exerciseId}`, body: { oneRmKg: 100, measuredOn: '2026-01-05', source: 'tested' } }),
+    expect: only(['coach', 'athlete'], 200),
+  },
+  // Lesão: o aluno de teste tem a autorização `health` (sem ela, o treinador recebe CONSENT_REQUIRED). O aluno entra por `me` com o token do aluno novo.
+  {
+    n: 33, contract: 'GET /v1/athletes/{athleteId}/injuries', method: 'GET',
+    build: async (w, p) => { const a = await w.healthAthlete(); return p === 'athlete' ? { path: '/v1/athletes/me/injuries', token: a.token } : { path: `/v1/athletes/${a.id}/injuries` }; },
+    expect: only(['coach', 'athlete'], 200),
+  },
+  {
+    n: 34, contract: 'POST /v1/athletes/{athleteId}/injuries', method: 'POST',
+    build: async (w, p) => {
+      const a = await w.healthAthlete();
+      const body = { region: 'knee', startedOn: '2026-01-05' };
+      return p === 'athlete' ? { path: '/v1/athletes/me/injuries', token: a.token, body } : { path: `/v1/athletes/${a.id}/injuries`, body };
+    },
+    expect: only(['coach', 'athlete'], 201),
+  },
+  {
+    n: 35, contract: 'PATCH /v1/athletes/{athleteId}/injuries/{injuryId}', method: 'PATCH',
+    build: async (w, p) => {
+      const a = await w.healthAthlete(true);
+      const body = { status: 'closed' };
+      return p === 'athlete' ? { path: `/v1/athletes/me/injuries/${a.injuryId}`, token: a.token, body } : { path: `/v1/athletes/${a.id}/injuries/${a.injuryId}`, body };
+    },
+    expect: only(['coach', 'athlete'], 200),
+  },
+  { n: 36, contract: 'PUT /v1/athletes/me/preferences', method: 'PUT', build: () => ({ path: '/v1/athletes/me/preferences', body: { showOnBoard: true } }), expect: only(['athlete'], 204) },
   { n: 104, contract: 'GET /v1/features', method: 'GET', build: () => ({ path: '/v1/features' }), expect: everyone(200) },
   // HIST-ET-012: uso de IA da equipe (administrador) e pedido de IA (só o treinador que pediu; id inexistente: 404 para quem pode ver a rota).
   { n: 24, contract: 'GET /v1/team/ai-usage', method: 'GET', build: () => ({ path: '/v1/team/ai-usage' }), expect: adminsOnly(200) },
@@ -109,17 +149,8 @@ export const routeCases: RouteCase[] = [
  */
 export const pendingUntil007: Array<{ n: number; contract: string; method: string; path: string; as: Persona }> = [];
 
-/** Rotas do sprint 2 que ainda respondem 501. Cada história tira as suas daqui e põe na matriz; no fim do sprint a lista some. */
-export const pendingS2: string[] = [
-  'GET /v1/athletes/{athleteId}/profile',
-  'PUT /v1/athletes/{athleteId}/profile',
-  'GET /v1/athletes/{athleteId}/marks',
-  'PUT /v1/athletes/{athleteId}/marks/{exerciseId}',
-  'GET /v1/athletes/{athleteId}/injuries',
-  'POST /v1/athletes/{athleteId}/injuries',
-  'PATCH /v1/athletes/{athleteId}/injuries/{injuryId}',
-  'PUT /v1/athletes/me/preferences',
-];
+/** Rotas do sprint 2 que ainda respondem 501. Vazia desde a HIST-ET-011 (rotas 29 a 36 implementadas). */
+export const pendingS2: string[] = [];
 
 /**
  * Rotas da semana de treino (47 a 58 e 62; HIST-ET-013, 014 e 015) que existem só no contrato: os controladores nascem na etapa 2.

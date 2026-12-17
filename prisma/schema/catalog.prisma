@@ -4,6 +4,7 @@ model EquipmentType {
   sort      Int                  @db.SmallInt
   exercises ExerciseEquipment[]
   missing   ExerciseSubstitute[]
+  athletes  AthleteEquipment[]
 
   @@map("equipment_types")
 }
@@ -12,6 +13,7 @@ model MovementPattern {
   code      String     @id
   namePt    String     @map("name_pt")
   exercises Exercise[]
+  injuries  Injury[]
 
   @@map("movement_patterns")
 }
@@ -37,6 +39,7 @@ model Exercise {
   equipment        ExerciseEquipment[]
   substitutes      ExerciseSubstitute[] @relation("SubstituteOwner")
   usedAsSubstitute ExerciseSubstitute[] @relation("SubstituteTarget")
+  marks            AthleteMark[]
 
   @@unique([tenantId, slug], map: "exercises_slug_uq")
   @@unique([tenantId, nameKey], map: "exercises_name_key_uq")

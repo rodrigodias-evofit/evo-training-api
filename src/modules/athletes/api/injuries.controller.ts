@@ -1,32 +1,35 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
 import { HealthRoute } from '../../access/index.js';
-import { notImplemented } from '../../../platform/errors/index.js';
-import { Roles } from '../../../platform/http/index.js';
+import { CurrentActor, Roles } from '../../../platform/http/index.js';
+import type { Actor } from '../../../platform/tenancy/index.js';
+import { InjuryService } from '../app/injury.service.js';
 import { AthleteInjuryParamDto, AthleteRefDto, CreateInjuryDto, UpdateInjuryDto } from './dto/athlete-profile.dto.js';
 
 /**
  * Rotas 33 a 35, dado de saúde: treinador vinculado ou o próprio aluno, e só com a autorização `health`.
- * Administrador nunca entra. Corpo na etapa 2 (HIST-ET-011); marcadas com @HealthRoute('health').
+ * O administrador nunca entra (o papel nem chega ao serviço, e o gate nega concessão de saúde a ele).
  */
 @Roles('coach', 'athlete')
 @HealthRoute('health')
 @Controller('v1/athletes')
 export class InjuriesController {
+  constructor(private readonly injuries: InjuryService) {}
+
   @Get(':athleteId/injuries')
   @HttpCode(200)
-  list(@Param() params: AthleteRefDto) {
-    return notImplemented(params);
+  list(@CurrentActor() actor: Actor, @Param() params: AthleteRefDto) {
+    return this.injuries.list(actor, params.athleteId);
   }
 
   @Post(':athleteId/injuries')
   @HttpCode(201)
-  create(@Param() params: AthleteRefDto, @Body() body: CreateInjuryDto) {
-    return notImplemented(params, body);
+  create(@CurrentActor() actor: Actor, @Param() params: AthleteRefDto, @Body() body: CreateInjuryDto) {
+    return this.injuries.create(actor, params.athleteId, body);
   }
 
   @Patch(':athleteId/injuries/:injuryId')
   @HttpCode(200)
-  update(@Param() params: AthleteInjuryParamDto, @Body() body: UpdateInjuryDto) {
-    return notImplemented(params, body);
+  update(@CurrentActor() actor: Actor, @Param() params: AthleteInjuryParamDto, @Body() body: UpdateInjuryDto) {
+    return this.injuries.update(actor, params.athleteId, params.injuryId, body);
   }
 }

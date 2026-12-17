@@ -1,5 +1,7 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
+import { REGIONS } from '../../../../method/index.js';
+import { PROFILE_FIELDS } from '../../domain/types.js';
 import { athleteRefParamSchema } from './athletes.dto.js';
 
 // Rotas 29 a 36 (HIST-ET-011). Ficha e marcas são dado comum; lesão (rotas 33 a 35) é dado de saúde e nunca aparece
@@ -8,9 +10,9 @@ const lookupCode = z.string().regex(/^[a-z_]{2,30}$/); // formato; se o código 
 const unique = (a: string[]) => new Set(a).size === a.length;
 export const goalSchema = z.enum(['strength', 'hypertrophy', 'conditioning', 'weight_loss', 'general']);
 export const levelSchema = z.enum(['beginner', 'intermediate', 'advanced']);
-export const PROFILE_FIELDS = ['goal', 'level', 'daysPerWeek', 'minutesPerSession'] as const;
-// Nove valores, os mesmos do CHECK de injuries.region. `other` só existe em lesão.
-export const injuryRegionSchema = z.enum(['neck', 'shoulder', 'elbow_wrist', 'upper_back', 'lower_back', 'hip', 'knee', 'ankle_foot', 'other']);
+export { PROFILE_FIELDS };
+// Os nove valores vêm de src/method (REGIONS), os mesmos do CHECK de injuries.region. `other` só existe em lesão.
+export const injuryRegionSchema = z.enum(REGIONS);
 
 // :athleteId aceita "me" ou o UUID; texto de outro formato vira 404 no gate (mesma regra da rota 28, L-92)
 export { athleteRefParamSchema };
