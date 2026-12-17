@@ -1,0 +1,144 @@
+import { randomUUID } from 'node:crypto';
+import type pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Db } from '../../src/platform/db/db.js';
+import type { PrismaService } from '../../src/platform/db/prisma.service.js';
+import { tableRegistry, type TableEntry } from '../../src/platform/db/table-registry.js';
+import { connect, createTestDatabase, type TestDatabase } from '../support/db.js';
+import { makeDb } from '../support/tenant-db.js';
+import { crossTenantProblems, tablesWithoutRls, unregisteredTables } from './cross-tenant.js';
+import { exempt } from './isolation.exempt.js';
+
+let td: TestDatabase;
+let admin: pg.Client;
+let app: pg.Client;
+let prisma: PrismaService;
+let db: Db;
+const known = new Set([...tableRegistry.map((t) => t.name), ...exempt.map((e) => e.table)]);
+
+beforeAll(async () => {
+  td = await createTestDatabase('rlsgen');
+  admin = await connect(td.adminUrl);
+  app = await connect(td.appUrl);
+  ({ prisma, db } = makeDb(td.appUrl, 3));
+});
+afterAll(async () => {
+  await prisma?.onModuleDestroy();
+  await app?.end();
+  await admin?.end();
+  await td?.drop();
+});
+
+describe('papéis e registro', () => {
+  it('papel app: sem superusuário e sem BYPASSRLS', async () => {
+    const r = await app.query('SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user');
+    expect(r.rows[0]).toEqual({ rolsuper: false, rolbypassrls: false });
+  });
+
+  it('evo_migrator tem BYPASSRLS sem superusuário; evo_ops não tem BYPASSRLS', async () => {
+    const r = await admin.query(
+      `SELECT rolname, rolsuper, rolbypassrls, rolcreatedb, rolcreaterole FROM pg_roles WHERE rolname IN ('evo_migrator','app','evo_ops') ORDER BY 1`,
+    );
+    expect(r.rows).toEqual([
+      { rolname: 'app', rolsuper: false, rolbypassrls: false, rolcreatedb: false, rolcreaterole: false },
+      { rolname: 'evo_migrator', rolsuper: false, rolbypassrls: true, rolcreatedb: true, rolcreaterole: false },
+      { rolname: 'evo_ops', rolsuper: false, rolbypassrls: false, rolcreatedb: false, rolcreaterole: false },
+    ]);
+  });
+
+  it('app tem os três tempos-limite do papel', async () => {
+    const r = await admin.query(
+      `SELECT unnest(setconfig) AS cfg FROM pg_db_role_setting s JOIN pg_roles r ON r.oid = s.setrole WHERE r.rolname = 'app' AND s.setdatabase = 0`,
+    );
+    const cfg = r.rows.map((x) => x.cfg as string).sort();
+    expect(cfg).toEqual(['idle_in_transaction_session_timeout=15s', 'lock_timeout=3s', 'statement_timeout=10s']);
+    const live = await app.query(`SELECT current_setting('statement_timeout') s, current_setting('lock_timeout') l, current_setting('idle_in_transaction_session_timeout') i`);
+    expect(live.rows[0]).toEqual({ s: '10s', l: '3s', i: '15s' });
+  });
+
+  it('toda tabela de public está no registro ou na lista de exceções', async () => {
+    const unknown = await unregisteredTables(admin, known);
+    expect(unknown, `tabela fora do registro: ${unknown.join(', ')}`).toEqual([]);
+  });
+
+  it('reprova (citando o nome) uma tabela nova em public sem registro', async () => {
+    await admin.query('CREATE TABLE public.tabela_sem_registro (id int PRIMARY KEY)');
+    const unknown = await unregisteredTables(admin, known);
+    expect(unknown).toEqual(['tabela_sem_registro']);
+    await admin.query('DROP TABLE public.tabela_sem_registro');
+    expect(await unregisteredTables(admin, known)).toEqual([]);
+  });
+
+  it('toda tabela T e M tem ENABLE, FORCE e política', async () => {
+    const names = tableRegistry.filter((t) => t.scope !== 'G').map((t) => t.name);
+    expect(await tablesWithoutRls(admin, names)).toEqual([]);
+  });
+
+  it('detecta tabela com tenant_id sem política, e aprova a que usa evo_enable_tenant_rls', async () => {
+    await admin.query(`
+      CREATE SCHEMA IF NOT EXISTS probe; GRANT USAGE ON SCHEMA probe TO app;
+      CREATE TABLE probe.sem_politica (id int PRIMARY KEY, tenant_id uuid NOT NULL);
+      CREATE TABLE probe.com_politica (id int PRIMARY KEY, tenant_id uuid NOT NULL);
+      SELECT evo_enable_tenant_rls('probe.com_politica', 'crud');
+    `);
+    expect(await tablesWithoutRls(admin, ['probe.sem_politica', 'probe.com_politica'])).toEqual(['probe.sem_politica']);
+    await admin.query(`ALTER TABLE probe.com_politica NO FORCE ROW LEVEL SECURITY`);
+    expect(await tablesWithoutRls(admin, ['probe.com_politica'])).toEqual(['probe.com_politica']);
+  });
+});
+
+describe('cruzamento entre equipes, guiado por tenantCol, pk e mode', () => {
+  const owner = randomUUID();
+  const entry = (name: string, mode: TableEntry['mode'], pk: string[], tenantCol: string): TableEntry => ({
+    name, scope: 'T', health: false, tenantCol, pk, mode, athleteColumn: null, exporter: null, eraser: null,
+  });
+
+  it('crud, com chave composta e coluna de equipe de outro nome', async () => {
+    await admin.query(`
+      CREATE TABLE probe.crud_t (a int, b int, team uuid NOT NULL, PRIMARY KEY (a, b));
+      SELECT evo_enable_tenant_rls('probe.crud_t', 'crud', 'team');
+    `);
+    await admin.query('INSERT INTO probe.crud_t VALUES (1, 2, $1)', [owner]);
+    const r = await crossTenantProblems(entry('probe.crud_t', 'crud', ['a', 'b'], 'team'), admin, db, owner);
+    expect(r.problems).toEqual([]);
+  });
+
+  it('append: UPDATE e DELETE cruzados dão 0 linhas ou 42501', async () => {
+    await admin.query(`
+      CREATE TABLE probe.app_t (id uuid PRIMARY KEY DEFAULT uuidv7(), tenant_id uuid NOT NULL);
+      SELECT evo_enable_tenant_rls('probe.app_t', 'append');
+    `);
+    await admin.query('INSERT INTO probe.app_t (tenant_id) VALUES ($1)', [owner]);
+    const r = await crossTenantProblems(entry('probe.app_t', 'append', ['id'], 'tenant_id'), admin, db, owner);
+    expect(r.problems).toEqual([]);
+  });
+
+  it('read: idem', async () => {
+    await admin.query(`
+      CREATE TABLE probe.read_t (id uuid PRIMARY KEY DEFAULT uuidv7(), tenant_id uuid NOT NULL);
+      SELECT evo_enable_tenant_rls('probe.read_t', 'read');
+    `);
+    await admin.query('INSERT INTO probe.read_t (tenant_id) VALUES ($1)', [owner]);
+    const r = await crossTenantProblems(entry('probe.read_t', 'read', ['id'], 'tenant_id'), admin, db, owner);
+    expect(r.problems).toEqual([]);
+  });
+
+  it('reprova quando a proteção falta (política sem FORCE e dono com acesso)', async () => {
+    // Tabela crud sem política nenhuma e com GRANT amplo: o SELECT cruzado enxerga a linha.
+    await admin.query(`
+      CREATE TABLE probe.aberta (id uuid PRIMARY KEY DEFAULT uuidv7(), tenant_id uuid NOT NULL);
+      GRANT SELECT, UPDATE, DELETE ON probe.aberta TO app;
+    `);
+    await admin.query('INSERT INTO probe.aberta (tenant_id) VALUES ($1)', [owner]);
+    const r = await crossTenantProblems(entry('probe.aberta', 'crud', ['id'], 'tenant_id'), admin, db, owner);
+    expect(r.problems.length).toBeGreaterThan(0);
+  });
+
+  // A partir da HIST-ET-007: cenário das equipes A e B com uma linha por tabela T e M do registro.
+  it.each(tableRegistry.filter((t) => t.scope !== 'G').map((t) => [t.name, t] as const))(
+    '%s: nenhuma linha cruza entre equipes',
+    async () => {
+      expect.fail('registro com tabela: implementar o cenário com fixtures (HIST-ET-007)');
+    },
+  );
+});

@@ -1,0 +1,18 @@
+export type Scope = 'T' | 'M' | 'G'; // equipe, misto, global
+
+export interface TableEntry {
+  name: string;
+  scope: Scope;
+  health: boolean; // dado de saúde (P-2)
+  tenantCol: string | null; // coluna da equipe: 'tenant_id', 'id' (só `teams`) ou null (global)
+  pk: string[]; // colunas da chave primária (`teams`: ['id']; `idempotency_keys`: ['tenant_id','user_id','key']; `exercise_equipment`: ['exercise_id','equipment_code'])
+  mode: 'crud' | 'append' | 'read' | 'custom'; // 'custom' = política própria (M catálogo, audit_log, teams)
+  athleteColumn: string | null; // coluna do aluno, se houver (exportação e apagamento)
+  exporter: string | null;
+  eraser: string | null;
+}
+// O teste gerado usa tenantCol e pk (nunca `id` nem `tenant_id` fixos). Em `append` e `read`, o passo
+// "UPDATE afeta 0 linhas" aceita 0 linhas OU o erro 42501 (app não tem UPDATE nessas tabelas).
+
+/** Cada história que cria tabela acrescenta uma linha aqui, no fim da lista. */
+export const tableRegistry: readonly TableEntry[] = [];

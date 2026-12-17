@@ -1,0 +1,59 @@
+{
+  "name": "evo-training-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "yarn@4.19.0",
+  "engines": {
+    "node": "24.24.0"
+  },
+  "scripts": {
+    "build": "nest build",
+    "start": "node dist/main.js",
+    "dev": "nest start --watch",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test:unit": "vitest run src scripts --maxWorkers=2",
+    "test:int": "vitest run test/ --maxWorkers=2",
+    "check:boundaries": "node scripts/check-boundaries.mjs",
+    "check:rls": "node scripts/check-rls.mjs",
+    "scan:secrets": "node scripts/scan-secrets.mjs",
+    "openapi:build": "node scripts/openapi-build.mjs",
+    "verificar": "bash scripts/verificar"
+  },
+  "dependencies": {
+    "@nestjs/common": "12.6.3",
+    "@nestjs/config": "12.1.1",
+    "@nestjs/core": "12.6.3",
+    "@nestjs/platform-express": "12.6.3",
+    "@nestjs/swagger": "12.1.3",
+    "@nestjs/throttler": "6.8.0",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "helmet": "9.0.0",
+    "nestjs-pino": "5.3.2",
+    "nestjs-zod": "5.6.0",
+    "pg": "8.23.1",
+    "pino": "10.4.0",
+    "pino-http": "11.0.0",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "12.0.15",
+    "@nestjs/testing": "12.6.3",
+    "@swc/core": "1.16.30",
+    "@types/express": "5.0.6",
+    "@types/node": "24.19.5",
+    "@types/pg": "8.23.1",
+    "eslint": "10.17.0",
+    "prettier": "3.10.3",
+    "prisma": "7.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0",
+    "unplugin-swc": "2.0.0",
+    "vite": "8.4.3",
+    "vitest": "5.1.2"
+  }
+}

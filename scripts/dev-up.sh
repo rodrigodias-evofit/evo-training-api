@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+free_gb=$(df -g /System/Volumes/Data | awk 'NR==2{print $4}')
+[ "$free_gb" -ge 10 ] || { echo "Menos de 10 GB livres em /System/Volumes/Data: pare."; exit 1; }
+mkdir -p .dev /Volumes/Dados/Docker/evo-training/pg
+if [ ! -f .dev/secrets.env ]; then
+  umask 077
+  { echo "EVO_PG_SUPERUSER_PASSWORD=$(openssl rand -hex 16)"
+    echo "EVO_MIGRATOR_PASSWORD=$(openssl rand -hex 16)"
+    echo "EVO_APP_PASSWORD=$(openssl rand -hex 16)"
+    echo "EVO_OPS_PASSWORD=$(openssl rand -hex 16)"; } > .dev/secrets.env
+fi
+set -a; . .dev/secrets.env; set +a
+heavy docker compose -f compose.dev.yaml up -d db
+until docker compose -f compose.dev.yaml exec -T db pg_isready -U postgres -d evo_dev >/dev/null 2>&1; do sleep 1; done
+docker compose -f compose.dev.yaml exec -T db psql -U postgres -d evo_dev -v ON_ERROR_STOP=1 \
+  -v migrator_pw="$EVO_MIGRATOR_PASSWORD" -v app_pw="$EVO_APP_PASSWORD" -v ops_pw="$EVO_OPS_PASSWORD" \
+  -f - < docker/initdb/00-roles.sql
+export MIGRATION_DATABASE_URL="postgresql://evo_migrator:${EVO_MIGRATOR_PASSWORD}@127.0.0.1:55432/evo_dev"
+export DATABASE_URL="postgresql://app:${EVO_APP_PASSWORD}@127.0.0.1:55432/evo_dev"
+export OPS_DATABASE_URL="postgresql://evo_ops:${EVO_OPS_PASSWORD}@127.0.0.1:55432/evo_dev"   # só src/cli
+heavy yarn prisma migrate deploy
+echo "Banco pronto. Inicie a API com: heavy yarn build && node dist/main.js (ou yarn dev)."

@@ -1,0 +1,43 @@
+// Mesmo comportamento de scripts/lib/env.mjs, para os testes. Nunca imprime valor.
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const root = new URL('../..', import.meta.url).pathname;
+
+export function readSecrets(): Record<string, string> {
+  const f = join(root, '.dev', 'secrets.env');
+  const out: Record<string, string> = {};
+  if (!existsSync(f)) return out;
+  for (const line of readFileSync(f, 'utf8').split('\n')) {
+    const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
+    if (m) out[m[1]!] = m[2]!;
+  }
+  return out;
+}
+
+export interface Urls {
+  migrator: string;
+  app: string;
+  ops: string;
+}
+
+export function baseUrls(db = 'evo_dev'): Urls {
+  const s = { ...readSecrets(), ...process.env };
+  const need = (k: string) => {
+    const v = s[k];
+    if (!v) throw new Error(`${k} ausente: rode scripts/dev-up.sh`);
+    return v;
+  };
+  const u = (user: string, pw: string) => `postgresql://${user}:${pw}@127.0.0.1:55432/${db}`;
+  return {
+    migrator: u('evo_migrator', need('EVO_MIGRATOR_PASSWORD')),
+    app: u('app', need('EVO_APP_PASSWORD')),
+    ops: u('evo_ops', need('EVO_OPS_PASSWORD')),
+  };
+}
+
+export function withDatabase(url: string, db: string): string {
+  const u = new URL(url);
+  u.pathname = `/${db}`;
+  return u.toString();
+}

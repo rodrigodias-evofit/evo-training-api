@@ -1,0 +1,90 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Evo-Training API",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/healthz": {
+      "get": {
+        "operationId": "healthz",
+        "summary": "A API está de pé",
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "operationId": "readyz",
+        "summary": "A API está pronta (banco responde)",
+        "responses": {
+          "200": {
+            "description": "pronta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "db",
+                    "queue"
+                  ],
+                  "properties": {
+                    "db": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "queue": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "banco indisponível",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "db",
+                    "queue"
+                  ],
+                  "properties": {
+                    "db": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "queue": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:18
+    container_name: evo-training-db
+    restart: "no"
+    mem_limit: 512m
+    ports: ["127.0.0.1:55432:5432"]
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${EVO_PG_SUPERUSER_PASSWORD:?defina em .dev/secrets.env}
+      POSTGRES_DB: evo_dev
+    command: ["postgres", "-c", "shared_buffers=128MB", "-c", "max_connections=60"]
+    volumes:
+      - /Volumes/Dados/Docker/evo-training/pg:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d evo_dev"]
+      interval: 5s
+      timeout: 3s
+      retries: 20

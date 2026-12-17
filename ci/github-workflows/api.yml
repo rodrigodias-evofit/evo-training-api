@@ -1,0 +1,45 @@
+# Espelho de scripts/verificar. Copie para .github/workflows/api.yml quando o repositório remoto existir.
+name: api
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: ci_postgres
+          POSTGRES_DB: evo_dev
+        ports: ["55432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d evo_dev" --health-interval 5s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24.24.0 }
+      - run: corepack enable
+      - name: Papéis do banco e segredos de teste (descartáveis)
+        env:
+          PGPASSWORD: ci_postgres
+        run: |
+          mkdir -p .dev
+          for n in MIGRATOR APP OPS; do echo "EVO_${n}_PASSWORD=$(openssl rand -hex 16)" >> .dev/secrets.env; done
+          . .dev/secrets.env
+          psql -h 127.0.0.1 -p 55432 -U postgres -d evo_dev -v ON_ERROR_STOP=1 \
+            -v migrator_pw="$EVO_MIGRATOR_PASSWORD" -v app_pw="$EVO_APP_PASSWORD" -v ops_pw="$EVO_OPS_PASSWORD" \
+            -f docker/initdb/00-roles.sql
+      - run: yarn install --immutable
+      - run: yarn eslint .
+      - run: yarn prisma generate
+      - run: yarn tsc --noEmit
+      - run: node scripts/check-boundaries.mjs
+      - run: node scripts/check-rls.mjs
+      - run: node scripts/scan-secrets.mjs
+      - run: yarn vitest run src scripts --maxWorkers=2
+      - run: yarn vitest run test/ --maxWorkers=2
+      - run: node scripts/migrate-diff-check.mjs
+      - run: yarn npm audit --severity critical
+      - run: node scripts/migrate-down.mjs --rehearse

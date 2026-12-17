@@ -1,0 +1,1 @@
+{ "allowed": [ { "name": "ix_fora_da_lista", "migration": "202701010001_s0_platform_base", "reason": "índice com DESC" } ] }

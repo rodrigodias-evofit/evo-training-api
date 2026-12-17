@@ -1,0 +1,7 @@
+node_modules
+dist
+.dev
+.git
+test
+scripts/__tests__
+src/generated

@@ -1,0 +1,125 @@
+// Fixtures criadas pelo papel evo_migrator (BYPASSRLS). O teste roda como `app`.
+// Um banco por arquivo de teste: CREATE DATABASE evo_test_<id> TEMPLATE evo_test_template_<hash>.
+// O modelo é recriado sozinho quando uma migração muda (o hash das migrações entra no nome).
+import { execFileSync } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import pg from 'pg';
+import { baseUrls, withDatabase } from './env.js';
+
+const root = new URL('../..', import.meta.url).pathname;
+
+export interface TestDatabase {
+  name: string;
+  adminUrl: string; // evo_migrator
+  appUrl: string; // app
+  opsUrl: string; // evo_ops
+  drop: () => Promise<void>;
+}
+
+export function migrationsHash(): string {
+  const dir = join(root, 'prisma', 'migrations');
+  const h = createHash('sha256');
+  for (const m of readdirSync(dir).sort()) {
+    for (const f of ['migration.sql', 'down.sql']) {
+      try {
+        h.update(m + f + readFileSync(join(dir, m, f), 'utf8'));
+      } catch {
+        /* arquivo ausente */
+      }
+    }
+  }
+  return h.digest('hex').slice(0, 8);
+}
+
+/** Aplica as migrações com `prisma migrate deploy` (evo_migrator) no banco da URL. */
+export function migrateDeploy(migratorUrl: string): void {
+  execFileSync(process.execPath, [join(root, 'node_modules', 'prisma', 'build', 'index.js'), 'migrate', 'deploy'], {
+    cwd: root,
+    env: { ...process.env, MIGRATION_DATABASE_URL: migratorUrl },
+    stdio: 'pipe',
+  });
+}
+
+/** Grants por banco que o 00-roles.sql dá em evo_dev (valem também para bancos novos). */
+async function perDatabaseGrants(adminUrl: string): Promise<void> {
+  const c = new pg.Client({ connectionString: adminUrl });
+  await c.connect();
+  try {
+    await c.query('GRANT USAGE ON SCHEMA public TO app, evo_ops');
+    await c.query('ALTER DEFAULT PRIVILEGES FOR ROLE evo_migrator IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC');
+  } finally {
+    await c.end();
+  }
+}
+
+const LOCK = 70001;
+
+async function withLock<T>(fn: (c: pg.Client) => Promise<T>): Promise<T> {
+  const c = new pg.Client({ connectionString: baseUrls().migrator });
+  await c.connect();
+  try {
+    await c.query('SELECT pg_advisory_lock($1)', [LOCK]);
+    return await fn(c);
+  } finally {
+    await c.query('SELECT pg_advisory_unlock($1)', [LOCK]).catch(() => undefined);
+    await c.end();
+  }
+}
+
+async function ensureTemplate(c: pg.Client): Promise<string> {
+  const name = `evo_test_template_${migrationsHash()}`;
+  const { rowCount } = await c.query('SELECT 1 FROM pg_database WHERE datname = $1', [name]);
+  if (!rowCount) {
+    await c.query(`CREATE DATABASE ${name}`);
+    const url = withDatabase(baseUrls().migrator, name);
+    await perDatabaseGrants(url);
+    migrateDeploy(url);
+  }
+  return name;
+}
+
+/** Banco vazio de migrações (só grants), para testes que aplicam as migrações por conta própria. */
+export async function createCleanDatabase(label: string): Promise<TestDatabase> {
+  const name = `evo_test_${label}_${randomBytes(4).toString('hex')}`;
+  const u = baseUrls();
+  await withLock((c) => c.query(`CREATE DATABASE ${name}`));
+  await perDatabaseGrants(withDatabase(u.migrator, name));
+  return wrap(name);
+}
+
+export async function createTestDatabase(workerId: string): Promise<TestDatabase> {
+  const name = `evo_test_${workerId}_${randomBytes(4).toString('hex')}`;
+  await withLock(async (c) => {
+    const tpl = await ensureTemplate(c);
+    await c.query(`CREATE DATABASE ${name} TEMPLATE ${tpl}`);
+  });
+  return wrap(name);
+}
+
+function wrap(name: string): TestDatabase {
+  const u = baseUrls(name);
+  return {
+    name,
+    adminUrl: u.migrator,
+    appUrl: u.app,
+    opsUrl: u.ops,
+    drop: async () => {
+      const c = new pg.Client({ connectionString: baseUrls().migrator });
+      await c.connect();
+      try {
+        await c.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+      } finally {
+        await c.end();
+      }
+    },
+  };
+}
+
+/** Conexões `app` e `admin` simples (uma conexão cada) para os testes de isolamento. */
+export async function connect(url: string): Promise<pg.Client> {
+  const c = new pg.Client({ connectionString: url });
+  await c.connect();
+  return c;
+}
