@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Evo-Training API",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "paths": {
     "/healthz": {
@@ -4690,6 +4690,2356 @@
           }
         }
       }
+    },
+    "/v1/team/ai-usage": {
+      "get": {
+        "operationId": "getTeamAiUsage",
+        "summary": "Uso e limite de IA da equipe no mês (valores em milionésimos de dólar)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "admin"
+        ],
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "description": "Mês AAAA-MM no fuso da equipe. Ausente: mês corrente.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiUsageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (month fora do formato ano-mês)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (o papel do usuário não pode usar esta rota)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até poder tentar de novo.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/ai-requests/{requestId}": {
+      "get": {
+        "operationId": "getAiRequest",
+        "summary": "Estado de um pedido de IA feito pelo próprio treinador",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "coach"
+        ],
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiRequestStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (requestId não é uuid)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (o papel do usuário não pode usar esta rota)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (pedido inexistente ou de outra equipe)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até poder tentar de novo.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/athletes/{athleteId}/weeks/intent-options": {
+      "get": {
+        "operationId": "getWeekIntentOptions",
+        "summary": "Intenções que o treinador pode escolher para a nova semana, a recomendada e o que a tela precisa para montar o formulário",
+        "description": "Não usa IA e não grava nada. Fase, intenção permitida e recomendação vêm só do motor (src/method). `startDate` ausente vale hoje no fuso da equipe. As sete intenções vêm sempre, na ordem do motor, cada uma com allowed e o motivo. O motivo de uma intenção recusada por lesão só aparece quando há autorização health vigente do aluno; sem ela o servidor não conhece lesão e a recusa não existe.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "coach"
+        ],
+        "parameters": [
+          {
+            "name": "athleteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Aluno da equipe com vínculo ativo com o treinador."
+          },
+          {
+            "name": "startDate",
+            "in": "query",
+            "required": false,
+            "description": "Dia 1 da semana (L-60), ano-mês-dia. Ausente: hoje no fuso da equipe.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntentOptionsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (athleteId que não é uuid ou startDate mal escrita)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (o papel do usuário não pode usar esta rota)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (aluno inexistente, de outra equipe, de aluno sem vínculo ativo com o treinador, ou, para o aluno, que não é dele ou não está publicada; corpo igual em todos os casos)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até poder tentar de novo.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/athletes/{athleteId}/weeks": {
+      "post": {
+        "operationId": "createWeek",
+        "summary": "Criar a semana e a versão 1 em rascunho (vazia, copiada da semana anterior ou proposta pela IA)",
+        "description": "Responde 202. Com startedFrom ai, o trabalho de IA entra na fila na mesma transação e a tela consulta a rota 61 com aiRequestId (a cada 2 segundos, enquanto queued ou running); o campo generation da rota 50 traz o mesmo estado. Com startedFrom previous ou empty, aiRequestId vem nulo e a versão já está pronta para editar. Ordem das recusas: aluno e vínculo (404), perfil incompleto, sobreposição de datas, confirmação de restrições, intenção proibida, pré-condição de dado do pico, plano manual obrigatório, ponto de partida, limite de IA. Nenhuma recusa cita lesão: RESTRICTION_CONFIRM_REQUIRED só depende da autorização health (sem ela o treinador marca a caixa); INJURY_NEEDS_MANUAL_PLAN e a razão INJURY_ONLY_READAPT só ocorrem com health vigente.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "coach"
+        ],
+        "parameters": [
+          {
+            "name": "athleteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Aluno da equipe com vínculo ativo com o treinador."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "UUID novo por ação. Repetir a chave com o mesmo corpo devolve a resposta guardada por 24 horas.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWeekRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "semana e versão criadas; a IA, se pedida, ainda está na fila",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateWeekResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (formato errado: athleteId, data, intenção ou ponto de partida fora da lista, campo a mais)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "AI_BUDGET_EXCEEDED (limite mensal de IA da equipe atingido; nada é criado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (o papel do usuário não pode usar esta rota)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (aluno inexistente, de outra equipe, de aluno sem vínculo ativo com o treinador, ou, para o aluno, que não é dele ou não está publicada; corpo igual em todos os casos)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "WEEK_OVERLAP (já existe semana do aluno a menos de 7 dias da data, ou na mesma data), INJURY_NEEDS_MANUAL_PLAN (a proposta por IA não é possível; monte à mão em readaptação), RESTRICTION_CONFIRM_REQUIRED (aluno sem a autorização health vigente e sem restrictionConfirmed true; details vazio) ou IDEMPOTENCY_IN_PROGRESS (a mesma chave ainda está em execução)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-details-item": {
+              "type": "object",
+              "required": [
+                "weekId",
+                "startDate"
+              ],
+              "properties": {
+                "weekId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "Só em WEEK_OVERLAP: a semana que colide."
+                },
+                "startDate": {
+                  "type": "string",
+                  "format": "date",
+                  "description": "Só em WEEK_OVERLAP: dia 1 da semana que colide."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "PROFILE_INCOMPLETE (ficha do aluno sem campos obrigatórios), WEEK_RULE_VIOLATION (intenção que o motor proíbe depois da fase anterior, ou pico sem marca de 1RM), VALIDATION_FAILED (startedFrom previous sem semana anterior publicada, ou cabeçalho Idempotency-Key fora do formato uuid) ou IDEMPOTENCY_KEY_REUSED (a chave já foi usada com outro corpo)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-details-item": {
+              "oneOf": [
+                {
+                  "title": "PROFILE_INCOMPLETE",
+                  "type": "object",
+                  "required": [
+                    "missing"
+                  ],
+                  "properties": {
+                    "missing": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "goal",
+                          "level",
+                          "daysPerWeek",
+                          "minutesPerSession"
+                        ]
+                      },
+                      "description": "Campos da ficha que faltam, na ordem da ficha."
+                    }
+                  }
+                },
+                {
+                  "title": "WEEK_RULE_VIOLATION",
+                  "type": "object",
+                  "required": [
+                    "intent",
+                    "reason"
+                  ],
+                  "properties": {
+                    "intent": {
+                      "type": "string",
+                      "enum": [
+                        "progredir",
+                        "segurar",
+                        "renovar",
+                        "progredir_carga_volume",
+                        "pico",
+                        "deload",
+                        "readaptacao"
+                      ],
+                      "description": "Intenção recusada."
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "INJURY_ONLY_READAPT",
+                        "ONLY_DELOAD_AFTER_PEAK",
+                        "PEAK_AFTER_PEAK",
+                        "NOT_ALLOWED_FROM_PHASE",
+                        "NO_ONE_RM_FOR_PEAK"
+                      ],
+                      "description": "Motivo. INJURY_ONLY_READAPT só ocorre com autorização health vigente do aluno."
+                    }
+                  }
+                },
+                {
+                  "title": "VALIDATION_FAILED",
+                  "type": "object",
+                  "required": [
+                    "field"
+                  ],
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "enum": [
+                        "startedFrom"
+                      ],
+                      "description": "Campo recusado."
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "429": {
+            "description": "AI_USER_LIMIT (o treinador pediu propostas demais; tente mais tarde) ou RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até poder tentar de novo.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listAthleteWeeks",
+        "summary": "Semanas do aluno, da mais recente para a mais antiga, uma linha por semana",
+        "description": "Por semana vem a versão publicada ou, sem ela, a aberta. Para o treinador, openVersionId e openState mostram a versão em edição (inclusive quando a semana já tem uma publicada). Para o aluno entram só semanas com versão publicada e as versões abertas não aparecem: hasOpenDraft é sempre false e openVersionId e openState são sempre nulos. O aluno pode usar \"me\" no lugar do id.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "athlete",
+          "coach"
+        ],
+        "parameters": [
+          {
+            "name": "athleteId",
+            "in": "path",
+            "required": true,
+            "description": "UUID do aluno, ou \"me\" para o próprio aluno. Outro texto devolve 404.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "description": "Primeiro dia 1 de semana a listar (inclusive), ano-mês-dia.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "description": "Último dia 1 de semana a listar (inclusive), ano-mês-dia.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "Valor de nextCursor da página anterior.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ok, por startDate decrescente e weekId",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekListPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (formato errado: data mal escrita, cursor ilegível, limit fora de 1 a 100)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (o papel do usuário não pode usar esta rota)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (aluno inexistente, de outra equipe, de aluno sem vínculo ativo com o treinador, ou, para o aluno, que não é dele ou não está publicada; corpo igual em todos os casos)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED (from depois de to)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até poder tentar de novo.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/athletes/me/weeks/current": {
+      "get": {
+        "operationId": "getMyCurrentWeek",
+        "summary": "Semana publicada de hoje e a próxima, para o aluno (somente leitura)",
+        "description": "O aluno é o do token; não há parâmetro de aluno. current é a versão publicada de maior startDate com startDate de hoje ou antes (hoje no fuso da equipe); next é a publicada com startDate depois de hoje mais próxima. O aluno vê a semana assim que publishedAt existe, mesmo com deliveredAt nulo. A resposta nunca traz rascunho, in_review ou archived, violações, pendências, origem da IA, marca de mudança, notas de revisão nem identificador de rascunho. today e todayDayIndex vêm do servidor no fuso da equipe: o aplicativo destaca o dia por eles, não pelo relógio do aparelho. republished é true quando current tem versionNo maior que 1 e foi publicada há menos de 7 dias.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "athlete"
+        ],
+        "responses": {
+          "200": {
+            "description": "ok; aluno sem semana recebe current e next nulos, republished false",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AthleteCurrentWeekResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (o papel do usuário não pode usar esta rota)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até poder tentar de novo.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/week-versions/{versionId}": {
+      "get": {
+        "operationId": "getWeekVersion",
+        "summary": "Árvore completa de uma versão da semana (treinador: tudo; aluno: só a publicada, sem dado de revisão)",
+        "description": "A resposta depende do papel e o campo view diz qual formato veio. Treinador com vínculo ativo recebe WeekVersionDto (view coach), em qualquer estado. O aluno dono recebe AthleteWeekDto (view athlete) e só de versão published; rascunho, in_review e archived dão 404. Esta rota não valida e não grava acesso a saúde: violações vêm só das rotas 51, 52, 54 e 56 (L-61).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "athlete",
+          "coach"
+        ],
+        "parameters": [
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Identificador da versão da semana."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ok; view coach ou view athlete conforme o papel",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/WeekVersionDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AthleteWeekDto"
+                    }
+                  ],
+                  "discriminator": {
+                    "propertyName": "view",
+                    "mapping": {
+                      "coach": "#/components/schemas/WeekVersionDto",
+                      "athlete": "#/components/schemas/AthleteWeekDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (versionId que não é uuid)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (o papel do usuário não pode usar esta rota)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (versão inexistente, de outra equipe, de aluno sem vínculo ativo com o treinador, ou, para o aluno, que não é dele ou não está publicada; corpo igual em todos os casos)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até poder tentar de novo.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteWeekVersion",
+        "summary": "Apagar um rascunho (a árvore some junto; se era a única versão, a semana também)",
+        "description": "Só versão draft. Vale também durante a geração por IA: o trabalho, ao terminar, não encontra a versão, descarta o resultado e acerta o pedido sem gravar árvore. É o caminho do botão \"Montar à mão\" depois de a geração demorar: apagar e criar de novo com startedFrom empty.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "coach"
+        ],
+        "parameters": [
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Identificador da versão da semana."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "sem corpo"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (versionId que não é uuid)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (o papel do usuário não pode usar esta rota)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (versão inexistente, de outra equipe, de aluno sem vínculo ativo com o treinador, ou, para o aluno, que não é dele ou não está publicada; corpo igual em todos os casos)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "WEEK_NOT_EDITABLE (a versão não é draft)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-details-item": {
+              "type": "object",
+              "required": [
+                "state"
+              ],
+              "properties": {
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "in_review",
+                    "published",
+                    "archived"
+                  ],
+                  "description": "Estado atual da versão. Só draft e in_review aceitam alteração."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até poder tentar de novo.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/week-versions/{versionId}/content": {
+      "put": {
+        "operationId": "putWeekContent",
+        "summary": "Gravar a árvore inteira da semana (troca tudo) com controle de revisão",
+        "description": "Enquanto a geração por IA estiver em queued ou running (campo generation do WeekVersionDto), a versão não aceita alteração e a rota responde WEEK_GENERATING. Ordem das checagens: versão e vínculo (404), estado (WEEK_NOT_EDITABLE), geração em curso (WEEK_GENERATING), cabeçalho If-Match (PRECONDITION_REQUIRED, depois REVISION_CONFLICT), exercícios (422). A gravação NÃO falha por violação do motor: o rascunho é gravado e as violações voltam em validation. Os ids dos blocos e dos itens mudam a cada gravação: use a árvore devolvida em version, não a anterior. Item enviado com id de item existente e changeKeep true mantém a marca de mudança dele; uma marca pending nunca some por omissão (changeKeep false ou item sem id), só por decisão na rota 54 ou por edição do valor, que a torna confirmed. Uma versão in_review volta para draft ao ser gravada. O cliente não cria nem altera marcas de mudança. validation segue a regra de saúde do módulo: lesão só entra com autorização health vigente e nunca é citada.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "coach"
+        ],
+        "parameters": [
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Identificador da versão da semana."
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "description": "Revisão que a tela leu (campo revision), em número inteiro, sem aspas. Ausente: 428. Diferente da gravada: 409 REVISION_CONFLICT.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Opcional. UUID novo por ação. Repetir a chave com o mesmo corpo devolve a resposta guardada por 24 horas.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "árvore gravada; revision é a nova revisão (sempre a anterior mais 1)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentSavedResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (formato errado: kg, part 3, bloco de tipo fora da lista, dayIndex repetido, mais de 100 itens, campo a mais, If-Match mal escrito, versionId que não é uuid)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (o papel do usuário não pode usar esta rota)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (versão inexistente, de outra equipe, de aluno sem vínculo ativo com o treinador, ou, para o aluno, que não é dele ou não está publicada; corpo igual em todos os casos)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "REVISION_CONFLICT (outra tela gravou antes; nada muda), WEEK_NOT_EDITABLE (a versão é published ou archived), WEEK_GENERATING (a IA ainda monta a semana) ou IDEMPOTENCY_IN_PROGRESS (a mesma chave ainda está em execução)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-details-item": {
+              "oneOf": [
+                {
+                  "title": "REVISION_CONFLICT",
+                  "type": "object",
+                  "required": [
+                    "currentRevision",
+                    "currentState",
+                    "updatedAt"
+                  ],
+                  "properties": {
+                    "currentRevision": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "Revisão gravada agora. A tela busca a versão pela rota 50 e mostra o aviso; o texto digitado fica no aparelho."
+                    },
+                    "currentState": {
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "in_review",
+                        "published",
+                        "archived"
+                      ],
+                      "description": "Estado atual da versão."
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Instante da última gravação feita por outra tela."
+                    }
+                  }
+                },
+                {
+                  "title": "WEEK_NOT_EDITABLE",
+                  "type": "object",
+                  "required": [
+                    "state"
+                  ],
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "in_review",
+                        "published",
+                        "archived"
+                      ],
+                      "description": "Estado atual da versão. Só draft e in_review aceitam alteração."
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED (exercício que a equipe não vê ou arquivado, id de item de outra versão, parâmetro de formato fora da faixa, ou cabeçalho Idempotency-Key fora do formato uuid) ou IDEMPOTENCY_KEY_REUSED (a chave já foi usada com outro corpo)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-details-item": {
+              "type": "object",
+              "properties": {
+                "exerciseId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "Exercício que a equipe não vê, de outra equipe ou arquivado."
+                },
+                "itemId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "Item enviado com id que não pertence a esta versão."
+                },
+                "dayIndex": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 7,
+                  "description": "Dia do bloco com parâmetro de formato inválido."
+                },
+                "field": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "description": "Campo recusado, por exemplo formatParams.minutes."
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "PRECONDITION_REQUIRED (cabeçalho If-Match ausente)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até poder tentar de novo.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/week-versions/{versionId}/validate": {
+      "post": {
+        "operationId": "validateWeekVersion",
+        "summary": "Rodar as regras do motor sem gravar nada",
+        "description": "Sem corpo (ou com days ausente), valida a árvore gravada. Com days, valida a árvore enviada como se estivesse gravada, sem escrever: revision e updatedAt não mudam. Mesma função e mesmo contexto da gravação. A tela chama esta rota só ao salvar e ao abrir a aprovação, nunca a cada tecla (L-61). Com autorização health vigente a leitura grava uma linha access.health_read por chamada, feita pelo AccessGate; a resposta nunca cita lesão.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "coach"
+        ],
+        "parameters": [
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Identificador da versão da semana."
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValidateWeekRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ok; nada foi gravado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (formato errado, como na rota 51)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (o papel do usuário não pode usar esta rota)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (versão inexistente, de outra equipe, de aluno sem vínculo ativo com o treinador, ou, para o aluno, que não é dele ou não está publicada; corpo igual em todos os casos)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED (exercício que a equipe não vê ou arquivado, id de item de outra versão ou parâmetro de formato fora da faixa)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-details-item": {
+              "type": "object",
+              "properties": {
+                "exerciseId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "Exercício que a equipe não vê, de outra equipe ou arquivado."
+                },
+                "itemId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "Item enviado com id que não pertence a esta versão."
+                },
+                "dayIndex": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 7,
+                  "description": "Dia do bloco com parâmetro de formato inválido."
+                },
+                "field": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "description": "Campo recusado, por exemplo formatParams.minutes."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até poder tentar de novo.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/week-versions/{versionId}/diff": {
+      "get": {
+        "operationId": "getWeekDiff",
+        "summary": "Diferença item a item contra a semana base e o resumo de mudanças",
+        "description": "Versão 1: a base é a versão publicada mais recente do aluno com startDate anterior (a semana anterior). Versão 2 ou maior: a base é a versão de maior número abaixo desta, da mesma semana, que já foi publicada ou arquivada (o que o aluno viu antes). Sem base, todos os itens são added e baseKind é none. summaryText é o texto do sistema que a aprovação grava em changeSummary (a IA não o escreve).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "coach"
+        ],
+        "parameters": [
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Identificador da versão da semana."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ok; counts sempre com as sete chaves",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiffResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (versionId que não é uuid)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (o papel do usuário não pode usar esta rota)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (versão inexistente, de outra equipe, de aluno sem vínculo ativo com o treinador, ou, para o aluno, que não é dele ou não está publicada; corpo igual em todos os casos)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até poder tentar de novo.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/week-versions/{versionId}/change-decisions": {
+      "put": {
+        "operationId": "putWeekChangeDecisions",
+        "summary": "Confirmar ou reverter mudanças de carga que a IA propôs (tudo ou nada)",
+        "description": "Enquanto a geração por IA estiver em queued ou running (campo generation do WeekVersionDto), a versão não aceita alteração e a rota responde WEEK_GENERATING. Aplica a lista inteira ou nada. Item que não é pending, ou repetido na lista, dá CHANGE_NOT_PENDING e nenhuma decisão é gravada. Item que não é desta versão dá 404. confirm marca confirmed. revert devolve o valor de from e marca reverted. revision sobe 1 por chamada. pending devolve o que ainda falta decidir. If-Match é opcional aqui: se vier e for diferente da revisão gravada, REVISION_CONFLICT.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "coach"
+        ],
+        "parameters": [
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Identificador da versão da semana."
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "description": "Opcional. Revisão que a tela leu, em número inteiro, sem aspas.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Opcional. UUID novo por ação. Repetir a chave com o mesmo corpo devolve a resposta guardada por 24 horas.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeDecisionsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "decisões gravadas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeDecisionsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (formato errado: lista vazia ou com mais de 100, decision fora da lista, campo a mais, If-Match mal escrito, versionId que não é uuid)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (o papel do usuário não pode usar esta rota)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (versão ou item inexistente, de outra equipe, de aluno sem vínculo ativo com o treinador, ou, para o aluno, que não é dele ou não está publicada; corpo igual em todos os casos)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CHANGE_NOT_PENDING (algum item já foi decidido ou está repetido; nada é aplicado), WEEK_NOT_EDITABLE (a versão é published ou archived), REVISION_CONFLICT (If-Match diferente da revisão gravada), WEEK_GENERATING (a IA ainda monta a semana) ou IDEMPOTENCY_IN_PROGRESS (a mesma chave ainda está em execução)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-details-item": {
+              "oneOf": [
+                {
+                  "title": "CHANGE_NOT_PENDING",
+                  "type": "object",
+                  "required": [
+                    "itemIds"
+                  ],
+                  "properties": {
+                    "itemIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "description": "Itens da lista que não estavam pending, ou que se repetiram."
+                    }
+                  }
+                },
+                {
+                  "title": "WEEK_NOT_EDITABLE",
+                  "type": "object",
+                  "required": [
+                    "state"
+                  ],
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "in_review",
+                        "published",
+                        "archived"
+                      ],
+                      "description": "Estado atual da versão. Só draft e in_review aceitam alteração."
+                    }
+                  }
+                },
+                {
+                  "title": "REVISION_CONFLICT",
+                  "type": "object",
+                  "required": [
+                    "currentRevision",
+                    "currentState",
+                    "updatedAt"
+                  ],
+                  "properties": {
+                    "currentRevision": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "Revisão gravada agora. A tela busca a versão pela rota 50 e mostra o aviso; o texto digitado fica no aparelho."
+                    },
+                    "currentState": {
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "in_review",
+                        "published",
+                        "archived"
+                      ],
+                      "description": "Estado atual da versão."
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Instante da última gravação feita por outra tela."
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED (cabeçalho Idempotency-Key fora do formato uuid) ou IDEMPOTENCY_KEY_REUSED (a chave já foi usada com outro corpo)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até poder tentar de novo.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/week-versions/{versionId}/submit": {
+      "post": {
+        "operationId": "submitWeekVersion",
+        "summary": "Mandar o rascunho para revisão (draft passa a in_review; revision não muda)",
+        "description": "Enquanto a geração por IA estiver em queued ou running (campo generation do WeekVersionDto), a versão não aceita alteração e a rota responde WEEK_GENERATING. Não valida regras: quem bloqueia é a aprovação (rota 56).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "coach"
+        ],
+        "parameters": [
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Identificador da versão da semana."
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "versão em revisão",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekVersionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (versionId que não é uuid ou corpo com campo)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (o papel do usuário não pode usar esta rota)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (versão inexistente, de outra equipe, de aluno sem vínculo ativo com o treinador, ou, para o aluno, que não é dele ou não está publicada; corpo igual em todos os casos)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "WEEK_NOT_EDITABLE (a versão não é draft) ou WEEK_GENERATING (a IA ainda monta a semana)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-details-item": {
+              "type": "object",
+              "required": [
+                "state"
+              ],
+              "properties": {
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "in_review",
+                    "published",
+                    "archived"
+                  ],
+                  "description": "Estado atual da versão. Só draft e in_review aceitam alteração."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até poder tentar de novo.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/week-versions/{versionId}/approve": {
+      "post": {
+        "operationId": "approveWeekVersion",
+        "summary": "Aprovar e publicar a versão (revalida tudo no servidor, arquiva a anterior)",
+        "description": "Enquanto a geração por IA estiver em queued ou running (campo generation do WeekVersionDto), a versão não aceita alteração e a rota responde WEEK_GENERATING. Só o treinador com vínculo aprova; nunca o sistema nem o aluno. Uma transação: revalida com as regras do motor, grava o resumo de mudanças, arquiva a versão publicada anterior da semana, publica esta e pede o PDF. Ordem das recusas: 404, WEEK_NOT_EDITABLE, WEEK_GENERATING, RESTRICTION_CONFIRM_REQUIRED, WEEK_RULE_VIOLATION (erro que não é R12), WEEK_PENDING_CHANGES (só R12), WARNING_NOT_CONFIRMED. Em toda recusa nada muda no banco. RESTRICTION_CONFIRM_REQUIRED vale quando o aluno não tem autorização health vigente e a versão ainda não tem restrictionConfirmedAt e o corpo não traz restrictionConfirmed true (o campo restrictionConfirmRequired da rota 52 diz de antemão). Violações ligadas a lesão (R03, R04 com reason intent) só aparecem em details com autorização health vigente. warningsAck guarda só os avisos que apareceram e foram confirmados. O aluno passa a ver a semana na hora; deliveredAt só é preenchido depois do PDF pronto.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "coach"
+        ],
+        "parameters": [
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Identificador da versão da semana."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "UUID novo por ação. Repetir a chave com o mesmo corpo devolve a resposta guardada por 24 horas.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "versão publicada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApproveResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (formato errado: aviso fora de W01 a W05, aviso repetido, campo a mais, versionId que não é uuid)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (o papel do usuário não pode usar esta rota)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (versão inexistente, de outra equipe, de aluno sem vínculo ativo com o treinador, ou, para o aluno, que não é dele ou não está publicada; corpo igual em todos os casos)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "WEEK_NOT_EDITABLE (a versão não é draft nem in_review), WEEK_GENERATING (a IA ainda monta a semana), RESTRICTION_CONFIRM_REQUIRED (details vazio) ou IDEMPOTENCY_IN_PROGRESS (a mesma chave ainda está em execução)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-details-item": {
+              "type": "object",
+              "required": [
+                "state"
+              ],
+              "properties": {
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "in_review",
+                    "published",
+                    "archived"
+                  ],
+                  "description": "Estado atual da versão. Só draft e in_review aceitam alteração."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "WEEK_RULE_VIOLATION (há erro do motor que não é mudança pendente), WEEK_PENDING_CHANGES (há mudança da IA sem decisão), WARNING_NOT_CONFIRMED (há aviso fora de confirmedWarnings), VALIDATION_FAILED (cabeçalho Idempotency-Key fora do formato uuid) ou IDEMPOTENCY_KEY_REUSED (a chave já foi usada com outro corpo)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-details-item": {
+              "oneOf": [
+                {
+                  "title": "WEEK_RULE_VIOLATION",
+                  "type": "object",
+                  "required": [
+                    "violations"
+                  ],
+                  "properties": {
+                    "violations": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ViolationDto"
+                      },
+                      "description": "Todos os erros do motor, exceto R12."
+                    }
+                  }
+                },
+                {
+                  "title": "WEEK_PENDING_CHANGES",
+                  "type": "object",
+                  "required": [
+                    "itemIds"
+                  ],
+                  "properties": {
+                    "itemIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "description": "Itens com mudança ainda pending."
+                    }
+                  }
+                },
+                {
+                  "title": "WARNING_NOT_CONFIRMED",
+                  "type": "object",
+                  "required": [
+                    "codes"
+                  ],
+                  "properties": {
+                    "codes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "W01",
+                          "W02",
+                          "W03",
+                          "W04",
+                          "W05"
+                        ]
+                      },
+                      "description": "Avisos que apareceram e faltam em confirmedWarnings."
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até poder tentar de novo.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/week-versions/{versionId}/new-version": {
+      "post": {
+        "operationId": "createWeekNewVersion",
+        "summary": "Criar um novo rascunho a partir da versão publicada",
+        "description": "Só de versão published e só se a semana não tem versão aberta. O rascunho nasce com source copy, a mesma intenção e fase, revision 1, a árvore copiada sem marcas de mudança e sem confirmação de restrições (cada versão sem health vigente pede a caixa de novo na aprovação). Quando a nova versão for aprovada, a publicada atual vira archived e o resumo de mudanças compara com ela.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "coach"
+        ],
+        "parameters": [
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Identificador da versão da semana."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "UUID novo por ação. Repetir a chave com o mesmo corpo devolve a resposta guardada por 24 horas.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "rascunho criado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewVersionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (versionId que não é uuid ou corpo com campo)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (o papel do usuário não pode usar esta rota)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (versão inexistente, de outra equipe, de aluno sem vínculo ativo com o treinador, ou, para o aluno, que não é dele ou não está publicada; corpo igual em todos os casos)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "WEEK_OPEN_VERSION_EXISTS (a semana já tem rascunho ou versão em revisão; details traz qual), WEEK_NOT_PUBLISHED (a versão não é published) ou IDEMPOTENCY_IN_PROGRESS (a mesma chave ainda está em execução)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-details-item": {
+              "oneOf": [
+                {
+                  "title": "WEEK_OPEN_VERSION_EXISTS",
+                  "type": "object",
+                  "required": [
+                    "versionId",
+                    "state"
+                  ],
+                  "properties": {
+                    "versionId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "Versão aberta que já existe."
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "in_review"
+                      ],
+                      "description": "Estado dela."
+                    }
+                  }
+                },
+                {
+                  "title": "WEEK_NOT_PUBLISHED",
+                  "type": "object",
+                  "required": [
+                    "state"
+                  ],
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "in_review",
+                        "published",
+                        "archived"
+                      ],
+                      "description": "Estado atual da versão."
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED (cabeçalho Idempotency-Key ausente ou fora do formato uuid) ou IDEMPOTENCY_KEY_REUSED (a chave já foi usada com outro corpo)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até poder tentar de novo.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6887,6 +9237,2461 @@
             "items": {
               "$ref": "#/components/schemas/ExerciseSubstitute"
             }
+          }
+        }
+      },
+      "AiUsageByKind": {
+        "type": "object",
+        "required": [
+          "kind",
+          "calls",
+          "succeeded",
+          "failed",
+          "costMicro"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "week",
+              "meal",
+              "bodyfat_demo"
+            ]
+          },
+          "calls": {
+            "type": "integer"
+          },
+          "succeeded": {
+            "type": "integer"
+          },
+          "failed": {
+            "type": "integer"
+          },
+          "costMicro": {
+            "type": "integer"
+          }
+        }
+      },
+      "AiUsageResponse": {
+        "type": "object",
+        "required": [
+          "month",
+          "limitMicro",
+          "spentMicro",
+          "reservedMicro",
+          "warn80",
+          "byKind"
+        ],
+        "properties": {
+          "month": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+          },
+          "limitMicro": {
+            "type": "integer"
+          },
+          "spentMicro": {
+            "type": "integer"
+          },
+          "reservedMicro": {
+            "type": "integer"
+          },
+          "warn80": {
+            "type": "boolean"
+          },
+          "byKind": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiUsageByKind"
+            }
+          }
+        }
+      },
+      "AiRequestStatus": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "failureCode",
+          "versionId",
+          "createdAt",
+          "finishedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "week",
+              "meal",
+              "bodyfat_demo"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed"
+            ]
+          },
+          "failureCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "versionId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "EmptyBody": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "description": "Corpo vazio. Também vale não enviar corpo."
+      },
+      "IntentOption": {
+        "type": "object",
+        "required": [
+          "intent",
+          "allowed",
+          "disabledReason",
+          "disabledCode"
+        ],
+        "properties": {
+          "intent": {
+            "type": "string",
+            "enum": [
+              "progredir",
+              "segurar",
+              "renovar",
+              "progredir_carga_volume",
+              "pico",
+              "deload",
+              "readaptacao"
+            ],
+            "description": "Código da intenção, o do motor."
+          },
+          "allowed": {
+            "type": "boolean",
+            "description": "false: a rota 48 recusa esta intenção com WEEK_RULE_VIOLATION."
+          },
+          "disabledReason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Texto em português para mostrar ao treinador; nulo quando allowed é true. Nunca cita lesão sem autorização health vigente."
+          },
+          "disabledCode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "INJURY_ONLY_READAPT",
+              "ONLY_DELOAD_AFTER_PEAK",
+              "PEAK_AFTER_PEAK",
+              "NOT_ALLOWED_FROM_PHASE",
+              "NO_ONE_RM_FOR_PEAK",
+              null
+            ],
+            "description": "Mesmo motivo em código; nulo quando allowed é true. NO_ONE_RM_FOR_PEAK é a exigência de marca de 1RM do pico."
+          }
+        }
+      },
+      "IntentOptionsResponse": {
+        "type": "object",
+        "required": [
+          "startDate",
+          "today",
+          "recommended",
+          "reasons",
+          "options",
+          "previousPublished",
+          "profileMissing",
+          "restrictionConfirmRequired"
+        ],
+        "properties": {
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Data usada no cálculo: a pedida ou, sem pedido, hoje no fuso da equipe."
+          },
+          "today": {
+            "type": "string",
+            "format": "date",
+            "description": "Hoje no fuso da equipe."
+          },
+          "recommended": {
+            "type": "string",
+            "enum": [
+              "progredir",
+              "segurar",
+              "renovar",
+              "progredir_carga_volume",
+              "pico",
+              "deload",
+              "readaptacao"
+            ],
+            "description": "Intenção que o motor recomenda."
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Texto fixo em português que explica a recomendação."
+          },
+          "options": {
+            "type": "array",
+            "minItems": 7,
+            "maxItems": 7,
+            "items": {
+              "$ref": "#/components/schemas/IntentOption"
+            },
+            "description": "As sete intenções, na ordem do motor."
+          },
+          "previousPublished": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "weekId",
+                  "versionId",
+                  "startDate",
+                  "intent"
+                ],
+                "properties": {
+                  "weekId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "versionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "startDate": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "intent": {
+                    "type": "string",
+                    "enum": [
+                      "progredir",
+                      "segurar",
+                      "renovar",
+                      "progredir_carga_volume",
+                      "pico",
+                      "deload",
+                      "readaptacao"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Versão publicada mais recente com startDate antes de startDate, a que \"Da semana anterior\" copiaria. Nulo: a opção fica desabilitada."
+          },
+          "profileMissing": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "goal",
+                "level",
+                "daysPerWeek",
+                "minutesPerSession"
+              ]
+            },
+            "description": "Campos da ficha que faltam. Vazio quando a ficha está completa; a rota 48 recusa com PROFILE_INCOMPLETE se não estiver."
+          },
+          "restrictionConfirmRequired": {
+            "type": "boolean",
+            "description": "true quando o aluno não tem a autorização health vigente (texto antigo conta como faltando): a tela mostra a caixa \"Confirmei com o aluno as restrições dele\". Não diz nada sobre lesão."
+          }
+        }
+      },
+      "CreateWeekRequest": {
+        "type": "object",
+        "required": [
+          "startDate",
+          "intent",
+          "startedFrom"
+        ],
+        "properties": {
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Qualquer dia da semana; a data escolhida é o dia 1 (L-60)."
+          },
+          "intent": {
+            "type": "string",
+            "enum": [
+              "progredir",
+              "segurar",
+              "renovar",
+              "progredir_carga_volume",
+              "pico",
+              "deload",
+              "readaptacao"
+            ],
+            "description": "Intenção do motor. A rota 47 diz quais valem."
+          },
+          "startedFrom": {
+            "type": "string",
+            "enum": [
+              "previous",
+              "ai",
+              "empty"
+            ],
+            "description": "previous copia a semana anterior publicada; ai pede proposta à IA; empty cria rascunho vazio."
+          },
+          "restrictionConfirmed": {
+            "type": "boolean",
+            "description": "true quando o treinador marcou \"Confirmei com o aluno as restrições dele\". Exigido só sem autorização health vigente; com ela é ignorado."
+          }
+        },
+        "additionalProperties": false
+      },
+      "CreateWeekResponse": {
+        "type": "object",
+        "required": [
+          "weekId",
+          "versionId",
+          "aiRequestId"
+        ],
+        "properties": {
+          "weekId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "versionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Versão 1, em draft. A tela abre /weeks/{versionId}."
+          },
+          "aiRequestId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Pedido de IA para consultar na rota 61; nulo quando startedFrom não é ai."
+          }
+        }
+      },
+      "WeekListItem": {
+        "type": "object",
+        "required": [
+          "weekId",
+          "startDate",
+          "versionId",
+          "versionNo",
+          "state",
+          "intent",
+          "publishedAt",
+          "hasOpenDraft",
+          "openVersionId",
+          "openState"
+        ],
+        "properties": {
+          "weekId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Dia 1 da semana."
+          },
+          "versionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Versão publicada da semana ou, sem ela, a aberta."
+          },
+          "versionNo": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "in_review",
+              "published",
+              "archived"
+            ],
+            "description": "Estado de versionId. Para o aluno é sempre published."
+          },
+          "intent": {
+            "type": "string",
+            "enum": [
+              "progredir",
+              "segurar",
+              "renovar",
+              "progredir_carga_volume",
+              "pico",
+              "deload",
+              "readaptacao"
+            ]
+          },
+          "publishedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "hasOpenDraft": {
+            "type": "boolean",
+            "description": "Há versão draft ou in_review. Para o aluno é sempre false."
+          },
+          "openVersionId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Versão aberta da semana, quando há. Para o aluno é sempre nulo."
+          },
+          "openState": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "draft",
+              "in_review",
+              null
+            ],
+            "description": "Estado de openVersionId. Para o aluno é sempre nulo."
+          }
+        }
+      },
+      "WeekListPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WeekListItem"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ItemChange": {
+        "type": "object",
+        "required": [
+          "field",
+          "from",
+          "to",
+          "state"
+        ],
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "pct_1rm",
+              "rpe"
+            ],
+            "description": "Campo que a IA mudou em relação à base."
+          },
+          "from": {
+            "type": "number",
+            "multipleOf": 0.01,
+            "description": "Valor da base, em % do 1RM ou RPE."
+          },
+          "to": {
+            "type": "number",
+            "multipleOf": 0.01,
+            "description": "Valor proposto, na mesma unidade."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "confirmed",
+              "reverted"
+            ],
+            "description": "pending: falta decidir (a aprovação recusa com R12); confirmed; reverted (o valor voltou para from)."
+          }
+        }
+      },
+      "WeekItemDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "position",
+          "exerciseId",
+          "exerciseName",
+          "exerciseArchived",
+          "videoQuery",
+          "sets",
+          "reps",
+          "perSide",
+          "durationSec",
+          "distanceM",
+          "calories",
+          "loadKind",
+          "loadValue",
+          "rpe",
+          "note",
+          "origin",
+          "change",
+          "retestRecommended"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Muda a cada gravação da rota 51."
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Ordem dentro do bloco, a partir de 0."
+          },
+          "exerciseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "exerciseName": {
+            "type": "string",
+            "description": "Nome do exercício no catálogo visível à equipe."
+          },
+          "exerciseArchived": {
+            "type": "boolean",
+            "description": "O exercício foi arquivado depois de entrar na semana. Em rascunho, o motor acusa R10."
+          },
+          "videoQuery": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Consulta de vídeo do exercício (catálogo); o cliente monta o endereço com a base de vídeo."
+          },
+          "sets": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 20
+          },
+          "reps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 200
+          },
+          "perSide": {
+            "type": "boolean",
+            "description": "A repetição vale por lado."
+          },
+          "durationSec": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 7200
+          },
+          "distanceM": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 100000
+          },
+          "calories": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "loadKind": {
+            "type": "string",
+            "enum": [
+              "none",
+              "pct_1rm",
+              "rpe",
+              "kg"
+            ],
+            "description": "Unidade de loadValue. kg só aparece em item antigo; não se grava kg novo."
+          },
+          "loadValue": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 999,
+            "multipleOf": 0.01,
+            "description": "Em kg com 2 casas (peso do motor); em % do 1RM de 1 a 130; em RPE de 1 a 10. Nulo quando loadKind é none ou a carga está sem valor."
+          },
+          "rpe": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 10,
+            "multipleOf": 0.5,
+            "description": "Esforço percebido alvo, passo de 0,5."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120,
+            "description": "Instrução do treinador ao aluno. Não leva informação de saúde. Não existe nota interna no contrato."
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "ai",
+              "coach"
+            ],
+            "description": "ai: o item veio da proposta da IA; coach: criado ou copiado pelo treinador."
+          },
+          "change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ItemChange"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Marca de mudança de carga da IA; nulo sem marca."
+          },
+          "retestRecommended": {
+            "type": "boolean",
+            "description": "A marca de 1RM do exercício tem mais de 90 dias (decisão do motor)."
+          }
+        }
+      },
+      "WeekBlockDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "part",
+          "position",
+          "kind",
+          "title",
+          "format",
+          "formatParams",
+          "description",
+          "items"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "part": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2,
+            "description": "PARTE 1 ou PARTE 2 da página do dia."
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Ordem do bloco dentro da parte, a partir de 0."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "warmup",
+              "core",
+              "skill",
+              "strength",
+              "metcon",
+              "accessory",
+              "cooldown",
+              "recovery"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 60
+          },
+          "format": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "amrap",
+              "emom",
+              "for_time",
+              "ladder_21_15_9",
+              "chipper",
+              "n_rounds",
+              "death_by",
+              "intervals",
+              "tabata",
+              "engine",
+              null
+            ]
+          },
+          "formatParams": {
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "description": "Parâmetros do formato: minutes (amrap, emom, engine), rounds (n_rounds), step (death_by), everyMin e times (intervals), workSec e restSec (usados pela IA)."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WeekItemDto"
+            }
+          }
+        }
+      },
+      "WeekDayDto": {
+        "type": "object",
+        "required": [
+          "dayIndex",
+          "date",
+          "title",
+          "parts",
+          "blocks"
+        ],
+        "properties": {
+          "dayIndex": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7,
+            "description": "Dia 1 a 7. O dia N é startDate + N - 1."
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "Data do dia (startDate + dayIndex - 1)."
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 40
+          },
+          "parts": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2,
+            "description": "Quantas partes a página do dia tem."
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WeekBlockDto"
+            }
+          }
+        }
+      },
+      "WeekGeneration": {
+        "type": "object",
+        "required": [
+          "status",
+          "failureCode",
+          "finishedAt"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed"
+            ],
+            "description": "Mesmo estado da rota 61. A tela trava a edição e consulta de 2 em 2 segundos enquanto for queued ou running."
+          },
+          "failureCode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Código AI_* da falha, quando status é failed. A tela mostra a mensagem do código e libera o editor com a semana vazia."
+          },
+          "finishedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "WeekPdfState": {
+        "type": "object",
+        "required": [
+          "status",
+          "artifactId",
+          "generatedAt"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "none",
+              "pending",
+              "rendering",
+              "ready",
+              "qa_failed",
+              "failed"
+            ],
+            "description": "Estado do último PDF da versão (HIST-ET-017). none: ainda sem artefato."
+          },
+          "artifactId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "generatedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "WeekVersionDto": {
+        "type": "object",
+        "required": [
+          "view",
+          "versionId",
+          "weekId",
+          "athleteId",
+          "startDate",
+          "versionNo",
+          "state",
+          "intent",
+          "phase",
+          "source",
+          "startedFrom",
+          "methodVersion",
+          "revision",
+          "updatedAt",
+          "createdBy",
+          "approvedBy",
+          "approvedByName",
+          "approvedAt",
+          "publishedAt",
+          "deliveredAt",
+          "changeSummary",
+          "warningsAck",
+          "restrictionConfirmedAt",
+          "aiRequestId",
+          "generation",
+          "pdf",
+          "pendingChangeCount",
+          "days"
+        ],
+        "properties": {
+          "view": {
+            "type": "string",
+            "const": "coach"
+          },
+          "versionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "weekId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "athleteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Dia 1 da semana."
+          },
+          "versionNo": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "in_review",
+              "published",
+              "archived"
+            ]
+          },
+          "intent": {
+            "type": "string",
+            "enum": [
+              "progredir",
+              "segurar",
+              "renovar",
+              "progredir_carga_volume",
+              "pico",
+              "deload",
+              "readaptacao"
+            ]
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "readaptacao",
+              "base",
+              "progressao",
+              "pico",
+              "deload",
+              "recomeco"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "ai",
+              "manual",
+              "copy"
+            ],
+            "description": "Como a versão nasceu: ai, manual ou copy."
+          },
+          "startedFrom": {
+            "type": "string",
+            "enum": [
+              "previous",
+              "ai",
+              "empty"
+            ]
+          },
+          "methodVersion": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Vai em If-Match na rota 51. A rota 55 não muda; a 51 e a 54 sobem 1 por chamada."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Última gravação da versão."
+          },
+          "createdBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "approvedBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "approvedByName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Nome de quem aprovou, para \"Publicada por {nome}\"."
+          },
+          "approvedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "publishedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "deliveredAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Entrega do PDF ao aluno. Nulo depois de publicada: \"entrega pendente\"."
+          },
+          "changeSummary": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2000,
+            "description": "Resumo de mudanças gravado na aprovação; nulo antes."
+          },
+          "warningsAck": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "W01",
+                "W02",
+                "W03",
+                "W04",
+                "W05"
+              ]
+            },
+            "description": "Avisos confirmados na aprovação."
+          },
+          "restrictionConfirmedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Quando o treinador marcou a caixa de restrições; nulo sem marca."
+          },
+          "aiRequestId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "generation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WeekGeneration"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Estado da geração por IA; nulo quando a versão não pediu IA."
+          },
+          "pdf": {
+            "$ref": "#/components/schemas/WeekPdfState"
+          },
+          "pendingChangeCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Quantos itens têm change.state pending. Não roda o motor nem lê saúde."
+          },
+          "days": {
+            "type": "array",
+            "maxItems": 7,
+            "items": {
+              "$ref": "#/components/schemas/WeekDayDto"
+            }
+          }
+        }
+      },
+      "ItemInput": {
+        "type": "object",
+        "required": [
+          "exerciseId",
+          "sets",
+          "reps",
+          "perSide",
+          "durationSec",
+          "distanceM",
+          "calories",
+          "loadKind",
+          "loadValue",
+          "rpe",
+          "note"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id do item como veio da última leitura, para manter a marca de mudança dele. Ausente: item novo (origin coach)."
+          },
+          "exerciseId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Exercício visível à equipe e não arquivado; senão 422."
+          },
+          "sets": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 20
+          },
+          "reps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 200
+          },
+          "perSide": {
+            "type": "boolean"
+          },
+          "durationSec": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 7200
+          },
+          "distanceM": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 100000
+          },
+          "calories": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "loadKind": {
+            "type": "string",
+            "enum": [
+              "none",
+              "pct_1rm",
+              "rpe"
+            ],
+            "description": "kg não se grava."
+          },
+          "loadValue": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 999,
+            "description": "Até 2 casas. pct_1rm: de 1 a 130. rpe: de 1 a 10 em passo de 0,5. none: obrigatoriamente nulo. Nulo com pct_1rm ou rpe grava a carga sem valor; o motor acusa R08 ou R04."
+          },
+          "rpe": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Passo de 0,5."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120,
+            "description": "Não escreva informação de saúde. A nota não vai para a IA."
+          },
+          "changeKeep": {
+            "type": "boolean",
+            "default": false,
+            "description": "true: manter a marca de mudança do item id. Marca pending nunca some por omissão."
+          }
+        },
+        "additionalProperties": false
+      },
+      "BlockInput": {
+        "type": "object",
+        "required": [
+          "part",
+          "kind",
+          "title",
+          "format",
+          "formatParams",
+          "description",
+          "items"
+        ],
+        "properties": {
+          "part": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "warmup",
+              "core",
+              "skill",
+              "strength",
+              "metcon",
+              "accessory",
+              "cooldown",
+              "recovery"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 60
+          },
+          "format": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "amrap",
+              "emom",
+              "for_time",
+              "ladder_21_15_9",
+              "chipper",
+              "n_rounds",
+              "death_by",
+              "intervals",
+              "tabata",
+              "engine",
+              null
+            ]
+          },
+          "formatParams": {
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "maxProperties": 8,
+            "description": "Chaves por formato: amrap, emom e engine pedem minutes (1 a 90); n_rounds pede rounds (2 a 20); death_by pede step (1 a 10); intervals pede everyMin (1 a 15) e times (2 a 20). Faixa fora do motor: 422."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 40,
+            "items": {
+              "$ref": "#/components/schemas/ItemInput"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "DayInput": {
+        "type": "object",
+        "required": [
+          "dayIndex",
+          "title",
+          "parts",
+          "blocks"
+        ],
+        "properties": {
+          "dayIndex": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 40
+          },
+          "parts": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2
+          },
+          "blocks": {
+            "type": "array",
+            "maxItems": 12,
+            "items": {
+              "$ref": "#/components/schemas/BlockInput"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ContentBody": {
+        "type": "object",
+        "required": [
+          "days"
+        ],
+        "properties": {
+          "days": {
+            "type": "array",
+            "maxItems": 7,
+            "items": {
+              "$ref": "#/components/schemas/DayInput"
+            },
+            "description": "A árvore inteira. Dia que não vem é apagado. dayIndex não se repete; no máximo 100 itens ao todo. A ordem da lista define position."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Árvore completa da semana. Substitui tudo o que estava gravado."
+      },
+      "ValidateWeekRequest": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "array",
+            "maxItems": 7,
+            "items": {
+              "$ref": "#/components/schemas/DayInput"
+            },
+            "description": "Árvore a validar sem gravar. Ausente: valida a árvore gravada."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Mesmas regras de formato do ContentBody."
+      },
+      "ViolationDto": {
+        "type": "object",
+        "required": [
+          "rule",
+          "code",
+          "severity",
+          "title",
+          "dayIndex",
+          "itemId",
+          "exerciseName",
+          "suggestion",
+          "detail"
+        ],
+        "properties": {
+          "rule": {
+            "type": "string",
+            "enum": [
+              "R01",
+              "R02",
+              "R03",
+              "R04",
+              "R05",
+              "R06",
+              "R07",
+              "R08",
+              "R09",
+              "R10",
+              "R11",
+              "R12",
+              "W01",
+              "W02",
+              "W03",
+              "W04",
+              "W05"
+            ],
+            "description": "R01 a R12 são erros que bloqueiam a aprovação; W01 a W05 são avisos que o treinador confirma."
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "PEAK_AFTER_PEAK",
+              "ONLY_DELOAD_AFTER_PEAK",
+              "INJURY_CONFLICT",
+              "REHAB_NO_PERCENT_OR_MAX",
+              "EQUIPMENT_MISSING",
+              "MOVEMENT_REPEAT",
+              "PAGE_OVER_LIMIT",
+              "NO_ONE_RM_FOR_PERCENT",
+              "VIDEO_QUERY_INVALID",
+              "EXERCISE_NOT_ALLOWED",
+              "TRIO_NOT_DIVISIBLE",
+              "CHANGE_PENDING",
+              "LOAD_OUT_OF_RANGE",
+              "PAGE_FULL",
+              "DELOAD_VOLUME_OFF",
+              "PEAK_VOLUME_UP",
+              "NO_ONE_RM_MARK"
+            ],
+            "description": "Código da regra no motor."
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "description": "Título em português, o titlePt do motor."
+          },
+          "dayIndex": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 7,
+            "description": "Dia da violação; nulo quando vale para a semana toda."
+          },
+          "itemId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Item da violação; nulo quando vale para o dia ou a semana. O botão \"Ir ao item\" some nesse caso."
+          },
+          "exerciseName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Nome do exercício do item, quando há item."
+          },
+          "suggestion": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Saída em português: R05 com substituto traz \"Troque por {nome}.\"; R07 e W02 trazem o corte de acessório ou a divisão em Parte 1 e Parte 2. Nulo quando não há saída."
+          },
+          "detail": {
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ]
+            },
+            "description": "Dados do motor por regra: R01 e R02 (previousPhase, intent); R03 (reason região, padrão ou sem região; exerciseCode); R04 (reason intent, load, max, kind ou high_impact; intent; exerciseCode); R05 (missing, substituteCode); R06 (reason, exerciseCode, days); R07 e W02 (part, lines); R08, R10 (exerciseCode); R09 (reason); R11 (reps); W01 (intent, reason, value, variation); W03 (previous, current, changePct); W04 (previous, current). A região da lesão (injuryRegion do motor) é removida antes de enviar: a resposta nunca traz lesão nem região. R03 e R04 com reason intent só existem com autorização health vigente do aluno; sem ela o servidor não conhece lesão e essas violações não ocorrem."
+          }
+        }
+      },
+      "RowsPerDay": {
+        "type": "object",
+        "required": [
+          "dayIndex",
+          "part",
+          "rows",
+          "max"
+        ],
+        "properties": {
+          "dayIndex": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "part": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2
+          },
+          "rows": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Itens fora do bloco warmup nesta parte do dia."
+          },
+          "max": {
+            "type": "integer",
+            "description": "Linhas que cabem sem aviso: 13 (RANGES.pageFullLines do motor). 13 linhas dão o aviso W02; 14 ou mais dão o erro R07."
+          }
+        }
+      },
+      "ValidationDto": {
+        "type": "object",
+        "required": [
+          "errors",
+          "warnings",
+          "rowsPerDay",
+          "ok",
+          "pendingChangeCount",
+          "restrictionConfirmRequired"
+        ],
+        "properties": {
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ViolationDto"
+            },
+            "description": "Erros do motor. Mudança pendente da IA aparece como R12. Nenhuma rota aceita exceção para erro."
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ViolationDto"
+            }
+          },
+          "rowsPerDay": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RowsPerDay"
+            },
+            "description": "Uma linha por dia e parte que tem item."
+          },
+          "ok": {
+            "type": "boolean",
+            "description": "true quando errors está vazio (inclui R12). Avisos não entram: pedem confirmação na rota 56."
+          },
+          "pendingChangeCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Itens com mudança pending, igual à quantidade de R12."
+          },
+          "restrictionConfirmRequired": {
+            "type": "boolean",
+            "description": "true quando a aprovação (rota 56) pedirá a caixa de restrições: o aluno não tem autorização health vigente e a versão não tem restrictionConfirmedAt. Não diz nada sobre lesão."
+          }
+        }
+      },
+      "ContentSavedResponse": {
+        "type": "object",
+        "required": [
+          "revision",
+          "validation",
+          "version"
+        ],
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 2,
+            "description": "Nova revisão, a anterior mais 1. Vai no próximo If-Match."
+          },
+          "validation": {
+            "$ref": "#/components/schemas/ValidationDto"
+          },
+          "version": {
+            "$ref": "#/components/schemas/WeekVersionDto",
+            "description": "A árvore gravada, com os ids novos dos blocos e dos itens (os itemId de validation valem para ela)."
+          }
+        }
+      },
+      "DiffValues": {
+        "type": "object",
+        "required": [
+          "loadKind",
+          "loadValue",
+          "sets",
+          "reps",
+          "durationSec",
+          "distanceM",
+          "calories"
+        ],
+        "properties": {
+          "loadKind": {
+            "type": "string",
+            "enum": [
+              "none",
+              "pct_1rm",
+              "rpe",
+              "kg"
+            ]
+          },
+          "loadValue": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "multipleOf": 0.01
+          },
+          "sets": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "reps": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "durationSec": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "distanceM": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "calories": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      },
+      "DiffItem": {
+        "type": "object",
+        "required": [
+          "itemId",
+          "dayIndex",
+          "blockKind",
+          "exerciseName",
+          "previousExerciseName",
+          "category",
+          "before",
+          "after"
+        ],
+        "properties": {
+          "itemId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Item desta versão; nulo em removed (o item só existe na base)."
+          },
+          "dayIndex": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "blockKind": {
+            "type": "string",
+            "enum": [
+              "warmup",
+              "core",
+              "skill",
+              "strength",
+              "metcon",
+              "accessory",
+              "cooldown",
+              "recovery"
+            ]
+          },
+          "exerciseName": {
+            "type": "string",
+            "description": "Nome do exercício atual; em removed, o do exercício que saiu."
+          },
+          "previousExerciseName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Só em swapped: o exercício que saiu."
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down",
+              "swapped",
+              "added",
+              "removed",
+              "same",
+              "format_order"
+            ],
+            "description": "As 7 categorias da L-1: subiu, desceu, trocado, adicionado, removido, igual, formato ou ordem mudou."
+          },
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DiffValues"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Valores na base; nulo em added."
+          },
+          "after": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DiffValues"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Valores nesta versão; nulo em removed."
+          }
+        }
+      },
+      "DiffCounts": {
+        "type": "object",
+        "required": [
+          "up",
+          "down",
+          "swapped",
+          "added",
+          "removed",
+          "same",
+          "format_order"
+        ],
+        "properties": {
+          "up": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "down": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "swapped": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "added": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "removed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "same": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "format_order": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "DiffResponse": {
+        "type": "object",
+        "required": [
+          "previousVersionId",
+          "baseKind",
+          "previousStartDate",
+          "counts",
+          "items",
+          "summaryText"
+        ],
+        "properties": {
+          "previousVersionId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Versão usada como base, qualquer que seja baseKind."
+          },
+          "baseKind": {
+            "type": "string",
+            "enum": [
+              "none",
+              "previous_week",
+              "previous_version"
+            ],
+            "description": "previous_week: semana anterior (versão 1); previous_version: versão anterior da mesma semana (versão 2 ou maior); none: sem base."
+          },
+          "previousStartDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "Dia 1 da semana da base."
+          },
+          "counts": {
+            "$ref": "#/components/schemas/DiffCounts"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiffItem"
+            }
+          },
+          "summaryText": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "Texto do sistema: uma linha de contagens e até 5 destaques. Igual ao changeSummary gravado na aprovação."
+          }
+        }
+      },
+      "ChangeDecision": {
+        "type": "object",
+        "required": [
+          "itemId",
+          "decision"
+        ],
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "confirm",
+              "revert"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "ChangeDecisionsRequest": {
+        "type": "object",
+        "required": [
+          "decisions"
+        ],
+        "properties": {
+          "decisions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/ChangeDecision"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "PendingChange": {
+        "type": "object",
+        "required": [
+          "itemId",
+          "dayIndex",
+          "exerciseName",
+          "field",
+          "from",
+          "to"
+        ],
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "dayIndex": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "exerciseName": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string",
+            "enum": [
+              "pct_1rm",
+              "rpe"
+            ]
+          },
+          "from": {
+            "type": "number",
+            "multipleOf": 0.01
+          },
+          "to": {
+            "type": "number",
+            "multipleOf": 0.01
+          }
+        }
+      },
+      "ChangeDecisionsResponse": {
+        "type": "object",
+        "required": [
+          "revision",
+          "pending",
+          "validation",
+          "version"
+        ],
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 2,
+            "description": "Nova revisão."
+          },
+          "pending": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PendingChange"
+            },
+            "description": "O que ainda falta decidir."
+          },
+          "validation": {
+            "$ref": "#/components/schemas/ValidationDto"
+          },
+          "version": {
+            "$ref": "#/components/schemas/WeekVersionDto",
+            "description": "A árvore depois das decisões (os valores revertidos já voltaram)."
+          }
+        }
+      },
+      "ApproveRequest": {
+        "type": "object",
+        "required": [
+          "confirmedWarnings"
+        ],
+        "properties": {
+          "confirmedWarnings": {
+            "type": "array",
+            "maxItems": 5,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "W01",
+                "W02",
+                "W03",
+                "W04",
+                "W05"
+              ]
+            },
+            "description": "Avisos que o treinador confirmou. Só a interseção com os avisos que realmente aparecem é gravada em warningsAck."
+          },
+          "restrictionConfirmed": {
+            "type": "boolean",
+            "description": "true quando o treinador marcou \"Confirmei com o aluno as restrições dele\". Exigido só sem autorização health vigente."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ApproveResponse": {
+        "type": "object",
+        "required": [
+          "versionId",
+          "weekId",
+          "versionNo",
+          "state",
+          "publishedAt",
+          "approvedAt",
+          "approvedByName",
+          "changeSummary",
+          "warningsAck",
+          "pdfStatus"
+        ],
+        "properties": {
+          "versionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "weekId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "versionNo": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "published"
+            ]
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "approvedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "approvedByName": {
+            "type": "string"
+          },
+          "changeSummary": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "warningsAck": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "W01",
+                "W02",
+                "W03",
+                "W04",
+                "W05"
+              ]
+            }
+          },
+          "pdfStatus": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "none"
+            ],
+            "description": "pending: o PDF foi pedido; none: ainda não há geração de PDF."
+          }
+        }
+      },
+      "NewVersionResponse": {
+        "type": "object",
+        "required": [
+          "weekId",
+          "versionId",
+          "versionNo",
+          "revision",
+          "state"
+        ],
+        "properties": {
+          "weekId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "versionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Novo rascunho. A tela abre /weeks/{versionId}."
+          },
+          "versionNo": {
+            "type": "integer",
+            "minimum": 2
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1,
+            "description": "Sempre 1."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "draft"
+            ]
+          }
+        }
+      },
+      "AthleteItemDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "position",
+          "exerciseId",
+          "exerciseName",
+          "videoQuery",
+          "sets",
+          "reps",
+          "perSide",
+          "durationSec",
+          "distanceM",
+          "calories",
+          "loadKind",
+          "loadValue",
+          "rpe",
+          "note"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "exerciseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "exerciseName": {
+            "type": "string"
+          },
+          "videoQuery": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "O aplicativo abre a base de vídeo mais encodeURIComponent desta consulta."
+          },
+          "sets": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 20
+          },
+          "reps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 200
+          },
+          "perSide": {
+            "type": "boolean"
+          },
+          "durationSec": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 7200
+          },
+          "distanceM": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 100000
+          },
+          "calories": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "loadKind": {
+            "type": "string",
+            "enum": [
+              "none",
+              "pct_1rm",
+              "rpe",
+              "kg"
+            ]
+          },
+          "loadValue": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 999,
+            "multipleOf": 0.01
+          },
+          "rpe": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 10,
+            "multipleOf": 0.5
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120,
+            "description": "Instrução do treinador ao aluno."
+          }
+        }
+      },
+      "AthleteBlockDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "part",
+          "position",
+          "kind",
+          "title",
+          "format",
+          "formatParams",
+          "description",
+          "items"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "part": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "warmup",
+              "core",
+              "skill",
+              "strength",
+              "metcon",
+              "accessory",
+              "cooldown",
+              "recovery"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 60
+          },
+          "format": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "amrap",
+              "emom",
+              "for_time",
+              "ladder_21_15_9",
+              "chipper",
+              "n_rounds",
+              "death_by",
+              "intervals",
+              "tabata",
+              "engine",
+              null
+            ]
+          },
+          "formatParams": {
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AthleteItemDto"
+            }
+          }
+        }
+      },
+      "AthleteDayDto": {
+        "type": "object",
+        "required": [
+          "dayIndex",
+          "date",
+          "title",
+          "parts",
+          "blocks"
+        ],
+        "properties": {
+          "dayIndex": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "startDate + dayIndex - 1."
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 40
+          },
+          "parts": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AthleteBlockDto"
+            }
+          }
+        }
+      },
+      "AthleteWeekDto": {
+        "type": "object",
+        "required": [
+          "view",
+          "versionId",
+          "weekId",
+          "startDate",
+          "versionNo",
+          "intent",
+          "publishedAt",
+          "deliveredAt",
+          "changeSummary",
+          "days"
+        ],
+        "properties": {
+          "view": {
+            "type": "string",
+            "const": "athlete"
+          },
+          "versionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Sempre de versão publicada."
+          },
+          "weekId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Dia 1 da semana."
+          },
+          "versionNo": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "intent": {
+            "type": "string",
+            "enum": [
+              "progredir",
+              "segurar",
+              "renovar",
+              "progredir_carga_volume",
+              "pico",
+              "deload",
+              "readaptacao"
+            ],
+            "description": "Em readaptacao, o aplicativo mostra \"Retorno gradual\" (L-51), nunca o código."
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deliveredAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Preenchido quando o PDF fica pronto. O aluno vê a semana mesmo com nulo."
+          },
+          "changeSummary": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2000,
+            "description": "Resumo de mudanças em texto simples."
+          },
+          "days": {
+            "type": "array",
+            "maxItems": 7,
+            "items": {
+              "$ref": "#/components/schemas/AthleteDayDto"
+            }
+          }
+        }
+      },
+      "AthleteCurrentWeekResponse": {
+        "type": "object",
+        "required": [
+          "current",
+          "next",
+          "republished",
+          "today",
+          "timezone",
+          "todayDayIndex"
+        ],
+        "properties": {
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AthleteWeekDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Publicada de maior startDate até hoje."
+          },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AthleteWeekDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Publicada com startDate depois de hoje, a mais próxima."
+          },
+          "republished": {
+            "type": "boolean",
+            "description": "current tem versionNo maior que 1 e publishedAt há menos de 7 dias: mostrar \"Seu treinador republicou a semana. Confira as mudanças.\"."
+          },
+          "today": {
+            "type": "string",
+            "format": "date",
+            "description": "Hoje no fuso da equipe."
+          },
+          "timezone": {
+            "type": "string",
+            "description": "Fuso da equipe (nome IANA)."
+          },
+          "todayDayIndex": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 7,
+            "description": "Dia de current que é hoje; nulo quando current é nulo ou hoje passa de 7 dias depois de startDate."
           }
         }
       }

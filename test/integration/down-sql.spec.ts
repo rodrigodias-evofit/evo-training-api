@@ -46,6 +46,7 @@ const steps: { name: string; tables: string[]; funcs: string[] }[] = [
   },
   { name: '202701010010_s2_consents_flags', tables: ['consents', 'feature_flags'], funcs: [] },
   { name: '202701010011_s2_athletes_profile', tables: ['athlete_equipment', 'athlete_marks', 'athlete_profiles', 'injuries'], funcs: ['athlete_mark_exercise_guard'] },
+  { name: '202701010012_s3_ai_core', tables: ['ai_budget_periods', 'ai_requests'], funcs: [] },
 ];
 /** Última migração de cada etiqueta, do mesmo arquivo que o script usa. */
 const releases = JSON.parse(readFileSync(`${root}scripts/release-map.json`, 'utf8')) as Record<string, string>;

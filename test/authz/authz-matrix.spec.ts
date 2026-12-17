@@ -10,7 +10,7 @@ import { api, createTestApp } from '../support/app.js';
 import { connect, createTestDatabase, type TestDatabase } from '../support/db.js';
 import { grantConsent, seedFull, type TeamSeed } from '../support/seed-full.js';
 import { newMailDir } from '../support/team-flows.js';
-import { PERSONAS, pendingS2, pendingUntil007, routeCases, type Persona, type World } from './matrix.js';
+import { PERSONAS, pendingS2, pendingS3, pendingUntil007, routeCases, type Persona, type World } from './matrix.js';
 
 let td: TestDatabase;
 let admin: pg.Client;
@@ -96,8 +96,9 @@ describe('cobertura da matriz', () => {
   );
 
   it('toda rota autenticada do contrato tem linha na matriz ou está na lista pendente', () => {
-    const covered = new Set([...routeCases.map((r) => r.contract), ...pendingUntil007.map((r) => r.contract), ...pendingS2]);
+    const covered = new Set([...routeCases.map((r) => r.contract), ...pendingUntil007.map((r) => r.contract), ...pendingS2, ...pendingS3]);
     expect(pendingS2.filter((k) => !authenticated.includes(k) || routeCases.some((c) => c.contract === k))).toEqual([]);
+    expect(pendingS3.filter((k) => !authenticated.includes(k) || routeCases.some((c) => c.contract === k))).toEqual([]);
     expect(authenticated.filter((k) => !covered.has(k))).toEqual([]);
   });
   it('toda linha da matriz existe no contrato e a lista pendente não repete linha da matriz', () => {

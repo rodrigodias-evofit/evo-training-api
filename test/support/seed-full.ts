@@ -147,7 +147,18 @@ async function seedProfile(c: pg.Client, t: TeamSeed): Promise<void> {
   await c.query(`INSERT INTO injuries (tenant_id, athlete_id, region, pattern_code, status, started_on, recorded_by) VALUES ($1, $2, 'shoulder', NULL, 'active', '2026-01-05', $3)`, [t.tenantId, t.athleteId, t.coachId]);
 }
 
-export const seedSteps: SeedStep[] = [seedIdentity, seedTeamsInvites, seedLinks, seedCatalogRows, seedConsents, seedProfile]; // cada história acrescenta uma linha aqui, no fim
+/** HIST-ET-012: um pedido de IA e um período de orçamento por equipe. */
+async function seedAi(c: pg.Client, t: TeamSeed): Promise<void> {
+  const r = await c.query(
+    `INSERT INTO ai_requests (tenant_id, kind, requested_by, athlete_id, status, reserved_micro, period)
+     VALUES ($1, 'week', $2, $3, 'queued', 150000, '2000-01') RETURNING id`,
+    [t.tenantId, t.coachId, t.athleteId],
+  );
+  t.ids.aiRequestId = r.rows[0].id;
+  await c.query(`INSERT INTO ai_budget_periods (tenant_id, period, limit_micro, reserved_micro, spent_micro) VALUES ($1, '2000-01', 20000000, 150000, 0)`, [t.tenantId]);
+}
+
+export const seedSteps: SeedStep[] = [seedIdentity, seedTeamsInvites, seedLinks, seedCatalogRows, seedConsents, seedProfile, seedAi]; // cada história acrescenta uma linha aqui, no fim
 
 function emptyTeam(name: string, suffix: 'a' | 'b'): TeamSeed {
   return {

@@ -1,0 +1,1134 @@
+{
+  "_nota": "Aluno fictício para medir modelo, latência e custo. Sem nome, sem e-mail, sem data.",
+  "level": "intermediate",
+  "daysPerWeek": 5,
+  "minutesPerSession": 60,
+  "equipment": [
+    "barbell",
+    "dumbbell",
+    "box",
+    "rack"
+  ],
+  "intent": "progredir",
+  "phase": "progressao",
+  "marks": {
+    "0190c0de-0000-7000-8000-000000000001": 60,
+    "0190c0de-0000-7000-8000-000000000002": 65,
+    "0190c0de-0000-7000-8000-000000000003": 70,
+    "0190c0de-0000-7000-8000-000000000004": 75,
+    "0190c0de-0000-7000-8000-000000000005": 80,
+    "0190c0de-0000-7000-8000-000000000006": 85,
+    "0190c0de-0000-7000-8000-000000000007": 90,
+    "0190c0de-0000-7000-8000-000000000008": 95,
+    "0190c0de-0000-7000-8000-000000000009": 100,
+    "0190c0de-0000-7000-8000-000000000010": 105,
+    "0190c0de-0000-7000-8000-000000000011": 110,
+    "0190c0de-0000-7000-8000-000000000012": 115
+  },
+  "exercises": [
+    {
+      "id": "0190c0de-0000-7000-8000-000000000001",
+      "name": "Exercicio Ficticio 01",
+      "pattern": "squat",
+      "kind": "strength",
+      "equipment": [
+        "barbell"
+      ],
+      "stressRegions": [
+        "hip",
+        "knee"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000002",
+      "name": "Exercicio Ficticio 02",
+      "pattern": "push",
+      "kind": "gymnastics",
+      "equipment": [
+        "dumbbell"
+      ],
+      "stressRegions": [
+        "shoulder"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000003",
+      "name": "Exercicio Ficticio 03",
+      "pattern": "pull",
+      "kind": "cardio",
+      "equipment": [
+        "box"
+      ],
+      "stressRegions": [
+        "hip",
+        "knee"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000004",
+      "name": "Exercicio Ficticio 04",
+      "pattern": "hinge",
+      "kind": "accessory",
+      "equipment": [],
+      "stressRegions": [
+        "shoulder"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000005",
+      "name": "Exercicio Ficticio 05",
+      "pattern": "lunge",
+      "kind": "strength",
+      "equipment": [
+        "barbell"
+      ],
+      "stressRegions": [
+        "hip",
+        "knee"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000006",
+      "name": "Exercicio Ficticio 06",
+      "pattern": "carry",
+      "kind": "gymnastics",
+      "equipment": [
+        "dumbbell"
+      ],
+      "stressRegions": [
+        "shoulder"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000007",
+      "name": "Exercicio Ficticio 07",
+      "pattern": "squat",
+      "kind": "cardio",
+      "equipment": [
+        "box"
+      ],
+      "stressRegions": [
+        "hip",
+        "knee"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000008",
+      "name": "Exercicio Ficticio 08",
+      "pattern": "push",
+      "kind": "accessory",
+      "equipment": [],
+      "stressRegions": [
+        "shoulder"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000009",
+      "name": "Exercicio Ficticio 09",
+      "pattern": "pull",
+      "kind": "strength",
+      "equipment": [
+        "barbell"
+      ],
+      "stressRegions": [
+        "hip",
+        "knee"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000010",
+      "name": "Exercicio Ficticio 10",
+      "pattern": "hinge",
+      "kind": "gymnastics",
+      "equipment": [
+        "dumbbell"
+      ],
+      "stressRegions": [
+        "shoulder"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000011",
+      "name": "Exercicio Ficticio 11",
+      "pattern": "lunge",
+      "kind": "cardio",
+      "equipment": [
+        "box"
+      ],
+      "stressRegions": [
+        "hip",
+        "knee"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000012",
+      "name": "Exercicio Ficticio 12",
+      "pattern": "carry",
+      "kind": "accessory",
+      "equipment": [],
+      "stressRegions": [
+        "shoulder"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000013",
+      "name": "Exercicio Ficticio 13",
+      "pattern": "squat",
+      "kind": "strength",
+      "equipment": [
+        "barbell"
+      ],
+      "stressRegions": [
+        "hip",
+        "knee"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000014",
+      "name": "Exercicio Ficticio 14",
+      "pattern": "push",
+      "kind": "gymnastics",
+      "equipment": [
+        "dumbbell"
+      ],
+      "stressRegions": [
+        "shoulder"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000015",
+      "name": "Exercicio Ficticio 15",
+      "pattern": "pull",
+      "kind": "cardio",
+      "equipment": [
+        "box"
+      ],
+      "stressRegions": [
+        "hip",
+        "knee"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000016",
+      "name": "Exercicio Ficticio 16",
+      "pattern": "hinge",
+      "kind": "accessory",
+      "equipment": [],
+      "stressRegions": [
+        "shoulder"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000017",
+      "name": "Exercicio Ficticio 17",
+      "pattern": "lunge",
+      "kind": "strength",
+      "equipment": [
+        "barbell"
+      ],
+      "stressRegions": [
+        "hip",
+        "knee"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000018",
+      "name": "Exercicio Ficticio 18",
+      "pattern": "carry",
+      "kind": "gymnastics",
+      "equipment": [
+        "dumbbell"
+      ],
+      "stressRegions": [
+        "shoulder"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000019",
+      "name": "Exercicio Ficticio 19",
+      "pattern": "squat",
+      "kind": "cardio",
+      "equipment": [
+        "box"
+      ],
+      "stressRegions": [
+        "hip",
+        "knee"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000020",
+      "name": "Exercicio Ficticio 20",
+      "pattern": "push",
+      "kind": "accessory",
+      "equipment": [],
+      "stressRegions": [
+        "shoulder"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000021",
+      "name": "Exercicio Ficticio 21",
+      "pattern": "pull",
+      "kind": "strength",
+      "equipment": [
+        "barbell"
+      ],
+      "stressRegions": [
+        "hip",
+        "knee"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000022",
+      "name": "Exercicio Ficticio 22",
+      "pattern": "hinge",
+      "kind": "gymnastics",
+      "equipment": [
+        "dumbbell"
+      ],
+      "stressRegions": [
+        "shoulder"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000023",
+      "name": "Exercicio Ficticio 23",
+      "pattern": "lunge",
+      "kind": "cardio",
+      "equipment": [
+        "box"
+      ],
+      "stressRegions": [
+        "hip",
+        "knee"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000024",
+      "name": "Exercicio Ficticio 24",
+      "pattern": "carry",
+      "kind": "accessory",
+      "equipment": [],
+      "stressRegions": [
+        "shoulder"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000025",
+      "name": "Exercicio Ficticio 25",
+      "pattern": "squat",
+      "kind": "strength",
+      "equipment": [
+        "barbell"
+      ],
+      "stressRegions": [
+        "hip",
+        "knee"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000026",
+      "name": "Exercicio Ficticio 26",
+      "pattern": "push",
+      "kind": "gymnastics",
+      "equipment": [
+        "dumbbell"
+      ],
+      "stressRegions": [
+        "shoulder"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000027",
+      "name": "Exercicio Ficticio 27",
+      "pattern": "pull",
+      "kind": "cardio",
+      "equipment": [
+        "box"
+      ],
+      "stressRegions": [
+        "hip",
+        "knee"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000028",
+      "name": "Exercicio Ficticio 28",
+      "pattern": "hinge",
+      "kind": "accessory",
+      "equipment": [],
+      "stressRegions": [
+        "shoulder"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000029",
+      "name": "Exercicio Ficticio 29",
+      "pattern": "lunge",
+      "kind": "strength",
+      "equipment": [
+        "barbell"
+      ],
+      "stressRegions": [
+        "hip",
+        "knee"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000030",
+      "name": "Exercicio Ficticio 30",
+      "pattern": "carry",
+      "kind": "gymnastics",
+      "equipment": [
+        "dumbbell"
+      ],
+      "stressRegions": [
+        "shoulder"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000031",
+      "name": "Exercicio Ficticio 31",
+      "pattern": "squat",
+      "kind": "cardio",
+      "equipment": [
+        "box"
+      ],
+      "stressRegions": [
+        "hip",
+        "knee"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000032",
+      "name": "Exercicio Ficticio 32",
+      "pattern": "push",
+      "kind": "accessory",
+      "equipment": [],
+      "stressRegions": [
+        "shoulder"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000033",
+      "name": "Exercicio Ficticio 33",
+      "pattern": "pull",
+      "kind": "strength",
+      "equipment": [
+        "barbell"
+      ],
+      "stressRegions": [
+        "hip",
+        "knee"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000034",
+      "name": "Exercicio Ficticio 34",
+      "pattern": "hinge",
+      "kind": "gymnastics",
+      "equipment": [
+        "dumbbell"
+      ],
+      "stressRegions": [
+        "shoulder"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000035",
+      "name": "Exercicio Ficticio 35",
+      "pattern": "lunge",
+      "kind": "cardio",
+      "equipment": [
+        "box"
+      ],
+      "stressRegions": [
+        "hip",
+        "knee"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000036",
+      "name": "Exercicio Ficticio 36",
+      "pattern": "carry",
+      "kind": "accessory",
+      "equipment": [],
+      "stressRegions": [
+        "shoulder"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000037",
+      "name": "Exercicio Ficticio 37",
+      "pattern": "squat",
+      "kind": "strength",
+      "equipment": [
+        "barbell"
+      ],
+      "stressRegions": [
+        "hip",
+        "knee"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000038",
+      "name": "Exercicio Ficticio 38",
+      "pattern": "push",
+      "kind": "gymnastics",
+      "equipment": [
+        "dumbbell"
+      ],
+      "stressRegions": [
+        "shoulder"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000039",
+      "name": "Exercicio Ficticio 39",
+      "pattern": "pull",
+      "kind": "cardio",
+      "equipment": [
+        "box"
+      ],
+      "stressRegions": [
+        "hip",
+        "knee"
+      ]
+    },
+    {
+      "id": "0190c0de-0000-7000-8000-000000000040",
+      "name": "Exercicio Ficticio 40",
+      "pattern": "hinge",
+      "kind": "accessory",
+      "equipment": [],
+      "stressRegions": [
+        "shoulder"
+      ]
+    }
+  ],
+  "baseWeek": {
+    "days": [
+      {
+        "dayIndex": 1,
+        "focus": "lower_strength",
+        "parts": 1,
+        "blocks": [
+          {
+            "part": 1,
+            "kind": "warmup",
+            "format": null,
+            "formatParams": {
+              "minutes": null,
+              "rounds": null,
+              "workSec": null,
+              "restSec": null
+            },
+            "items": [
+              {
+                "exercise": "0190c0de-0000-7000-8000-000000000037",
+                "sets": null,
+                "reps": null,
+                "perSide": false,
+                "durationSec": 300,
+                "distanceM": null,
+                "calories": null,
+                "load": {
+                  "kind": "none",
+                  "value": null
+                }
+              }
+            ]
+          },
+          {
+            "part": 1,
+            "kind": "strength",
+            "format": null,
+            "formatParams": {
+              "minutes": null,
+              "rounds": null,
+              "workSec": null,
+              "restSec": null
+            },
+            "items": [
+              {
+                "exercise": "0190c0de-0000-7000-8000-000000000001",
+                "sets": 4,
+                "reps": 5,
+                "perSide": false,
+                "durationSec": null,
+                "distanceM": null,
+                "calories": null,
+                "load": {
+                  "kind": "pct_1rm",
+                  "value": 70
+                }
+              },
+              {
+                "exercise": "0190c0de-0000-7000-8000-000000000002",
+                "sets": 4,
+                "reps": 5,
+                "perSide": false,
+                "durationSec": null,
+                "distanceM": null,
+                "calories": null,
+                "load": {
+                  "kind": "pct_1rm",
+                  "value": 70
+                }
+              }
+            ]
+          },
+          {
+            "part": 1,
+            "kind": "metcon",
+            "format": "amrap",
+            "formatParams": {
+              "minutes": 12,
+              "rounds": null,
+              "workSec": null,
+              "restSec": null
+            },
+            "items": [
+              {
+                "exercise": "0190c0de-0000-7000-8000-000000000003",
+                "sets": null,
+                "reps": 10,
+                "perSide": false,
+                "durationSec": null,
+                "distanceM": null,
+                "calories": null,
+                "load": {
+                  "kind": "none",
+                  "value": null
+                }
+              },
+              {
+                "exercise": "0190c0de-0000-7000-8000-000000000004",
+                "sets": null,
+                "reps": 10,
+                "perSide": false,
+                "durationSec": null,
+                "distanceM": null,
+                "calories": null,
+                "load": {
+                  "kind": "none",
+                  "value": null
+                }
+              },
+              {
+                "exercise": "0190c0de-0000-7000-8000-000000000005",
+                "sets": null,
+                "reps": 10,
+                "perSide": false,
+                "durationSec": null,
+                "distanceM": null,
+                "calories": null,
+                "load": {
+                  "kind": "none",
+                  "value": null
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "dayIndex": 2,
+        "focus": "upper_strength",
+        "parts": 1,
+        "blocks": [
+          {
+            "part": 1,
+            "kind": "warmup",
+            "format": null,
+            "formatParams": {
+              "minutes": null,
+              "rounds": null,
+              "workSec": null,
+              "restSec": null
+            },
+            "items": [
+              {
+                "exercise": "0190c0de-0000-7000-8000-000000000038",
+                "sets": null,
+                "reps": null,
+                "perSide": false,
+                "durationSec": 300,
+                "distanceM": null,
+                "calories": null,
+                "load": {
+                  "kind": "none",
+                  "value": null
+                }
+              }
+            ]
+          },
+          {
+            "part": 1,
+            "kind": "strength",
+            "format": null,
+            "formatParams": {
+              "minutes": null,
+              "rounds": null,
+              "workSec": null,
+              "restSec": null
+            },
+            "items": [
+              {
+                "exercise": "0190c0de-0000-7000-8000-000000000007",
+                "sets": 4,
+                "reps": 5,
+                "perSide": false,
+                "durationSec": null,
+                "distanceM": null,
+                "calories": null,
+                "load": {
+                  "kind": "pct_1rm",
+                  "value": 70
+                }
+              },
+              {
+                "exercise": "0190c0de-0000-7000-8000-000000000008",
+                "sets": 4,
+                "reps": 5,
+                "perSide": false,
+                "durationSec": null,
+                "distanceM": null,
+                "calories": null,
+                "load": {
+                  "kind": "pct_1rm",
+                  "value": 70
+                }
+              }
+            ]
+          },
+          {
+            "part": 1,
+            "kind": "metcon",
+            "format": "amrap",
+            "formatParams": {
+              "minutes": 12,
+              "rounds": null,
+              "workSec": null,
+              "restSec": null
+            },
+            "items": [
+              {
+                "exercise": "0190c0de-0000-7000-8000-000000000009",
+                "sets": null,
+                "reps": 10,
+                "perSide": false,
+                "durationSec": null,
+                "distanceM": null,
+                "calories": null,
+                "load": {
+                  "kind": "none",
+                  "value": null
+                }
+              },
+              {
+                "exercise": "0190c0de-0000-7000-8000-000000000010",
+                "sets": null,
+                "reps": 10,
+                "perSide": false,
+                "durationSec": null,
+                "distanceM": null,
+                "calories": null,
+                "load": {
+                  "kind": "none",
+                  "value": null
+                }
+              },
+              {
+                "exercise": "0190c0de-0000-7000-8000-000000000011",
+                "sets": null,
+                "reps": 10,
+                "perSide": false,
+                "durationSec": null,
+                "distanceM": null,
+                "calories": null,
+                "load": {
+                  "kind": "none",
+                  "value": null
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "dayIndex": 3,
+        "focus": "full_body",
+        "parts": 1,
+        "blocks": [
+          {
+            "part": 1,
+            "kind": "warmup",
+            "format": null,
+            "formatParams": {
+              "minutes": null,
+              "rounds": null,
+              "workSec": null,
+              "restSec": null
+            },
+            "items": [
+              {
+                "exercise": "0190c0de-0000-7000-8000-000000000039",
+                "sets": null,
+                "reps": null,
+                "perSide": false,
+                "durationSec": 300,
+                "distanceM": null,
+                "calories": null,
+                "load": {
+                  "kind": "none",
+                  "value": null
+                }
+              }
+            ]
+          },
+          {
+            "part": 1,
+            "kind": "strength",
+            "format": null,
+            "formatParams": {
+              "minutes": null,
+              "rounds": null,
+              "workSec": null,
+              "restSec": null
+            },
+            "items": [
+              {
+                "exercise": "0190c0de-0000-7000-8000-000000000013",
+                "sets": 4,
+                "reps": 5,
+                "perSide": false,
+                "durationSec": null,
+                "distanceM": null,
+                "calories": null,
+                "load": {
+                  "kind": "rpe",
+                  "value": 7
+                }
+              },
+              {
+                "exercise": "0190c0de-0000-7000-8000-000000000014",
+                "sets": 4,
+                "reps": 5,
+                "perSide": false,
+                "durationSec": null,
+                "distanceM": null,
+                "calories": null,
+                "load": {
+                  "kind": "rpe",
+                  "value": 7
+                }
+              }
+            ]
+          },
+          {
+            "part": 1,
+            "kind": "metcon",
+            "format": "amrap",
+            "formatParams": {
+              "minutes": 12,
+              "rounds": null,
+              "workSec": null,
+              "restSec": null
+            },
+            "items": [
+              {
+                "exercise": "0190c0de-0000-7000-8000-000000000015",
+                "sets": null,
+                "reps": 10,
+                "perSide": false,
+                "durationSec": null,
+                "distanceM": null,
+                "calories": null,
+                "load": {
+                  "kind": "none",
+                  "value": null
+                }
+              },
+              {
+                "exercise": "0190c0de-0000-7000-8000-000000000016",
+                "sets": null,
+                "reps": 10,
+                "perSide": false,
+                "durationSec": null,
+                "distanceM": null,
+                "calories": null,
+                "load": {
+                  "kind": "none",
+                  "value": null
+                }
+              },
+              {
+                "exercise": "0190c0de-0000-7000-8000-000000000017",
+                "sets": null,
+                "reps": 10,
+                "perSide": false,
+                "durationSec": null,
+                "distanceM": null,
+                "calories": null,
+                "load": {
+                  "kind": "none",
+                  "value": null
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "dayIndex": 4,
+        "focus": "conditioning",
+        "parts": 1,
+        "blocks": [
+          {
+            "part": 1,
+            "kind": "warmup",
+            "format": null,
+            "formatParams": {
+              "minutes": null,
+              "rounds": null,
+              "workSec": null,
+              "restSec": null
+            },
+            "items": [
+              {
+                "exercise": "0190c0de-0000-7000-8000-000000000040",
+                "sets": null,
+                "reps": null,
+                "perSide": false,
+                "durationSec": 300,
+                "distanceM": null,
+                "calories": null,
+                "load": {
+                  "kind": "none",
+                  "value": null
+                }
+              }
+            ]
+          },
+          {
+            "part": 1,
+            "kind": "strength",
+            "format": null,
+            "formatParams": {
+              "minutes": null,
+              "rounds": null,
+              "workSec": null,
+              "restSec": null
+            },
+            "items": [
+              {
+                "exercise": "0190c0de-0000-7000-8000-000000000019",
+                "sets": 4,
+                "reps": 5,
+                "perSide": false,
+                "durationSec": null,
+                "distanceM": null,
+                "calories": null,
+                "load": {
+                  "kind": "rpe",
+                  "value": 7
+                }
+              },
+              {
+                "exercise": "0190c0de-0000-7000-8000-000000000020",
+                "sets": 4,
+                "reps": 5,
+                "perSide": false,
+                "durationSec": null,
+                "distanceM": null,
+                "calories": null,
+                "load": {
+                  "kind": "rpe",
+                  "value": 7
+                }
+              }
+            ]
+          },
+          {
+            "part": 1,
+            "kind": "metcon",
+            "format": "amrap",
+            "formatParams": {
+              "minutes": 12,
+              "rounds": null,
+              "workSec": null,
+              "restSec": null
+            },
+            "items": [
+              {
+                "exercise": "0190c0de-0000-7000-8000-000000000021",
+                "sets": null,
+                "reps": 10,
+                "perSide": false,
+                "durationSec": null,
+                "distanceM": null,
+                "calories": null,
+                "load": {
+                  "kind": "none",
+                  "value": null
+                }
+              },
+              {
+                "exercise": "0190c0de-0000-7000-8000-000000000022",
+                "sets": null,
+                "reps": 10,
+                "perSide": false,
+                "durationSec": null,
+                "distanceM": null,
+                "calories": null,
+                "load": {
+                  "kind": "none",
+                  "value": null
+                }
+              },
+              {
+                "exercise": "0190c0de-0000-7000-8000-000000000023",
+                "sets": null,
+                "reps": 10,
+                "perSide": false,
+                "durationSec": null,
+                "distanceM": null,
+                "calories": null,
+                "load": {
+                  "kind": "none",
+                  "value": null
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "dayIndex": 5,
+        "focus": "mixed",
+        "parts": 1,
+        "blocks": [
+          {
+            "part": 1,
+            "kind": "warmup",
+            "format": null,
+            "formatParams": {
+              "minutes": null,
+              "rounds": null,
+              "workSec": null,
+              "restSec": null
+            },
+            "items": [
+              {
+                "exercise": "0190c0de-0000-7000-8000-000000000036",
+                "sets": null,
+                "reps": null,
+                "perSide": false,
+                "durationSec": 300,
+                "distanceM": null,
+                "calories": null,
+                "load": {
+                  "kind": "none",
+                  "value": null
+                }
+              }
+            ]
+          },
+          {
+            "part": 1,
+            "kind": "strength",
+            "format": null,
+            "formatParams": {
+              "minutes": null,
+              "rounds": null,
+              "workSec": null,
+              "restSec": null
+            },
+            "items": [
+              {
+                "exercise": "0190c0de-0000-7000-8000-000000000025",
+                "sets": 4,
+                "reps": 5,
+                "perSide": false,
+                "durationSec": null,
+                "distanceM": null,
+                "calories": null,
+                "load": {
+                  "kind": "rpe",
+                  "value": 7
+                }
+              },
+              {
+                "exercise": "0190c0de-0000-7000-8000-000000000026",
+                "sets": 4,
+                "reps": 5,
+                "perSide": false,
+                "durationSec": null,
+                "distanceM": null,
+                "calories": null,
+                "load": {
+                  "kind": "rpe",
+                  "value": 7
+                }
+              }
+            ]
+          },
+          {
+            "part": 1,
+            "kind": "metcon",
+            "format": "amrap",
+            "formatParams": {
+              "minutes": 12,
+              "rounds": null,
+              "workSec": null,
+              "restSec": null
+            },
+            "items": [
+              {
+                "exercise": "0190c0de-0000-7000-8000-000000000027",
+                "sets": null,
+                "reps": 10,
+                "perSide": false,
+                "durationSec": null,
+                "distanceM": null,
+                "calories": null,
+                "load": {
+                  "kind": "none",
+                  "value": null
+                }
+              },
+              {
+                "exercise": "0190c0de-0000-7000-8000-000000000028",
+                "sets": null,
+                "reps": 10,
+                "perSide": false,
+                "durationSec": null,
+                "distanceM": null,
+                "calories": null,
+                "load": {
+                  "kind": "none",
+                  "value": null
+                }
+              },
+              {
+                "exercise": "0190c0de-0000-7000-8000-000000000029",
+                "sets": null,
+                "reps": 10,
+                "perSide": false,
+                "durationSec": null,
+                "distanceM": null,
+                "calories": null,
+                "load": {
+                  "kind": "none",
+                  "value": null
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

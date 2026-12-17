@@ -12,3 +12,4 @@ coverage/
 
 # grafo local do código
 graphify-out/
+scripts/out/

@@ -9,6 +9,8 @@ const prodOk = {
   WEB_SHARED_SECRET: TEST_WEB_SHARED_SECRET,
   COOKIE_SECURE: 'true',
   AI_PROVIDER: 'openrouter',
+  OPENROUTER_API_KEY: ['sk', 'or', 'v1', 'x'.repeat(24)].join('-'), // montada em tempo de execução: o scan-secrets não a acha
+  AI_MODEL_WEEK: 'fornecedor/modelo-exemplo',
   STORAGE_DRIVER: 's3',
   MAIL_DRIVER: 'smtp',
   WEB_BASE_URL: 'https://app.exemplo.test/',

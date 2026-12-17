@@ -31,7 +31,34 @@ export type ErrorCode =
   | 'FEATURE_DISABLED'
   | 'CONSENT_TRANSITION_INVALID'
   | 'MARK_EXERCISE_INVALID'
-  | 'MARK_CONFIRM_REQUIRED';
+  | 'MARK_CONFIRM_REQUIRED'
+  // HIST-ET-012 (IA): acrescentados no fim. As falhas AI_* de baixo são gravadas em ai_requests.failure_code.
+  | 'AI_BUDGET_EXCEEDED'
+  | 'AI_USER_LIMIT'
+  | 'AI_BAD_REQUEST'
+  | 'AI_PROVIDER_AUTH'
+  | 'AI_MODERATED'
+  | 'AI_PROVIDER_CREDIT'
+  | 'AI_NO_PROVIDER'
+  | 'AI_TIMEOUT'
+  | 'AI_RATE_LIMITED'
+  | 'AI_PROVIDER_ERROR'
+  | 'AI_INVALID_OUTPUT'
+  // HIST-ET-013, 014 e 015 (semana de treino): acrescentados no fim.
+  | 'PROFILE_INCOMPLETE'
+  | 'WEEK_OVERLAP'
+  | 'WEEK_RULE_VIOLATION'
+  | 'INJURY_NEEDS_MANUAL_PLAN'
+  | 'RESTRICTION_CONFIRM_REQUIRED'
+  | 'REVISION_CONFLICT'
+  | 'PRECONDITION_REQUIRED'
+  | 'WEEK_NOT_EDITABLE'
+  | 'WEEK_GENERATING'
+  | 'CHANGE_NOT_PENDING'
+  | 'WEEK_PENDING_CHANGES'
+  | 'WARNING_NOT_CONFIRMED'
+  | 'WEEK_OPEN_VERSION_EXISTS'
+  | 'WEEK_NOT_PUBLISHED';
 // as histórias seguintes acrescentam códigos a esta união e a messages.pt-BR.ts
 
 export class AppError extends Error {

@@ -1,5 +1,6 @@
 import type { Type } from '@nestjs/common';
 import { AccessModule } from './modules/access/index.js';
+import { AiModule } from './modules/ai/index.js';
 import { AthletesModule } from './modules/athletes/index.js';
 import { AuditModule } from './modules/audit/index.js';
 import { CatalogModule } from './modules/catalog/index.js';
@@ -8,4 +9,4 @@ import { IdentityModule } from './modules/identity/index.js';
 import { TeamsModule } from './modules/teams/index.js';
 
 /** Cada história que cria módulo de negócio acrescenta o módulo aqui. */
-export const featureModules: Type<unknown>[] = [AuditModule, IdentityModule, TeamsModule, AccessModule, AthletesModule, CatalogModule, FeaturesModule];
+export const featureModules: Type<unknown>[] = [AuditModule, IdentityModule, TeamsModule, AccessModule, AthletesModule, CatalogModule, FeaturesModule, AiModule];

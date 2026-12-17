@@ -138,6 +138,9 @@ export const routeCases: RouteCase[] = [
   },
   { n: 36, contract: 'PUT /v1/athletes/me/preferences', method: 'PUT', build: () => ({ path: '/v1/athletes/me/preferences', body: { showOnBoard: true } }), expect: only(['athlete'], 204) },
   { n: 104, contract: 'GET /v1/features', method: 'GET', build: () => ({ path: '/v1/features' }), expect: everyone(200) },
+  // HIST-ET-012: uso de IA da equipe (administrador) e pedido de IA (só o treinador que pediu; id inexistente: 404 para quem pode ver a rota).
+  { n: 24, contract: 'GET /v1/team/ai-usage', method: 'GET', build: () => ({ path: '/v1/team/ai-usage' }), expect: adminsOnly(200) },
+  { n: 61, contract: 'GET /v1/ai-requests/{requestId}', method: 'GET', build: () => ({ path: `/v1/ai-requests/${GHOST}` }), expect: only(['coach', 'adminCoach', 'otherCoach'], 404) },
 ];
 
 /**
@@ -148,3 +151,24 @@ export const pendingUntil007: Array<{ n: number; contract: string; method: strin
 
 /** Rotas do sprint 2 que ainda respondem 501. Vazia desde a HIST-ET-011 (rotas 29 a 36 implementadas). */
 export const pendingS2: string[] = [];
+
+/**
+ * Rotas da semana de treino (47 a 58 e 62; HIST-ET-013, 014 e 015) que existem só no contrato: os controladores nascem na etapa 2.
+ * Cada história tira as suas daqui e põe na matriz; src/contract.routes.spec.ts deixa estas rotas de fora da conferência de controlador
+ * e reprova se uma delas ganhar controlador sem sair da lista. No fim do sprint a lista some.
+ */
+export const pendingS3: string[] = [
+  'GET /v1/athletes/{athleteId}/weeks/intent-options',
+  'POST /v1/athletes/{athleteId}/weeks',
+  'GET /v1/athletes/{athleteId}/weeks',
+  'GET /v1/week-versions/{versionId}',
+  'PUT /v1/week-versions/{versionId}/content',
+  'POST /v1/week-versions/{versionId}/validate',
+  'GET /v1/week-versions/{versionId}/diff',
+  'PUT /v1/week-versions/{versionId}/change-decisions',
+  'POST /v1/week-versions/{versionId}/submit',
+  'POST /v1/week-versions/{versionId}/approve',
+  'POST /v1/week-versions/{versionId}/new-version',
+  'DELETE /v1/week-versions/{versionId}',
+  'GET /v1/athletes/me/weeks/current',
+];

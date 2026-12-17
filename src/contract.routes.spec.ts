@@ -10,6 +10,7 @@ import { PUBLIC_KEY, ROLES_KEY } from './platform/http/decorators.js';
 import { THROTTLERS } from './platform/http/http.module.js';
 import { rateLimitIp } from './platform/http/client-ip.js';
 import { openapi, type Json } from './testing/contract-compare.js';
+import { pendingS3 } from '../test/authz/matrix.js';
 
 interface Route { key: string; isPublic: boolean; roles: string[]; successStatus: number; controller: string }
 
@@ -41,15 +42,24 @@ const controllers = [HttpModule, ...featureModules].flatMap((m) => (Reflect.getM
 const routes = controllers.flatMap(routesOf);
 
 const verbs = ['get', 'post', 'put', 'patch', 'delete'];
-const contractOps = Object.entries(openapi.paths).flatMap(([path, item]) =>
+const allContractOps = Object.entries(openapi.paths).flatMap(([path, item]) =>
   verbs.filter((v) => item[v]).map((v) => ({ key: `${v} ${path}`, op: item[v] as Json })),
 );
+// Rotas 47 a 58 e 62 (semana de treino): o contrato sai antes dos controladores (etapa 1). A lista é a `pendingS3` da matriz.
+const keyOf = (k: string): string => { const [m, ...rest] = k.split(' '); return `${m!.toLowerCase()} ${rest.join(' ')}`; };
+const pendingOps = new Set(pendingS3.map(keyOf));
+const contractOps = allContractOps.filter((o) => !pendingOps.has(o.key));
 const byKey = new Map(routes.map((r) => [r.key, r]));
 
 describe('contract/openapi.json contra os controladores', () => {
   it('há controladores e operações', () => {
     expect(routes.length).toBeGreaterThan(20);
     expect(contractOps.length).toBe(routes.length);
+  });
+  it('a lista pendente da semana (pendingS3) só tem rotas do contrato que ainda não têm controlador', () => {
+    expect([...pendingOps].filter((k) => !allContractOps.some((o) => o.key === k))).toEqual([]);
+    expect([...pendingOps].filter((k) => byKey.has(k)), 'rota com controlador: tire da pendingS3 e ponha na matriz').toEqual([]);
+    expect(allContractOps.length - contractOps.length).toBe(pendingS3.length);
   });
   it('toda rota de controlador está no contrato, e toda operação do contrato tem controlador', () => {
     expect(contractOps.map((o) => o.key).sort()).toEqual([...byKey.keys()].sort());
