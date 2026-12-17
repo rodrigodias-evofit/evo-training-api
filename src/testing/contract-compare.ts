@@ -19,7 +19,8 @@ export function norm(node: unknown, schemas: Record<string, Json>): unknown {
     const rest = (n.anyOf as Json[]).filter((x) => x.type !== 'null');
     if (rest.length === 1 && rest.length !== n.anyOf.length) {
       const inner = norm(rest[0], schemas) as Json;
-      return { ...inner, type: [inner.type as string, 'null'].sort() };
+      // O contrato lista `null` também no enum; sem isso, o tipo gerado na web e no aplicativo não aceita nulo.
+      return { ...inner, type: [inner.type as string, 'null'].sort(), ...(inner.enum ? { enum: [...(inner.enum as unknown[]), null] } : {}) };
     }
   }
   const out: Json = {};
