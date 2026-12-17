@@ -193,3 +193,19 @@ export const pendingS3: string[] = [
   'POST /v1/week-versions/{versionId}/new-version',
   'GET /v1/athletes/me/weeks/current',
 ];
+
+/**
+ * Rotas do sprint 4 (59, 60 e 63 a 68; HIST-ET-017 e 018) que existem só no contrato: os controladores nascem na etapa 2.
+ * Cada história tira as suas daqui e põe na matriz; src/contract.routes.spec.ts deixa estas rotas de fora da conferência de controlador
+ * e reprova se uma delas ganhar controlador sem sair da lista. No fim do sprint a lista some.
+ */
+export const pendingS4: string[] = [
+  'POST /v1/week-versions/{versionId}/pdf',
+  'GET /v1/week-versions/{versionId}/pdf',
+  'GET /v1/athletes/me/offline-pack',
+  'POST /v1/sync/batch',
+  'GET /v1/athletes/{athleteId}/sessions',
+  'GET /v1/sessions/{sessionId}',
+  'GET /v1/pain-alerts',
+  'POST /v1/pain-alerts/{alertId}/seen',
+];
