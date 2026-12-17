@@ -11,6 +11,10 @@ if [ ! -f .dev/secrets.env ]; then
     echo "EVO_APP_PASSWORD=$(openssl rand -hex 16)"
     echo "EVO_OPS_PASSWORD=$(openssl rand -hex 16)"; } > .dev/secrets.env
 fi
+# acrescenta o que faltar, sem apagar valores que já existem
+for k in AUTH_HMAC_KEY WEB_SHARED_SECRET; do
+  grep -q "^$k=" .dev/secrets.env || { umask 077; echo "$k=$(openssl rand -hex 32)" >> .dev/secrets.env; }
+done
 set -a; . .dev/secrets.env; set +a
 heavy docker compose -f compose.dev.yaml up -d db
 until docker compose -f compose.dev.yaml exec -T db pg_isready -U postgres -d evo_dev >/dev/null 2>&1; do sleep 1; done

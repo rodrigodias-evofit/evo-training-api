@@ -1,52 +1,55 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpException, Param, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post } from '@nestjs/common';
+import { CurrentActor } from '../../../platform/http/index.js';
+import type { Actor } from '../../../platform/tenancy/index.js';
+import { MeService } from '../app/me.service.js';
+import { SessionService } from '../app/session.service.js';
+import { TermsService } from '../app/terms.service.js';
 import { ChangePasswordDto, SessionIdParamDto, TermsAcceptanceDto } from './dto/me.dto.js';
-
-// Etapa 1 (contrato): as rotas existem e respondem 501 até a etapa 2.
-const notImplemented = (): never => {
-  throw new HttpException('NOT_IMPLEMENTED', 501);
-};
 
 @Controller('v1/me')
 export class MeController {
+  constructor(
+    private readonly me_: MeService,
+    private readonly sessions: SessionService,
+    private readonly terms_: TermsService,
+  ) {}
+
   @Get()
-  me(): never {
-    return notImplemented();
+  me(@CurrentActor() actor: Actor) {
+    return this.me_.me(actor);
   }
 
   @Post('password')
   @HttpCode(204)
-  changePassword(@Body() body: ChangePasswordDto): never {
-    void body;
-    return notImplemented();
+  changePassword(@CurrentActor() actor: Actor, @Body() body: ChangePasswordDto): Promise<void> {
+    return this.me_.changePassword(actor, body.currentPassword, body.newPassword);
   }
 
   @Get('sessions')
-  listSessions(): never {
-    return notImplemented();
+  listSessions(@CurrentActor() actor: Actor) {
+    return this.sessions.list(actor);
   }
 
   @Delete('sessions/:sessionId')
   @HttpCode(204)
-  revokeSession(@Param() params: SessionIdParamDto): never {
-    void params;
-    return notImplemented();
+  revokeSession(@CurrentActor() actor: Actor, @Param() params: SessionIdParamDto): Promise<void> {
+    return this.sessions.revoke(actor, params.sessionId);
   }
 
   @Delete('sessions')
   @HttpCode(204)
-  revokeOtherSessions(): never {
-    return notImplemented();
+  revokeOtherSessions(@CurrentActor() actor: Actor): Promise<void> {
+    return this.sessions.revokeOthers(actor);
   }
 
   @Get('terms')
-  terms(): never {
-    return notImplemented();
+  terms(@CurrentActor() actor: Actor) {
+    return this.terms_.documents(actor);
   }
 
   @Post('terms-acceptances')
   @HttpCode(204)
-  acceptTerms(@Body() body: TermsAcceptanceDto): never {
-    void body;
-    return notImplemented();
+  acceptTerms(@CurrentActor() actor: Actor, @Body() body: TermsAcceptanceDto): Promise<void> {
+    return this.terms_.accept(actor, body.docKind, body.version);
   }
 }

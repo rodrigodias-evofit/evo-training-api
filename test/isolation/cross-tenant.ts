@@ -45,7 +45,8 @@ export async function crossTenantProblems(entry: TableEntry, admin: pg.Client, d
       const n = await asOther(() => db.client().$executeRawUnsafe(sql, ...vals));
       if (n !== 0) problems.push(`${label} cruzado afetou ${n} linha(s)`);
     } catch (e) {
-      const tolerated = (entry.mode === 'append' || entry.mode === 'read') && isPermissionDenied(e);
+      // Negar o privilégio (42501) também isola: vale em qualquer modo (por exemplo, `users` e `teams` sem DELETE para app).
+      const tolerated = isPermissionDenied(e);
       if (!tolerated) problems.push(`${label} cruzado falhou de forma inesperada: ${(e as Error).message.slice(0, 80)}`);
     }
   }

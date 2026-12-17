@@ -15,4 +15,12 @@ export interface TableEntry {
 // "UPDATE afeta 0 linhas" aceita 0 linhas OU o erro 42501 (app não tem UPDATE nessas tabelas).
 
 /** Cada história que cria tabela acrescenta uma linha aqui, no fim da lista. */
-export const tableRegistry: readonly TableEntry[] = [];
+export const tableRegistry: readonly TableEntry[] = [
+  { name: 'teams', scope: 'T', health: false, tenantCol: 'id', pk: ['id'], mode: 'crud', athleteColumn: null, exporter: null, eraser: null },
+  { name: 'users', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: 'id', exporter: null, eraser: null },
+  { name: 'sessions', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: null, exporter: null, eraser: null },
+  { name: 'terms_acceptances', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'append', athleteColumn: null, exporter: null, eraser: null },
+  { name: 'audit_log', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'custom', athleteColumn: null, exporter: null, eraser: null },
+  { name: 'login_throttle', scope: 'G', health: false, tenantCol: null, pk: ['email_hmac'], mode: 'custom', athleteColumn: null, exporter: null, eraser: null },
+  { name: 'consent_texts', scope: 'G', health: false, tenantCol: null, pk: ['kind', 'version'], mode: 'read', athleteColumn: null, exporter: null, eraser: null },
+];

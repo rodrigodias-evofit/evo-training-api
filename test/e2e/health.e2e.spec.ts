@@ -5,11 +5,12 @@ import { createZodDto } from 'nestjs-zod';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { AppModule } from '../../src/app.module.js';
-import { configureApp } from '../../src/platform/http/index.js';
+import { configureApp, Public } from '../../src/platform/http/index.js';
 import { createTestDatabase, type TestDatabase } from '../support/db.js';
 
 class EchoDto extends createZodDto(z.object({ name: z.string().min(1) })) {}
 
+@Public()
 @Controller('_teste')
 class EchoController {
   @Post('eco')

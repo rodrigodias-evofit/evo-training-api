@@ -1,0 +1,71 @@
+import { Injectable } from '@nestjs/common';
+import { Db } from './db.js';
+import { PrismaService } from './prisma.service.js';
+
+export interface GateUser {
+  user_id: string;
+  tenant_id: string;
+  password_hash: string | null;
+  status: string;
+}
+
+/** Única via das funções de porta e do `login_throttle`. Nada aqui abre transação nem usa o contexto de equipe. */
+@Injectable()
+export class GateService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly db: Db,
+  ) {}
+
+  async userByEmail(email: string): Promise<GateUser | null> {
+    const rows = await this.prisma.raw.$queryRaw<GateUser[]>`SELECT * FROM gate_user_by_email(${email})`;
+    return rows[0] ?? null;
+  }
+
+  async activeTenants(): Promise<string[]> {
+    const rows = await this.prisma.raw.$queryRaw<{ gate_active_tenants: string }[]>`SELECT gate_active_tenants()`;
+    return rows.map((r) => r.gate_active_tenants);
+  }
+
+  /** Abre o contexto de uma equipe achada pela porta (o código de identidade não chama `asTenant` direto: BR-7). */
+  inTenant<T>(tenantId: string, fn: () => Promise<T>): Promise<T> {
+    return this.db.asTenant(tenantId, fn);
+  }
+
+  /** Devolve segundos restantes de bloqueio, ou 0. */
+  async throttleRemainingSec(emailHmac: Buffer): Promise<number> {
+    const r = await this.prisma.raw.$queryRaw<{ s: number }[]>`
+      SELECT COALESCE(CEIL(EXTRACT(EPOCH FROM (locked_until - now())))::int, 0) AS s
+      FROM login_throttle WHERE email_hmac = ${emailHmac} AND locked_until > now()`;
+    return r[0]?.s ?? 0;
+  }
+
+  /**
+   * Conta uma falha em uma instrução só (atômica: tentativas concorrentes não perdem contagem).
+   * A contagem recomeça em 1 quando o bloqueio venceu ou a última falha tem mais de 15 minutos (L-82).
+   * `limit` = falhas que travam: 5 para a chave do e-mail, 50 para a chave do IP.
+   */
+  async throttleFail(keyHmac: Buffer, limit: number): Promise<{ failures: number; lockedSec: number }> {
+    const r = await this.prisma.raw.$queryRaw<{ failures: number; locked_sec: number }[]>`
+      INSERT INTO login_throttle (email_hmac, failures, locked_until, updated_at)
+      VALUES (${keyHmac}, 1, NULL, now())
+      ON CONFLICT (email_hmac) DO UPDATE SET
+        failures = CASE WHEN (login_throttle.locked_until IS NOT NULL AND login_throttle.locked_until <= now())
+                          OR login_throttle.updated_at < now() - interval '15 minutes'
+                        THEN 1 ELSE login_throttle.failures + 1 END,
+        locked_until = CASE WHEN (CASE WHEN (login_throttle.locked_until IS NOT NULL AND login_throttle.locked_until <= now())
+                          OR login_throttle.updated_at < now() - interval '15 minutes'
+                                       THEN 1 ELSE login_throttle.failures + 1 END) >= ${limit}
+                            THEN now() + interval '15 minutes' ELSE NULL END,
+        updated_at = now()
+      RETURNING failures::int AS failures, COALESCE(CEIL(EXTRACT(EPOCH FROM (locked_until - now())))::int, 0) AS locked_sec`;
+    const row = r[0]!;
+    return { failures: row.failures, lockedSec: row.locked_sec };
+  }
+
+  /** O papel app não tem DELETE em login_throttle. */
+  async throttleReset(emailHmac: Buffer): Promise<void> {
+    await this.prisma.raw
+      .$executeRaw`UPDATE login_throttle SET failures = 0, locked_until = NULL, updated_at = now() WHERE email_hmac = ${emailHmac}`;
+  }
+}

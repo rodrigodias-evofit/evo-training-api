@@ -1,0 +1,85 @@
+// Cenário completo de duas equipes, criado pelo papel evo_migrator (BYPASSRLS).
+// Cada história seguinte acrescenta uma função ao array `seedSteps`, no fim.
+import argon2 from 'argon2';
+import { randomUUID } from 'node:crypto';
+import pg from 'pg';
+import { ARGON2_OPTIONS } from '../../src/modules/identity/app/password.service.js';
+import { newToken } from '../../src/platform/crypto/token.js';
+
+export const TEST_PASSWORD = 'senha-de-teste-10';
+
+export interface TeamSeed {
+  tenantId: string;
+  name: string;
+  adminId: string;
+  coachId: string;
+  athleteId: string;
+  tokens: { admin: string; coach: string; athlete: string }; // "<tenantId>.<segredo>" prontos para Authorization
+  sessionIds: { admin: string; coach: string; athlete: string };
+  emails: { admin: string; coach: string; athlete: string };
+  ids: Record<string, string>; // ids criados pelas histórias seguintes
+}
+export type SeedStep = (admin: pg.Client, team: TeamSeed) => Promise<void>; // admin = evo_migrator
+
+let cachedHash: Promise<string> | undefined;
+/** Hash Argon2 calculado uma vez e reaproveitado. */
+export const testPasswordHash = (): Promise<string> => (cachedHash ??= argon2.hash(TEST_PASSWORD, ARGON2_OPTIONS));
+
+async function seedIdentity(c: pg.Client, t: TeamSeed): Promise<void> {
+  const suffix = t.name.endsWith('A') ? 'a' : 'b';
+  const hash = await testPasswordHash();
+  await c.query('INSERT INTO teams (id, name, name_key, accent_hex) VALUES ($1, $2, $3, $4)', [
+    t.tenantId, t.name, t.name.toLowerCase(), suffix === 'a' ? '#1A73E8' : '#E8710A',
+  ]);
+  const users: Array<[keyof TeamSeed['tokens'], string, boolean, boolean, boolean, string | null]> = [
+    ['admin', t.adminId, true, false, false, null],
+    ['coach', t.coachId, false, true, false, null],
+    ['athlete', t.athleteId, false, false, true, '1990-01-01'],
+  ];
+  for (const [role, id, isAdmin, isCoach, isAthlete, birth] of users) {
+    await c.query(
+      `INSERT INTO users (id, tenant_id, email, name, password_hash, is_admin, is_coach, is_athlete, birth_date)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [id, t.tenantId, t.emails[role], `${role} ${suffix}`, hash, isAdmin, isCoach, isAthlete, birth],
+    );
+    const { token, hash: tokenHash } = newToken(t.tenantId);
+    t.tokens[role] = token;
+    const s = await c.query(
+      `INSERT INTO sessions (tenant_id, user_id, token_hash, client, expires_at)
+       VALUES ($1, $2, $3, 'web', now() + interval '180 days') RETURNING id`,
+      [t.tenantId, id, tokenHash],
+    );
+    t.sessionIds[role] = s.rows[0].id;
+    for (const kind of ['terms', 'privacy']) {
+      await c.query('INSERT INTO terms_acceptances (tenant_id, user_id, doc_kind, version) VALUES ($1, $2, $3, 1)', [t.tenantId, id, kind]);
+    }
+  }
+  await c.query(
+    `INSERT INTO audit_log (tenant_id, actor_kind, actor_user_id, action, meta) VALUES ($1, 'user', $2, 'auth.logout', $3)`,
+    [t.tenantId, t.adminId, JSON.stringify({ sessionId: t.sessionIds.admin })],
+  );
+}
+
+export const seedSteps: SeedStep[] = [seedIdentity]; // cada história acrescenta uma linha aqui, no fim
+
+function emptyTeam(name: string, suffix: 'a' | 'b'): TeamSeed {
+  return {
+    tenantId: randomUUID(), name, adminId: randomUUID(), coachId: randomUUID(), athleteId: randomUUID(),
+    tokens: { admin: '', coach: '', athlete: '' }, sessionIds: { admin: '', coach: '', athlete: '' },
+    emails: { admin: `admin-${suffix}@exemplo.test`, coach: `coach-${suffix}@exemplo.test`, athlete: `aluno-${suffix}@exemplo.test` },
+    ids: {},
+  };
+}
+
+export async function seedFull(adminUrl: string): Promise<{ teamA: TeamSeed; teamB: TeamSeed }> {
+  const teamA = emptyTeam('Equipe Exemplo A', 'a');
+  const teamB = emptyTeam('Equipe Exemplo B', 'b');
+  const c = new pg.Client({ connectionString: adminUrl });
+  await c.connect();
+  try {
+    for (const t of [teamA, teamB]) for (const step of seedSteps) await step(c, t);
+  } finally {
+    await c.end();
+  }
+  return { teamA, teamB };
+}

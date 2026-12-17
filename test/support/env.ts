@@ -41,3 +41,8 @@ export function withDatabase(url: string, db: string): string {
   u.pathname = `/${db}`;
   return u.toString();
 }
+
+/** Chave fixa de teste (só vale para bancos de teste). */
+export const TEST_AUTH_HMAC_KEY = 'chave-hmac-so-para-testes-0123456789abcdef';
+process.env.AUTH_HMAC_KEY ??= TEST_AUTH_HMAC_KEY;
+export const TEST_WEB_SHARED_SECRET = 'segredo-da-web-so-para-testes-0123456789abcdef';

@@ -1,5 +1,7 @@
 import type { Type } from '@nestjs/common';
+import { AuditModule } from './modules/audit/index.js';
 import { IdentityModule } from './modules/identity/index.js';
+import { TeamsModule } from './modules/teams/index.js';
 
 /** Cada história que cria módulo de negócio acrescenta o módulo aqui. */
-export const featureModules: Type<unknown>[] = [IdentityModule];
+export const featureModules: Type<unknown>[] = [AuditModule, IdentityModule, TeamsModule];

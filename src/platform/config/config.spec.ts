@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { TEST_AUTH_HMAC_KEY, TEST_WEB_SHARED_SECRET } from '../../../test/support/env.js';
 import { parseEnv } from './config.schema.js';
 
 const prodOk = {
   NODE_ENV: 'production',
   DATABASE_URL: 'postgresql://x',
+  AUTH_HMAC_KEY: TEST_AUTH_HMAC_KEY,
+  WEB_SHARED_SECRET: TEST_WEB_SHARED_SECRET,
   COOKIE_SECURE: 'true',
   AI_PROVIDER: 'openrouter',
   STORAGE_DRIVER: 's3',
@@ -22,13 +25,23 @@ describe('config', () => {
   ])('produção com %s=%s derruba a partida', (k, v) => {
     expect(() => parseEnv({ ...prodOk, [k]: v })).toThrow();
   });
+  it('produção sem WEB_SHARED_SECRET, ou com segredo curto, derruba a partida', () => {
+    const rest: Record<string, string> = { ...prodOk };
+    delete rest.WEB_SHARED_SECRET;
+    expect(() => parseEnv(rest)).toThrow();
+    expect(() => parseEnv({ ...prodOk, WEB_SHARED_SECRET: 'curto' })).toThrow();
+  });
   it('variável inválida derruba a partida', () => {
-    expect(() => parseEnv({ DATABASE_URL: 'x', PORT: 'abc' })).toThrow();
-    expect(() => parseEnv({ DATABASE_URL: 'x', LOG_LEVEL: 'barulho' })).toThrow();
+    expect(() => parseEnv({ DATABASE_URL: 'x', AUTH_HMAC_KEY: prodOk.AUTH_HMAC_KEY, PORT: 'abc' })).toThrow();
+    expect(() => parseEnv({ DATABASE_URL: 'x', AUTH_HMAC_KEY: prodOk.AUTH_HMAC_KEY, LOG_LEVEL: 'barulho' })).toThrow();
     expect(() => parseEnv({})).toThrow();
   });
+  it('sem AUTH_HMAC_KEY, ou com chave curta, a partida cai', () => {
+    expect(() => parseEnv({ DATABASE_URL: 'x' })).toThrow();
+    expect(() => parseEnv({ DATABASE_URL: 'x', AUTH_HMAC_KEY: 'curta' })).toThrow();
+  });
   it('desenvolvimento aceita padrões', () => {
-    const env = parseEnv({ DATABASE_URL: 'x' });
+    const env = parseEnv({ DATABASE_URL: 'x', AUTH_HMAC_KEY: prodOk.AUTH_HMAC_KEY });
     expect(env.AI_PROVIDER).toBe('fake');
     expect(env.PORT).toBe(4310);
   });

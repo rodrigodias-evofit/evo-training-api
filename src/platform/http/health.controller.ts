@@ -2,8 +2,10 @@ import { Controller, Get, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { SkipThrottle } from '@nestjs/throttler';
 import { PrismaService } from '../db/prisma.service.js';
+import { Public } from './decorators.js';
 
-@SkipThrottle()
+@Public()
+@SkipThrottle({ auth: true, ip: true, token: true })
 @Controller()
 export class HealthController {
   constructor(private readonly prisma: PrismaService) {}

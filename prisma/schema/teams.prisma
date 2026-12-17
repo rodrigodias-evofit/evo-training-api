@@ -1,0 +1,16 @@
+model Team {
+  id               String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name             String            @db.VarChar(80)
+  nameKey          String            @unique(map: "teams_name_key_uq") @map("name_key")
+  accentHex        String?           @map("accent_hex") @db.Char(7)
+  status           String            @default("active")
+  aiLimitMicro     BigInt            @default(20000000) @map("ai_limit_micro")
+  timezone         String            @default("America/Sao_Paulo")
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  users            User[]
+  sessions         Session[]
+  termsAcceptances TermsAcceptance[]
+  auditLogs        AuditLog[]
+
+  @@map("teams")
+}

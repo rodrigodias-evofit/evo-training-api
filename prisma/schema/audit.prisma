@@ -1,0 +1,20 @@
+model AuditLog {
+  id            String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId      String?  @map("tenant_id") @db.Uuid
+  occurredAt    DateTime @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  actorKind     String   @map("actor_kind")
+  actorUserId   String?  @map("actor_user_id") @db.Uuid
+  actorRoles    String?  @map("actor_roles")
+  action        String
+  objectType    String?  @map("object_type")
+  objectId      String?  @map("object_id") @db.Uuid
+  subjectUserId String?  @map("subject_user_id") @db.Uuid
+  requestId     String?  @map("request_id")
+  meta          Json     @default("{}")
+  team          Team?    @relation(fields: [tenantId], references: [id], map: "audit_log_tenant_id_fkey", onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([tenantId, occurredAt(sort: Desc)], map: "audit_log_tenant_time_idx")
+  @@index([tenantId, actorUserId, occurredAt(sort: Desc)], map: "audit_log_actor_idx")
+  @@index([tenantId, action, occurredAt(sort: Desc)], map: "audit_log_action_idx")
+  @@map("audit_log")
+}

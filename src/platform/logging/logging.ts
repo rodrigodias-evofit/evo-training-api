@@ -42,7 +42,7 @@ export function buildLoggerParams(level: string): Params {
     pinoHttp: {
       level,
       base: null, // sem pid nem hostname
-      redact: ['req.headers.authorization', 'req.headers.cookie'],
+      redact: ['req.headers.authorization', 'req.headers.cookie', 'req.headers["x-evo-web-key"]'],
       formatters: {
         level: (label: string) => ({ level: label }),
         log: (obj: Record<string, unknown>) => pickAllowed(obj),

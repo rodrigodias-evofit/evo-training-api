@@ -1,0 +1,14 @@
+{
+  "texts": [
+    {
+      "kind": "terms",
+      "version": 1,
+      "body": "Termos de uso do Evo-Training, versão 1. Você usa o aplicativo para ver o treino que o seu treinador aprovou, registrar o que fez e acompanhar a sua evolução. Você tem 18 anos ou mais. Você mantém a sua senha em segredo e responde pelo que registra com a sua conta. O treino complementa o acompanhamento médico e não o substitui. Este texto aguarda revisão jurídica antes de qualquer uso em produção."
+    },
+    {
+      "kind": "privacy",
+      "version": 1,
+      "body": "Aviso de privacidade do Evo-Training, versão 1. O sistema guarda o seu nome, e-mail, data de nascimento, ficha de treino e registros de treino para que a sua equipe possa acompanhar você. Dado de saúde, refeição, medida e foto só são guardados com autorização própria, que você pode recusar ou revogar a qualquer momento sem perder o treino. Você pode exportar e apagar os seus dados. Este texto aguarda revisão jurídica antes de qualquer uso em produção."
+    }
+  ]
+}

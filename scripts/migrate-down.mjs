@@ -114,7 +114,7 @@ async function rehearse() {
       await c.query("INSERT INTO probe.items VALUES (1,'a'),(2,'b'),(3,'c')");
       return { before, s0: await sum(c) };
     });
-    const r = spawnSync(process.execPath, [join(root, 'scripts', 'migrate-down.mjs'), 'v0.0.0'], {
+    const r = spawnSync(process.execPath, [join(root, 'scripts', 'migrate-down.mjs'), 'v0.0.0', '--confirm-data-loss'], {
       cwd: root, env: { ...process.env, MIGRATION_DATABASE_URL: url }, encoding: 'utf8',
     });
     check(r.status === 0, `a descida falhou: ${r.stderr}`);

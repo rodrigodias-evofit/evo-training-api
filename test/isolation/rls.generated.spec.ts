@@ -5,6 +5,7 @@ import type { Db } from '../../src/platform/db/db.js';
 import type { PrismaService } from '../../src/platform/db/prisma.service.js';
 import { tableRegistry, type TableEntry } from '../../src/platform/db/table-registry.js';
 import { connect, createTestDatabase, type TestDatabase } from '../support/db.js';
+import { seedFull, type TeamSeed } from '../support/seed-full.js';
 import { makeDb } from '../support/tenant-db.js';
 import { crossTenantProblems, tablesWithoutRls, unregisteredTables } from './cross-tenant.js';
 import { exempt } from './isolation.exempt.js';
@@ -14,6 +15,8 @@ let admin: pg.Client;
 let app: pg.Client;
 let prisma: PrismaService;
 let db: Db;
+let teamA: TeamSeed;
+let teamB: TeamSeed;
 const known = new Set([...tableRegistry.map((t) => t.name), ...exempt.map((e) => e.table)]);
 
 beforeAll(async () => {
@@ -21,6 +24,7 @@ beforeAll(async () => {
   admin = await connect(td.adminUrl);
   app = await connect(td.appUrl);
   ({ prisma, db } = makeDb(td.appUrl, 3));
+  ({ teamA, teamB } = await seedFull(td.adminUrl));
 });
 afterAll(async () => {
   await prisma?.onModuleDestroy();
@@ -134,11 +138,27 @@ describe('cruzamento entre equipes, guiado por tenantCol, pk e mode', () => {
     expect(r.problems.length).toBeGreaterThan(0);
   });
 
-  // A partir da HIST-ET-007: cenário das equipes A e B com uma linha por tabela T e M do registro.
+  // Cenário das equipes A e B (seedFull): uma ou mais linhas por tabela T e M do registro.
   it.each(tableRegistry.filter((t) => t.scope !== 'G').map((t) => [t.name, t] as const))(
     '%s: nenhuma linha cruza entre equipes',
-    async () => {
-      expect.fail('registro com tabela: implementar o cenário com fixtures (HIST-ET-007)');
+    async (_name, entry) => {
+      for (const owner of [teamA.tenantId, teamB.tenantId]) {
+        const r = await crossTenantProblems(entry, admin, db, owner);
+        expect(r.problems, `${entry.name}: ${r.problems.join('; ')}`).toEqual([]);
+      }
     },
   );
+
+  it('o usuário da equipe A não lê users, sessions nem audit_log da equipe B (e o contrário)', async () => {
+    for (const [mine, theirs] of [[teamA, teamB], [teamB, teamA]] as const) {
+      for (const t of ['users', 'sessions', 'audit_log', 'terms_acceptances', 'teams']) {
+        const col = t === 'teams' ? 'id' : 'tenant_id';
+        const own = await db.asTenant(mine.tenantId, () => db.transaction(() => db.client().$queryRawUnsafe<unknown[]>(`SELECT 1 FROM ${t}`)));
+        expect(own.length, `${t} da própria equipe`).toBeGreaterThan(0);
+        const leaked = await db.asTenant(mine.tenantId, () =>
+          db.transaction(() => db.client().$queryRawUnsafe<unknown[]>(`SELECT 1 FROM ${t} WHERE ${col} = $1::uuid`, theirs.tenantId)));
+        expect(leaked, `${t} da outra equipe`).toEqual([]);
+      }
+    }
+  });
 });

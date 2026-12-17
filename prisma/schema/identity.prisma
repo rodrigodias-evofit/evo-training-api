@@ -1,0 +1,82 @@
+model User {
+  id               String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId         String            @map("tenant_id") @db.Uuid
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime          @default(now()) @map("updated_at") @db.Timestamptz(3)
+  email            String            @unique(map: "users_email_uq") @db.VarChar(254)
+  name             String            @db.VarChar(120)
+  passwordHash     String?           @map("password_hash")
+  isAdmin          Boolean           @default(false) @map("is_admin")
+  isCoach          Boolean           @default(false) @map("is_coach")
+  isAthlete        Boolean           @default(false) @map("is_athlete")
+  birthDate        DateTime?         @map("birth_date") @db.Date
+  status           String            @default("active")
+  lastLoginAt      DateTime?         @map("last_login_at") @db.Timestamptz(3)
+  team             Team              @relation(fields: [tenantId], references: [id], map: "users_tenant_id_fkey", onDelete: NoAction, onUpdate: NoAction)
+  sessions         Session[]
+  termsAcceptances TermsAcceptance[]
+
+  @@unique([tenantId, id], map: "users_tenant_id_id_uq")
+  @@index([tenantId, status], map: "users_tenant_status_idx")
+  @@map("users")
+}
+
+model Session {
+  id            String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  userId        String    @map("user_id") @db.Uuid
+  tokenHash     Bytes     @unique(map: "sessions_token_hash_uq") @map("token_hash")
+  client        String
+  deviceId      String?   @map("device_id") @db.Uuid
+  deviceLabel   String?   @map("device_label") @db.VarChar(80)
+  userAgent     String?   @map("user_agent") @db.VarChar(200)
+  lastUsedAt    DateTime  @default(now()) @map("last_used_at") @db.Timestamptz(3)
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(3)
+  revokedReason String?   @map("revoked_reason")
+  team          Team      @relation(fields: [tenantId], references: [id], map: "sessions_tenant_id_fkey", onDelete: NoAction, onUpdate: NoAction)
+  user          User      @relation(fields: [tenantId, userId], references: [tenantId, id], map: "sessions_user_fk", onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenantId, id], map: "sessions_tenant_id_id_uq")
+  @@map("sessions")
+}
+
+model TermsAcceptance {
+  id         String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId   String      @map("tenant_id") @db.Uuid
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  userId     String      @map("user_id") @db.Uuid
+  docKind    String      @map("doc_kind")
+  version    Int         @db.SmallInt
+  acceptedAt DateTime    @default(now()) @map("accepted_at") @db.Timestamptz(3)
+  team       Team        @relation(fields: [tenantId], references: [id], map: "terms_acceptances_tenant_id_fkey", onDelete: NoAction, onUpdate: NoAction)
+  user       User        @relation(fields: [tenantId, userId], references: [tenantId, id], map: "terms_acceptances_user_fk", onDelete: NoAction, onUpdate: NoAction)
+  text       ConsentText @relation(fields: [docKind, version], references: [kind, version], map: "terms_acceptances_text_fk", onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenantId, id], map: "terms_acceptances_tenant_id_id_uq")
+  @@unique([userId, docKind, version], map: "terms_acceptances_uq")
+  @@map("terms_acceptances")
+}
+
+model LoginThrottle {
+  emailHmac   Bytes     @id @map("email_hmac")
+  failures    Int       @default(0) @db.SmallInt
+  lockedUntil DateTime? @map("locked_until") @db.Timestamptz(3)
+  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  @@index([updatedAt], map: "login_throttle_updated_idx")
+  @@map("login_throttle")
+}
+
+model ConsentText {
+  kind        String
+  version     Int               @db.SmallInt
+  bodyPt      String            @map("body_pt")
+  bodySha256  Bytes             @map("body_sha256")
+  publishedAt DateTime          @default(now()) @map("published_at") @db.Timestamptz(3)
+  acceptances TermsAcceptance[]
+
+  @@id([kind, version])
+  @@map("consent_texts")
+}

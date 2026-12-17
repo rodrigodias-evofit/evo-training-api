@@ -1,0 +1,7 @@
+export const AUDIT_ACTIONS = [
+  'auth.login', 'auth.login_failed', 'auth.logout', 'auth.password_reset', 'user.role_change', 'user.disable',
+  'link.change', 'invite.create', 'invite.accept', 'week.approve', 'week.change_decision', 'consent.grant',
+  'consent.decline', 'consent.revoke', 'access.health_read', 'access.photo_view', 'export.request',
+  'export.download', 'account.erase', 'flag.change', 'authz.denied', 'ai.call', 'team.update',
+] as const;
+export type AuditAction = (typeof AUDIT_ACTIONS)[number];

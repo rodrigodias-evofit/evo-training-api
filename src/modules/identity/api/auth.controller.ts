@@ -1,21 +1,29 @@
-import { Body, Controller, HttpCode, HttpException, Post } from '@nestjs/common';
-import { Throttle } from '@nestjs/throttler';
+import { Body, Controller, Headers, HttpCode, Post, Req } from '@nestjs/common';
+import type { Request } from 'express';
+import { clientIp, CurrentActor, Public } from '../../../platform/http/index.js';
+import type { Actor } from '../../../platform/tenancy/index.js';
+import { LoginService } from '../app/login.service.js';
+import { SessionService } from '../app/session.service.js';
 import { LoginDto } from './dto/auth.dto.js';
 
-// Etapa 1 (contrato): as rotas existem e respondem 501 até a etapa 2.
 @Controller('v1/auth')
-@Throttle({ default: { limit: 10, ttl: 60_000 } }) // 10 por minuto por IP
+// limite de /v1/auth/*: 30 por minuto por IP (throttler 'auth' em platform/http, L-82)
 export class AuthController {
+  constructor(
+    private readonly login_: LoginService,
+    private readonly sessions: SessionService,
+  ) {}
+
+  @Public()
   @Post('login')
   @HttpCode(200)
-  login(@Body() body: LoginDto): never {
-    void body; // a etapa 2 usa o corpo
-    throw new HttpException('NOT_IMPLEMENTED', 501);
+  login(@Body() body: LoginDto, @Req() req: Request, @Headers('user-agent') userAgent?: string) {
+    return this.login_.login(body, clientIp(req), userAgent);
   }
 
   @Post('logout')
   @HttpCode(204)
-  logout(): never {
-    throw new HttpException('NOT_IMPLEMENTED', 501);
+  logout(@CurrentActor() actor: Actor): Promise<void> {
+    return this.sessions.logout(actor);
   }
 }

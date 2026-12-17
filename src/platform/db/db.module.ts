@@ -2,7 +2,9 @@ import { Global, Module, type OnApplicationShutdown } from '@nestjs/common';
 import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/config.schema.js';
 import { Db } from './db.js';
+import { GateService } from './gate.js';
 import { PrismaService } from './prisma.service.js';
+import { SideTransaction } from './side-transaction.js';
 
 @Global()
 @Module({
@@ -10,11 +12,13 @@ import { PrismaService } from './prisma.service.js';
     {
       provide: PrismaService,
       inject: [ENV],
-      useFactory: (env: Env) => new PrismaService(env.DATABASE_URL, 10, env.OPS_DATABASE_URL),
+      useFactory: (env: Env) => new PrismaService(env.DATABASE_URL, env.DB_POOL_MAX, env.OPS_DATABASE_URL),
     },
     Db,
+    GateService,
+    SideTransaction,
   ],
-  exports: [PrismaService, Db],
+  exports: [PrismaService, Db, GateService, SideTransaction],
 })
 export class DbModule implements OnApplicationShutdown {
   onApplicationShutdown() {
