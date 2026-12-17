@@ -6,3 +6,5 @@ export { WeekViews } from './app/week-views.js';
 export { VersionGuard } from './app/version-guard.js';
 export { WeekMethodContext, toMethodTree } from './app/week-method-context.js';
 export type { VersionRow, TreeDay, TreeBlock, TreeItem, NewDay, NewBlock, NewItem } from './domain/week.types.js';
+export { WeekValidator, type ValidationDto } from './app/validate-week.js';
+export { buildChangeSummary, type Counts, type DiffItem } from './app/summary.js';

@@ -22,7 +22,7 @@ export class HealthContext {
   }
 
   /** `healthOk` tem de ser verdadeiro: o gate grava `access.health_read` na transação. */
-  async injuriesFor(actor: Actor, athleteId: string, why: 'week.read' | 'week.write'): Promise<InjuryRef[]> {
+  async injuriesFor(actor: Actor, athleteId: string, why: 'week.read' | 'week.write' | 'week.validate'):Promise<InjuryRef[]> {
     const grant = await this.gate.forAthlete(actor, athleteId, { consent: ['health'] }, why);
     return (await this.injuryService.activeRestrictionsForGeneration(grant)).injuries;
   }
