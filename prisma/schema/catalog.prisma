@@ -1,0 +1,73 @@
+model EquipmentType {
+  code      String               @id
+  namePt    String               @map("name_pt")
+  sort      Int                  @db.SmallInt
+  exercises ExerciseEquipment[]
+  missing   ExerciseSubstitute[]
+
+  @@map("equipment_types")
+}
+
+model MovementPattern {
+  code      String     @id
+  namePt    String     @map("name_pt")
+  exercises Exercise[]
+
+  @@map("movement_patterns")
+}
+
+model Exercise {
+  id               String               @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId         String?              @map("tenant_id") @db.Uuid
+  slug             String
+  namePt           String               @map("name_pt") @db.VarChar(80)
+  nameKey          String               @map("name_key")
+  patternCode      String               @map("pattern_code")
+  kind             String
+  videoQuery       String               @map("video_query") @db.VarChar(100)
+  isTechnique      Boolean              @default(false) @map("is_technique")
+  stressRegions    String[]             @map("stress_regions")
+  highImpact       Boolean              @default(false) @map("high_impact")
+  archivedAt       DateTime?            @map("archived_at") @db.Timestamptz(3)
+  createdBy        String?              @map("created_by") @db.Uuid
+  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  team             Team?                @relation(fields: [tenantId], references: [id], map: "exercises_tenant_id_fkey", onDelete: NoAction, onUpdate: NoAction)
+  pattern          MovementPattern      @relation(fields: [patternCode], references: [code], map: "exercises_pattern_code_fkey", onDelete: NoAction, onUpdate: NoAction)
+  creator          User?                @relation(fields: [tenantId, createdBy], references: [tenantId, id], map: "exercises_created_by_fk", onDelete: NoAction, onUpdate: NoAction)
+  equipment        ExerciseEquipment[]
+  substitutes      ExerciseSubstitute[] @relation("SubstituteOwner")
+  usedAsSubstitute ExerciseSubstitute[] @relation("SubstituteTarget")
+
+  @@unique([tenantId, slug], map: "exercises_slug_uq")
+  @@unique([tenantId, nameKey], map: "exercises_name_key_uq")
+  @@index([patternCode], map: "exercises_pattern_idx")
+  @@index([kind], map: "exercises_kind_idx")
+  @@map("exercises")
+}
+
+model ExerciseEquipment {
+  tenantId      String?       @map("tenant_id") @db.Uuid
+  exerciseId    String        @map("exercise_id") @db.Uuid
+  equipmentCode String        @map("equipment_code")
+  team          Team?         @relation(fields: [tenantId], references: [id], map: "exercise_equipment_tenant_id_fkey", onDelete: NoAction, onUpdate: NoAction)
+  exercise      Exercise      @relation(fields: [exerciseId], references: [id], map: "exercise_equipment_exercise_id_fkey", onDelete: NoAction, onUpdate: NoAction)
+  equipment     EquipmentType @relation(fields: [equipmentCode], references: [code], map: "exercise_equipment_equipment_code_fkey", onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([exerciseId, equipmentCode])
+  @@map("exercise_equipment")
+}
+
+model ExerciseSubstitute {
+  id                   String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId             String?       @map("tenant_id") @db.Uuid
+  exerciseId           String        @map("exercise_id") @db.Uuid
+  missingEquipmentCode String        @map("missing_equipment_code")
+  substituteId         String        @map("substitute_id") @db.Uuid
+  team                 Team?         @relation(fields: [tenantId], references: [id], map: "exercise_substitutes_tenant_id_fkey", onDelete: NoAction, onUpdate: NoAction)
+  exercise             Exercise      @relation("SubstituteOwner", fields: [exerciseId], references: [id], map: "exercise_substitutes_exercise_id_fkey", onDelete: NoAction, onUpdate: NoAction)
+  missingEquipment     EquipmentType @relation(fields: [missingEquipmentCode], references: [code], map: "exercise_substitutes_missing_equipment_code_fkey", onDelete: NoAction, onUpdate: NoAction)
+  substitute           Exercise      @relation("SubstituteTarget", fields: [substituteId], references: [id], map: "exercise_substitutes_substitute_id_fkey", onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenantId, exerciseId, missingEquipmentCode], map: "exercise_substitutes_uq")
+  @@map("exercise_substitutes")
+}

@@ -5768,7 +5768,8 @@
               "hypertrophy",
               "conditioning",
               "weight_loss",
-              "general"
+              "general",
+              null
             ]
           },
           "level": {
@@ -5779,7 +5780,8 @@
             "enum": [
               "beginner",
               "intermediate",
-              "advanced"
+              "advanced",
+              null
             ]
           },
           "daysPerWeek": {
@@ -5847,7 +5849,8 @@
               "hypertrophy",
               "conditioning",
               "weight_loss",
-              "general"
+              "general",
+              null
             ]
           },
           "level": {
@@ -5858,7 +5861,8 @@
             "enum": [
               "beginner",
               "intermediate",
-              "advanced"
+              "advanced",
+              null
             ]
           },
           "daysPerWeek": {
@@ -6403,10 +6407,16 @@
                       "maxItems": 2
                     },
                     "rowM": {
-                      "type": "number"
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     },
                     "doubleUnders": {
-                      "type": "number"
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     }
                   }
                 }

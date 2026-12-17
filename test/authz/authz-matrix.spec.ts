@@ -52,6 +52,15 @@ beforeAll(async () => {
       await admin.query(`INSERT INTO sessions (tenant_id, user_id, token_hash, client, expires_at) VALUES ($1, $2, $3, 'web', now() + interval '1 day')`, [u.team.tenantId, id, hash]);
       return token;
     },
+    exerciseId: A.ids.exerciseId!,
+    async newExercise() {
+      const id = randomUUID();
+      await admin.query(
+        `INSERT INTO exercises (id, tenant_id, slug, name_pt, name_key, pattern_code, kind, video_query, stress_regions) VALUES ($1, $2, $3::text, $3::text, $3::text, 'core', 'accessory', 'matriz execucao', ARRAY['lower_back'])`,
+        [id, A.tenantId, `m_${id.replace(/-/g, '').slice(0, 20)}`],
+      );
+      return id;
+    },
     async newAthlete() {
       const id = randomUUID();
       await admin.query(`INSERT INTO users (id, tenant_id, email, name, password_hash, is_athlete, birth_date) VALUES ($1, $2, $3, 'Aluno Matriz', 'x', true, '1990-01-01')`, [id, A.tenantId, `${id}@exemplo.test`]);

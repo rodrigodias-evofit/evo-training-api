@@ -1,0 +1,89 @@
+{
+  "items": [
+    {
+      "code": "barbell",
+      "namePt": "Barra",
+      "sort": 1
+    },
+    {
+      "code": "plates",
+      "namePt": "Anilhas",
+      "sort": 2
+    },
+    {
+      "code": "rack",
+      "namePt": "Rack",
+      "sort": 3
+    },
+    {
+      "code": "bench",
+      "namePt": "Banco",
+      "sort": 4
+    },
+    {
+      "code": "pullup_bar",
+      "namePt": "Barra fixa",
+      "sort": 5
+    },
+    {
+      "code": "dumbbell",
+      "namePt": "Halteres",
+      "sort": 6
+    },
+    {
+      "code": "kettlebell",
+      "namePt": "Kettlebell",
+      "sort": 7
+    },
+    {
+      "code": "bike",
+      "namePt": "Bicicleta ergométrica",
+      "sort": 8
+    },
+    {
+      "code": "rower",
+      "namePt": "Remo ergômetro",
+      "sort": 9
+    },
+    {
+      "code": "jump_rope",
+      "namePt": "Corda de pular",
+      "sort": 10
+    },
+    {
+      "code": "box",
+      "namePt": "Caixa de salto",
+      "sort": 11
+    },
+    {
+      "code": "wall_ball",
+      "namePt": "Bola de wall ball",
+      "sort": 12
+    },
+    {
+      "code": "sled",
+      "namePt": "Treno",
+      "sort": 13
+    },
+    {
+      "code": "rings",
+      "namePt": "Argolas",
+      "sort": 14
+    },
+    {
+      "code": "medicine_ball",
+      "namePt": "Medicine ball",
+      "sort": 15
+    },
+    {
+      "code": "band",
+      "namePt": "Elástico",
+      "sort": 16
+    },
+    {
+      "code": "treadmill",
+      "namePt": "Esteira",
+      "sort": 17
+    }
+  ]
+}

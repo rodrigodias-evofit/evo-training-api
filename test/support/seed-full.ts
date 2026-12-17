@@ -103,7 +103,27 @@ async function seedLinks(c: pg.Client, t: TeamSeed): Promise<void> {
   await c.query('INSERT INTO athlete_links (tenant_id, athlete_id, coach_id, created_by) VALUES ($1, $2, $3, $4)', [t.tenantId, t.athleteId, t.coachId, t.adminId]);
 }
 
-export const seedSteps: SeedStep[] = [seedIdentity, seedTeamsInvites, seedLinks]; // cada história acrescenta uma linha aqui, no fim
+/** Dois exercícios da equipe (o primeiro exige `barbell`), o equipamento e o substituto do primeiro. */
+async function seedCatalogRows(c: pg.Client, t: TeamSeed): Promise<void> {
+  const suffix = t.name.endsWith('A') ? 'a' : 'b';
+  const mk = async (slug: string, name: string) =>
+    (await c.query(
+      `INSERT INTO exercises (tenant_id, slug, name_pt, name_key, pattern_code, kind, video_query, stress_regions, created_by)
+       VALUES ($1, $2, $3, $4, 'squat', 'strength', $5, ARRAY['knee','hip'], $6) RETURNING id`,
+      [t.tenantId, slug, name, name.toLowerCase(), `${slug.replace(/_/g, ' ')} execucao`, t.coachId],
+    )).rows[0].id as string;
+  const withBar = await mk(`agachamento_exemplo_${suffix}`, `Agachamento Exemplo ${suffix.toUpperCase()}`);
+  const free = await mk(`livre_exemplo_${suffix}`, `Livre Exemplo ${suffix.toUpperCase()}`);
+  await c.query(`INSERT INTO exercise_equipment (tenant_id, exercise_id, equipment_code) VALUES ($1, $2, 'barbell')`, [t.tenantId, withBar]);
+  await c.query(
+    `INSERT INTO exercise_substitutes (tenant_id, exercise_id, missing_equipment_code, substitute_id) VALUES ($1, $2, 'barbell', $3)`,
+    [t.tenantId, withBar, free],
+  );
+  t.ids.exerciseId = withBar;
+  t.ids.exerciseFreeId = free;
+}
+
+export const seedSteps: SeedStep[] = [seedIdentity, seedTeamsInvites, seedLinks, seedCatalogRows]; // cada história acrescenta uma linha aqui, no fim
 
 function emptyTeam(name: string, suffix: 'a' | 'b'): TeamSeed {
   return {

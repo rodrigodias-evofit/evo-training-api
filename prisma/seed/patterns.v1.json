@@ -1,0 +1,68 @@
+{
+  "items": [
+    {
+      "code": "squat",
+      "namePt": "Agachar"
+    },
+    {
+      "code": "hinge",
+      "namePt": "Dobrar o quadril"
+    },
+    {
+      "code": "lunge",
+      "namePt": "Avanço"
+    },
+    {
+      "code": "push_h",
+      "namePt": "Empurrar na horizontal"
+    },
+    {
+      "code": "push_v",
+      "namePt": "Empurrar na vertical"
+    },
+    {
+      "code": "pull_h",
+      "namePt": "Puxar na horizontal"
+    },
+    {
+      "code": "pull_v",
+      "namePt": "Puxar na vertical"
+    },
+    {
+      "code": "carry",
+      "namePt": "Carregar"
+    },
+    {
+      "code": "core",
+      "namePt": "Core"
+    },
+    {
+      "code": "olympic",
+      "namePt": "Levantamento olímpico"
+    },
+    {
+      "code": "jump",
+      "namePt": "Salto"
+    },
+    {
+      "code": "run",
+      "namePt": "Corrida"
+    },
+    {
+      "code": "row",
+      "namePt": "Remo"
+    },
+    {
+      "code": "bike",
+      "namePt": "Bicicleta"
+    },
+    {
+      "code": "rope",
+      "namePt": "Corda"
+    },
+    {
+      "code": "other",
+      "namePt": "Outros"
+    }
+  ]
+}

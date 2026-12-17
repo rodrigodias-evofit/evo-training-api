@@ -1,56 +1,63 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
-import { notImplemented } from '../../../platform/errors/index.js';
-import { Roles } from '../../../platform/http/index.js';
+import { CurrentActor, Roles } from '../../../platform/http/index.js';
+import type { Actor } from '../../../platform/tenancy/index.js';
+import { CatalogMetaService } from '../app/catalog-meta.js';
+import { CatalogService } from '../app/catalog.service.js';
 import {
   CreateExerciseDto, ExerciseIdParamDto, ExercisesQueryDto, SetSubstitutesDto, UpdateExerciseDto,
 } from './dto/catalog.dto.js';
 
-/** Rotas 40 a 42 (qualquer usuário logado) e 43 a 46 (administrador ou treinador). Corpo na etapa 2 (HIST-ET-009). */
+/** Rotas 40 a 42 (qualquer usuário logado) e 43 a 46 (administrador ou treinador). */
 @Controller('v1/catalog')
 export class CatalogController {
+  constructor(
+    private readonly catalog: CatalogService,
+    private readonly meta: CatalogMetaService,
+  ) {}
+
   @Get('meta')
   @HttpCode(200)
-  meta() {
-    return notImplemented();
+  getMeta() {
+    return this.meta.get();
   }
 
   @Get('exercises')
   @HttpCode(200)
-  list(@Query() query: ExercisesQueryDto) {
-    return notImplemented(query);
+  list(@CurrentActor() actor: Actor, @Query() query: ExercisesQueryDto) {
+    return this.catalog.list(actor, query);
   }
 
   @Get('exercises/:id')
   @HttpCode(200)
-  detail(@Param() params: ExerciseIdParamDto) {
-    return notImplemented(params);
+  detail(@CurrentActor() actor: Actor, @Param() params: ExerciseIdParamDto) {
+    return this.catalog.detail(actor, params.id);
   }
 
   @Roles('admin', 'coach')
   @Post('exercises')
   @HttpCode(201)
-  create(@Body() body: CreateExerciseDto) {
-    return notImplemented(body);
+  create(@CurrentActor() actor: Actor, @Body() body: CreateExerciseDto) {
+    return this.catalog.create(actor, body);
   }
 
   @Roles('admin', 'coach')
   @Patch('exercises/:id')
   @HttpCode(200)
   update(@Param() params: ExerciseIdParamDto, @Body() body: UpdateExerciseDto) {
-    return notImplemented(params, body);
+    return this.catalog.update(params.id, body);
   }
 
   @Roles('admin', 'coach')
   @Delete('exercises/:id')
   @HttpCode(204)
   archive(@Param() params: ExerciseIdParamDto) {
-    return notImplemented(params);
+    return this.catalog.archive(params.id);
   }
 
   @Roles('admin', 'coach')
   @Put('exercises/:id/substitutes')
   @HttpCode(200)
   setSubstitutes(@Param() params: ExerciseIdParamDto, @Body() body: SetSubstitutesDto) {
-    return notImplemented(params, body);
+    return this.catalog.setSubstitutes(params.id, body);
   }
 }

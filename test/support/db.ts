@@ -89,13 +89,45 @@ export async function createCleanDatabase(label: string): Promise<TestDatabase> 
   return wrap(name);
 }
 
-export async function createTestDatabase(workerId: string): Promise<TestDatabase> {
+export async function createTestDatabase(workerId: string, opts: { catalog?: boolean } = {}): Promise<TestDatabase> {
   const name = `evo_test_${workerId}_${randomBytes(4).toString('hex')}`;
   await withLock(async (c) => {
     const tpl = await ensureTemplate(c);
     await c.query(`CREATE DATABASE ${name} TEMPLATE ${tpl}`);
   });
-  return wrap(name);
+  const td = wrap(name);
+  if (opts.catalog) await seedCatalog(td.adminUrl);
+  return td;
+}
+
+interface SeedItem { slug: string; namePt: string; pattern: string; kind: string; videoQuery: string; isTechnique: boolean; highImpact: boolean; stressRegions: string[]; equipment: string[]; substitute: string | null }
+/** Grava os 120 exercícios base de prisma/seed/catalog.v1.json (papel evo_migrator, tenant_id nulo). Chame uma vez por banco. */
+export async function seedCatalog(adminUrl: string): Promise<void> {
+  const file = JSON.parse(readFileSync(join(root, 'prisma', 'seed', 'catalog.v1.json'), 'utf8')) as { exercises: SeedItem[] };
+  const c = new pg.Client({ connectionString: adminUrl });
+  await c.connect();
+  try {
+    const ids = new Map<string, string>();
+    for (const e of file.exercises) {
+      const key = e.namePt.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+      const r = await c.query(
+        `INSERT INTO exercises (tenant_id, slug, name_pt, name_key, pattern_code, kind, video_query, is_technique, high_impact, stress_regions)
+         VALUES (NULL, $1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+        [e.slug, e.namePt, key, e.pattern, e.kind, e.videoQuery, e.isTechnique, e.highImpact, e.stressRegions],
+      );
+      ids.set(e.slug, r.rows[0].id);
+      for (const q of e.equipment) await c.query('INSERT INTO exercise_equipment (tenant_id, exercise_id, equipment_code) VALUES (NULL, $1, $2)', [r.rows[0].id, q]);
+    }
+    for (const e of file.exercises) {
+      if (e.substitute) {
+        await c.query('INSERT INTO exercise_substitutes (tenant_id, exercise_id, missing_equipment_code, substitute_id) VALUES (NULL, $1, $2, $3)', [
+          ids.get(e.slug), e.equipment[0], ids.get(e.substitute),
+        ]);
+      }
+    }
+  } finally {
+    await c.end();
+  }
 }
 
 function wrap(name: string): TestDatabase {

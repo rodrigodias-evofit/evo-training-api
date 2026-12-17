@@ -11,7 +11,7 @@ const ref = (name) => ({ $ref: `#/components/schemas/${name}` });
 const json = (schema) => ({ 'application/json': { schema } });
 const uuid = { type: 'string', format: 'uuid' };
 const dateTime = { type: 'string', format: 'date-time' };
-const nullable = (schema) => ({ ...schema, type: [schema.type, 'null'] });
+const nullable = (schema) => ({ ...schema, type: [schema.type, 'null'], ...(schema.enum ? { enum: [...schema.enum, null] } : {}) });
 const obj = (required, properties) => ({ type: 'object', ...(required.length ? { required } : {}), properties });
 const retryAfterHeader = {
   description: 'Segundos até poder tentar de novo.',
@@ -1079,7 +1079,7 @@ const doc = {
         },
         conversions: obj(['lbToKg', 'runEquivalents', 'rpePct', 'duToSu'], {
           lbToKg: { type: 'array', items: obj(['lb', 'kg'], { lb: { type: 'number' }, kg: { type: 'number' } }) },
-          runEquivalents: { type: 'array', items: obj(['runM', 'bikeCal', 'rowM', 'doubleUnders'], { runM: { type: 'number' }, bikeCal: tuple2, rowM: { type: 'number' }, doubleUnders: { type: 'number' } }) },
+          runEquivalents: { type: 'array', items: obj(['runM', 'bikeCal', 'rowM', 'doubleUnders'], { runM: { type: 'number' }, bikeCal: tuple2, rowM: nullable({ type: 'number' }), doubleUnders: nullable({ type: 'number' }) }) },
           rpePct: { type: 'array', items: obj(['pct', 'rpe'], { pct: { type: 'number' }, rpe: tuple2 }) },
           duToSu: { type: 'number', const: 2 },
         }),

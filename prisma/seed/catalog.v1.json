@@ -1,0 +1,2293 @@
+{
+  "version": 1,
+  "exercises": [
+    {
+      "slug": "back_squat",
+      "namePt": "Agachamento costas",
+      "pattern": "squat",
+      "kind": "strength",
+      "videoQuery": "back squat agachamento costas execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "upper_back",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "barbell",
+        "rack"
+      ],
+      "substitute": "goblet_squat"
+    },
+    {
+      "slug": "front_squat",
+      "namePt": "Agachamento frontal",
+      "pattern": "squat",
+      "kind": "strength",
+      "videoQuery": "front squat agachamento frontal execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "barbell",
+        "rack"
+      ],
+      "substitute": "goblet_squat"
+    },
+    {
+      "slug": "overhead_squat",
+      "namePt": "Agachamento overhead",
+      "pattern": "squat",
+      "kind": "strength",
+      "videoQuery": "overhead squat agachamento acima da cabeca execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "barbell"
+      ],
+      "substitute": "air_squat"
+    },
+    {
+      "slug": "goblet_squat",
+      "namePt": "Agachamento goblet",
+      "pattern": "squat",
+      "kind": "strength",
+      "videoQuery": "goblet squat agachamento taca execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "kettlebell"
+      ],
+      "substitute": "air_squat"
+    },
+    {
+      "slug": "air_squat",
+      "namePt": "Agachamento livre",
+      "pattern": "squat",
+      "kind": "gymnastics",
+      "videoQuery": "air squat agachamento livre execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "dumbbell_front_squat",
+      "namePt": "Agachamento frontal com halteres",
+      "pattern": "squat",
+      "kind": "strength",
+      "videoQuery": "dumbbell front squat agachamento frontal halteres execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "dumbbell"
+      ],
+      "substitute": "air_squat"
+    },
+    {
+      "slug": "plate_squat",
+      "namePt": "Agachamento com anilha",
+      "pattern": "squat",
+      "kind": "strength",
+      "videoQuery": "plate squat agachamento com anilha execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "plates"
+      ],
+      "substitute": "air_squat"
+    },
+    {
+      "slug": "wall_ball",
+      "namePt": "Wall ball",
+      "pattern": "squat",
+      "kind": "strength",
+      "videoQuery": "wall ball arremesso de bola na parede execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "wall_ball"
+      ],
+      "substitute": "air_squat"
+    },
+    {
+      "slug": "thruster",
+      "namePt": "Thruster com barra",
+      "pattern": "squat",
+      "kind": "strength",
+      "videoQuery": "thruster barra agachamento e desenvolvimento execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "barbell"
+      ],
+      "substitute": "dumbbell_thruster"
+    },
+    {
+      "slug": "dumbbell_thruster",
+      "namePt": "Thruster com halteres",
+      "pattern": "squat",
+      "kind": "strength",
+      "videoQuery": "dumbbell thruster halteres execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "dumbbell"
+      ],
+      "substitute": "air_squat"
+    },
+    {
+      "slug": "box_squat",
+      "namePt": "Agachamento na caixa",
+      "pattern": "squat",
+      "kind": "strength",
+      "videoQuery": "box squat agachamento na caixa execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "upper_back",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "barbell",
+        "box"
+      ],
+      "substitute": "goblet_squat"
+    },
+    {
+      "slug": "zercher_squat",
+      "namePt": "Agachamento zercher",
+      "pattern": "squat",
+      "kind": "strength",
+      "videoQuery": "zercher squat agachamento zercher execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "elbow_wrist",
+        "upper_back",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "barbell"
+      ],
+      "substitute": "goblet_squat"
+    },
+    {
+      "slug": "pause_squat",
+      "namePt": "Agachamento com pausa",
+      "pattern": "squat",
+      "kind": "strength",
+      "videoQuery": "pause squat agachamento com pausa execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "upper_back",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "barbell",
+        "rack"
+      ],
+      "substitute": "goblet_squat"
+    },
+    {
+      "slug": "tempo_air_squat",
+      "namePt": "Agachamento livre com tempo",
+      "pattern": "squat",
+      "kind": "gymnastics",
+      "videoQuery": "tempo air squat agachamento com tempo execucao",
+      "isTechnique": true,
+      "highImpact": false,
+      "stressRegions": [
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "deadlift",
+      "namePt": "Levantamento terra",
+      "pattern": "hinge",
+      "kind": "strength",
+      "videoQuery": "deadlift levantamento terra execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "elbow_wrist",
+        "upper_back",
+        "lower_back",
+        "hip",
+        "knee"
+      ],
+      "equipment": [
+        "barbell"
+      ],
+      "substitute": "kettlebell_deadlift"
+    },
+    {
+      "slug": "sumo_deadlift",
+      "namePt": "Terra sumô",
+      "pattern": "hinge",
+      "kind": "strength",
+      "videoQuery": "sumo deadlift terra sumo execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "elbow_wrist",
+        "upper_back",
+        "lower_back",
+        "hip",
+        "knee"
+      ],
+      "equipment": [
+        "barbell"
+      ],
+      "substitute": "kettlebell_deadlift"
+    },
+    {
+      "slug": "romanian_deadlift",
+      "namePt": "Stiff romeno",
+      "pattern": "hinge",
+      "kind": "strength",
+      "videoQuery": "romanian deadlift stiff romeno execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "elbow_wrist",
+        "upper_back",
+        "lower_back",
+        "hip",
+        "knee"
+      ],
+      "equipment": [
+        "barbell"
+      ],
+      "substitute": "dumbbell_romanian_deadlift"
+    },
+    {
+      "slug": "dumbbell_romanian_deadlift",
+      "namePt": "Stiff romeno com halteres",
+      "pattern": "hinge",
+      "kind": "strength",
+      "videoQuery": "dumbbell romanian deadlift stiff halteres execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "elbow_wrist",
+        "lower_back",
+        "hip",
+        "knee"
+      ],
+      "equipment": [
+        "dumbbell"
+      ],
+      "substitute": "good_morning_bodyweight"
+    },
+    {
+      "slug": "kettlebell_deadlift",
+      "namePt": "Terra com kettlebell",
+      "pattern": "hinge",
+      "kind": "strength",
+      "videoQuery": "kettlebell deadlift terra kettlebell execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "elbow_wrist",
+        "lower_back",
+        "hip",
+        "knee"
+      ],
+      "equipment": [
+        "kettlebell"
+      ],
+      "substitute": "good_morning_bodyweight"
+    },
+    {
+      "slug": "kettlebell_swing",
+      "namePt": "Swing com kettlebell",
+      "pattern": "hinge",
+      "kind": "strength",
+      "videoQuery": "kettlebell swing balanco russo execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "lower_back",
+        "hip",
+        "knee"
+      ],
+      "equipment": [
+        "kettlebell"
+      ],
+      "substitute": "good_morning_bodyweight"
+    },
+    {
+      "slug": "dumbbell_swing",
+      "namePt": "Swing com halter",
+      "pattern": "hinge",
+      "kind": "strength",
+      "videoQuery": "dumbbell swing balanco com halter execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "lower_back",
+        "hip",
+        "knee"
+      ],
+      "equipment": [
+        "dumbbell"
+      ],
+      "substitute": "good_morning_bodyweight"
+    },
+    {
+      "slug": "good_morning",
+      "namePt": "Bom dia com barra",
+      "pattern": "hinge",
+      "kind": "strength",
+      "videoQuery": "good morning bom dia barra execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "upper_back",
+        "lower_back",
+        "hip",
+        "knee"
+      ],
+      "equipment": [
+        "barbell"
+      ],
+      "substitute": "good_morning_bodyweight"
+    },
+    {
+      "slug": "good_morning_bodyweight",
+      "namePt": "Bom dia sem carga",
+      "pattern": "hinge",
+      "kind": "accessory",
+      "videoQuery": "bodyweight good morning bom dia sem carga execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "lower_back",
+        "hip"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "glute_bridge",
+      "namePt": "Ponte de glúteos",
+      "pattern": "hinge",
+      "kind": "accessory",
+      "videoQuery": "glute bridge ponte de gluteos execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "lower_back",
+        "hip",
+        "knee"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "hip_thrust",
+      "namePt": "Hip thrust com barra",
+      "pattern": "hinge",
+      "kind": "strength",
+      "videoQuery": "hip thrust barra elevacao de quadril execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "upper_back",
+        "lower_back",
+        "hip",
+        "knee"
+      ],
+      "equipment": [
+        "barbell",
+        "bench"
+      ],
+      "substitute": "glute_bridge"
+    },
+    {
+      "slug": "superman",
+      "namePt": "Extensão lombar no chão",
+      "pattern": "hinge",
+      "kind": "accessory",
+      "videoQuery": "superman extensao lombar no chao execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "neck",
+        "shoulder",
+        "upper_back",
+        "lower_back"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "walking_lunge",
+      "namePt": "Passada andando",
+      "pattern": "lunge",
+      "kind": "accessory",
+      "videoQuery": "walking lunge passada andando execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "reverse_lunge",
+      "namePt": "Passada para trás",
+      "pattern": "lunge",
+      "kind": "accessory",
+      "videoQuery": "reverse lunge passada para tras execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "dumbbell_walking_lunge",
+      "namePt": "Passada com halteres",
+      "pattern": "lunge",
+      "kind": "strength",
+      "videoQuery": "dumbbell walking lunge passada halteres execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "elbow_wrist",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "dumbbell"
+      ],
+      "substitute": "walking_lunge"
+    },
+    {
+      "slug": "front_rack_lunge",
+      "namePt": "Passada com barra frontal",
+      "pattern": "lunge",
+      "kind": "strength",
+      "videoQuery": "front rack lunge passada barra frontal execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "barbell"
+      ],
+      "substitute": "reverse_lunge"
+    },
+    {
+      "slug": "bulgarian_split_squat",
+      "namePt": "Agachamento búlgaro",
+      "pattern": "lunge",
+      "kind": "accessory",
+      "videoQuery": "bulgarian split squat agachamento bulgaro execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "bench"
+      ],
+      "substitute": "reverse_lunge"
+    },
+    {
+      "slug": "step_up",
+      "namePt": "Subida na caixa",
+      "pattern": "lunge",
+      "kind": "accessory",
+      "videoQuery": "step up subida na caixa execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "box"
+      ],
+      "substitute": "reverse_lunge"
+    },
+    {
+      "slug": "dumbbell_step_up",
+      "namePt": "Subida na caixa com halteres",
+      "pattern": "lunge",
+      "kind": "strength",
+      "videoQuery": "dumbbell step up subida caixa halteres execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "elbow_wrist",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "dumbbell",
+        "box"
+      ],
+      "substitute": "walking_lunge"
+    },
+    {
+      "slug": "lateral_lunge",
+      "namePt": "Passada lateral",
+      "pattern": "lunge",
+      "kind": "accessory",
+      "videoQuery": "lateral lunge passada lateral execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "bench_press",
+      "namePt": "Supino reto",
+      "pattern": "push_h",
+      "kind": "strength",
+      "videoQuery": "bench press supino reto execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist"
+      ],
+      "equipment": [
+        "barbell",
+        "bench"
+      ],
+      "substitute": "dumbbell_bench_press"
+    },
+    {
+      "slug": "dumbbell_bench_press",
+      "namePt": "Supino com halteres",
+      "pattern": "push_h",
+      "kind": "strength",
+      "videoQuery": "dumbbell bench press supino halteres execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist"
+      ],
+      "equipment": [
+        "dumbbell",
+        "bench"
+      ],
+      "substitute": "push_up"
+    },
+    {
+      "slug": "push_up",
+      "namePt": "Flexão de braço",
+      "pattern": "push_h",
+      "kind": "gymnastics",
+      "videoQuery": "push up flexao de braco execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "lower_back"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "hand_release_push_up",
+      "namePt": "Flexão soltando as mãos",
+      "pattern": "push_h",
+      "kind": "gymnastics",
+      "videoQuery": "hand release push up flexao soltando as maos execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "lower_back"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "ring_push_up",
+      "namePt": "Flexão nas argolas",
+      "pattern": "push_h",
+      "kind": "gymnastics",
+      "videoQuery": "ring push up flexao argolas execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "lower_back"
+      ],
+      "equipment": [
+        "rings"
+      ],
+      "substitute": "push_up"
+    },
+    {
+      "slug": "incline_push_up",
+      "namePt": "Flexão inclinada",
+      "pattern": "push_h",
+      "kind": "gymnastics",
+      "videoQuery": "incline push up flexao inclinada execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "lower_back"
+      ],
+      "equipment": [
+        "box"
+      ],
+      "substitute": "push_up"
+    },
+    {
+      "slug": "dumbbell_floor_press",
+      "namePt": "Supino no chão com halteres",
+      "pattern": "push_h",
+      "kind": "strength",
+      "videoQuery": "dumbbell floor press supino no chao execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist"
+      ],
+      "equipment": [
+        "dumbbell"
+      ],
+      "substitute": "push_up"
+    },
+    {
+      "slug": "band_chest_press",
+      "namePt": "Supino com elástico",
+      "pattern": "push_h",
+      "kind": "accessory",
+      "videoQuery": "band chest press supino elastico execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist"
+      ],
+      "equipment": [
+        "band"
+      ],
+      "substitute": "push_up"
+    },
+    {
+      "slug": "diamond_push_up",
+      "namePt": "Flexão diamante",
+      "pattern": "push_h",
+      "kind": "gymnastics",
+      "videoQuery": "diamond push up flexao diamante execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "lower_back"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "strict_press",
+      "namePt": "Desenvolvimento estrito",
+      "pattern": "push_v",
+      "kind": "strength",
+      "videoQuery": "strict press desenvolvimento estrito execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "lower_back"
+      ],
+      "equipment": [
+        "barbell",
+        "rack"
+      ],
+      "substitute": "dumbbell_shoulder_press"
+    },
+    {
+      "slug": "push_press",
+      "namePt": "Push press",
+      "pattern": "push_v",
+      "kind": "strength",
+      "videoQuery": "push press barra execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "barbell",
+        "rack"
+      ],
+      "substitute": "dumbbell_push_press"
+    },
+    {
+      "slug": "push_jerk",
+      "namePt": "Push jerk",
+      "pattern": "push_v",
+      "kind": "strength",
+      "videoQuery": "push jerk barra execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "barbell",
+        "rack"
+      ],
+      "substitute": "dumbbell_push_press"
+    },
+    {
+      "slug": "dumbbell_shoulder_press",
+      "namePt": "Desenvolvimento com halteres",
+      "pattern": "push_v",
+      "kind": "strength",
+      "videoQuery": "dumbbell shoulder press desenvolvimento halteres execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "lower_back"
+      ],
+      "equipment": [
+        "dumbbell"
+      ],
+      "substitute": "pike_push_up"
+    },
+    {
+      "slug": "dumbbell_push_press",
+      "namePt": "Push press com halteres",
+      "pattern": "push_v",
+      "kind": "strength",
+      "videoQuery": "dumbbell push press halteres execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "dumbbell"
+      ],
+      "substitute": "pike_push_up"
+    },
+    {
+      "slug": "handstand_push_up",
+      "namePt": "Flexão em parada de mão",
+      "pattern": "push_v",
+      "kind": "gymnastics",
+      "videoQuery": "handstand push up parada de mao execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "neck",
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "pike_push_up",
+      "namePt": "Flexão pike",
+      "pattern": "push_v",
+      "kind": "gymnastics",
+      "videoQuery": "pike push up flexao pike execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "neck",
+        "shoulder",
+        "elbow_wrist"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "kettlebell_press",
+      "namePt": "Desenvolvimento com kettlebell",
+      "pattern": "push_v",
+      "kind": "strength",
+      "videoQuery": "kettlebell press desenvolvimento kettlebell execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "lower_back"
+      ],
+      "equipment": [
+        "kettlebell"
+      ],
+      "substitute": "pike_push_up"
+    },
+    {
+      "slug": "bent_over_row",
+      "namePt": "Remada curvada",
+      "pattern": "pull_h",
+      "kind": "strength",
+      "videoQuery": "bent over row remada curvada execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back"
+      ],
+      "equipment": [
+        "barbell"
+      ],
+      "substitute": "dumbbell_row"
+    },
+    {
+      "slug": "dumbbell_row",
+      "namePt": "Remada com halter",
+      "pattern": "pull_h",
+      "kind": "strength",
+      "videoQuery": "dumbbell row remada halter execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back"
+      ],
+      "equipment": [
+        "dumbbell"
+      ],
+      "substitute": "prone_y_raise"
+    },
+    {
+      "slug": "ring_row",
+      "namePt": "Remada nas argolas",
+      "pattern": "pull_h",
+      "kind": "gymnastics",
+      "videoQuery": "ring row remada argolas execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back"
+      ],
+      "equipment": [
+        "rings"
+      ],
+      "substitute": "prone_y_raise"
+    },
+    {
+      "slug": "inverted_row",
+      "namePt": "Remada invertida na barra",
+      "pattern": "pull_h",
+      "kind": "gymnastics",
+      "videoQuery": "inverted row remada invertida execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back"
+      ],
+      "equipment": [
+        "barbell",
+        "rack"
+      ],
+      "substitute": "ring_row"
+    },
+    {
+      "slug": "kettlebell_row",
+      "namePt": "Remada com kettlebell",
+      "pattern": "pull_h",
+      "kind": "strength",
+      "videoQuery": "kettlebell row remada kettlebell execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back"
+      ],
+      "equipment": [
+        "kettlebell"
+      ],
+      "substitute": "prone_y_raise"
+    },
+    {
+      "slug": "band_row",
+      "namePt": "Remada com elástico",
+      "pattern": "pull_h",
+      "kind": "accessory",
+      "videoQuery": "band row remada elastico execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back"
+      ],
+      "equipment": [
+        "band"
+      ],
+      "substitute": "prone_y_raise"
+    },
+    {
+      "slug": "prone_y_raise",
+      "namePt": "Elevação em Y deitado",
+      "pattern": "pull_h",
+      "kind": "accessory",
+      "videoQuery": "prone y raise elevacao em y execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "upper_back",
+        "lower_back"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "band_face_pull",
+      "namePt": "Face pull com elástico",
+      "pattern": "pull_h",
+      "kind": "accessory",
+      "videoQuery": "band face pull elastico execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "upper_back"
+      ],
+      "equipment": [
+        "band"
+      ],
+      "substitute": "prone_y_raise"
+    },
+    {
+      "slug": "strict_pull_up",
+      "namePt": "Barra fixa estrita",
+      "pattern": "pull_v",
+      "kind": "gymnastics",
+      "videoQuery": "strict pull up barra fixa estrita execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back"
+      ],
+      "equipment": [
+        "pullup_bar"
+      ],
+      "substitute": "ring_row"
+    },
+    {
+      "slug": "kipping_pull_up",
+      "namePt": "Barra fixa kipping",
+      "pattern": "pull_v",
+      "kind": "gymnastics",
+      "videoQuery": "kipping pull up barra fixa kipping execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back"
+      ],
+      "equipment": [
+        "pullup_bar"
+      ],
+      "substitute": "ring_row"
+    },
+    {
+      "slug": "chest_to_bar",
+      "namePt": "Barra fixa peito na barra",
+      "pattern": "pull_v",
+      "kind": "gymnastics",
+      "videoQuery": "chest to bar pull up peito na barra execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back"
+      ],
+      "equipment": [
+        "pullup_bar"
+      ],
+      "substitute": "ring_row"
+    },
+    {
+      "slug": "ring_pull_up",
+      "namePt": "Barra fixa nas argolas",
+      "pattern": "pull_v",
+      "kind": "gymnastics",
+      "videoQuery": "ring pull up barra argolas execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back"
+      ],
+      "equipment": [
+        "rings"
+      ],
+      "substitute": "prone_y_raise"
+    },
+    {
+      "slug": "chin_up",
+      "namePt": "Barra fixa supinada",
+      "pattern": "pull_v",
+      "kind": "gymnastics",
+      "videoQuery": "chin up barra supinada execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back"
+      ],
+      "equipment": [
+        "pullup_bar"
+      ],
+      "substitute": "ring_row"
+    },
+    {
+      "slug": "band_assisted_pull_up",
+      "namePt": "Barra fixa com elástico",
+      "pattern": "pull_v",
+      "kind": "gymnastics",
+      "videoQuery": "band assisted pull up barra elastico execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back"
+      ],
+      "equipment": [
+        "pullup_bar",
+        "band"
+      ],
+      "substitute": "ring_row"
+    },
+    {
+      "slug": "band_lat_pulldown",
+      "namePt": "Puxada com elástico",
+      "pattern": "pull_v",
+      "kind": "accessory",
+      "videoQuery": "band lat pulldown puxada elastico execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back"
+      ],
+      "equipment": [
+        "band"
+      ],
+      "substitute": "prone_y_raise"
+    },
+    {
+      "slug": "dead_hang",
+      "namePt": "Suspensão na barra",
+      "pattern": "pull_v",
+      "kind": "gymnastics",
+      "videoQuery": "dead hang suspensao na barra execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back"
+      ],
+      "equipment": [
+        "pullup_bar"
+      ],
+      "substitute": "prone_y_raise"
+    },
+    {
+      "slug": "scapular_pull",
+      "namePt": "Retração escapular na barra",
+      "pattern": "pull_v",
+      "kind": "gymnastics",
+      "videoQuery": "scapular pull retracao escapular execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back"
+      ],
+      "equipment": [
+        "pullup_bar"
+      ],
+      "substitute": "prone_y_raise"
+    },
+    {
+      "slug": "farmer_carry",
+      "namePt": "Caminhada do fazendeiro",
+      "pattern": "carry",
+      "kind": "strength",
+      "videoQuery": "farmer carry caminhada do fazendeiro execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "dumbbell"
+      ],
+      "substitute": "bear_crawl"
+    },
+    {
+      "slug": "kettlebell_farmer_carry",
+      "namePt": "Caminhada com kettlebells",
+      "pattern": "carry",
+      "kind": "strength",
+      "videoQuery": "kettlebell farmer carry caminhada kettlebells execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "kettlebell"
+      ],
+      "substitute": "bear_crawl"
+    },
+    {
+      "slug": "suitcase_carry",
+      "namePt": "Caminhada unilateral",
+      "pattern": "carry",
+      "kind": "strength",
+      "videoQuery": "suitcase carry caminhada unilateral execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "dumbbell"
+      ],
+      "substitute": "bear_crawl"
+    },
+    {
+      "slug": "plate_carry",
+      "namePt": "Carregada com anilha",
+      "pattern": "carry",
+      "kind": "strength",
+      "videoQuery": "plate carry carregada com anilha execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "plates"
+      ],
+      "substitute": "bear_crawl"
+    },
+    {
+      "slug": "sled_push",
+      "namePt": "Empurrar treno",
+      "pattern": "carry",
+      "kind": "strength",
+      "videoQuery": "sled push empurrar treno execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "sled"
+      ],
+      "substitute": "bear_crawl"
+    },
+    {
+      "slug": "bear_crawl",
+      "namePt": "Caminhada de urso",
+      "pattern": "carry",
+      "kind": "gymnastics",
+      "videoQuery": "bear crawl caminhada de urso execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "sit_up",
+      "namePt": "Abdominal",
+      "pattern": "core",
+      "kind": "accessory",
+      "videoQuery": "sit up abdominal execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "neck",
+        "lower_back",
+        "hip"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "hollow_hold",
+      "namePt": "Prancha hollow",
+      "pattern": "core",
+      "kind": "accessory",
+      "videoQuery": "hollow hold prancha hollow execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "neck",
+        "shoulder",
+        "lower_back",
+        "hip"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "plank",
+      "namePt": "Prancha",
+      "pattern": "core",
+      "kind": "accessory",
+      "videoQuery": "plank prancha execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "lower_back"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "side_plank",
+      "namePt": "Prancha lateral",
+      "pattern": "core",
+      "kind": "accessory",
+      "videoQuery": "side plank prancha lateral execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "lower_back",
+        "hip"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "toes_to_bar",
+      "namePt": "Pé na barra",
+      "pattern": "core",
+      "kind": "gymnastics",
+      "videoQuery": "toes to bar pe na barra execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back",
+        "hip"
+      ],
+      "equipment": [
+        "pullup_bar"
+      ],
+      "substitute": "v_up"
+    },
+    {
+      "slug": "knees_to_elbows",
+      "namePt": "Joelho no cotovelo",
+      "pattern": "core",
+      "kind": "gymnastics",
+      "videoQuery": "knees to elbows joelho no cotovelo execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back",
+        "hip"
+      ],
+      "equipment": [
+        "pullup_bar"
+      ],
+      "substitute": "v_up"
+    },
+    {
+      "slug": "hanging_knee_raise",
+      "namePt": "Elevação de joelhos suspenso",
+      "pattern": "core",
+      "kind": "gymnastics",
+      "videoQuery": "hanging knee raise elevacao de joelhos execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "lower_back",
+        "hip"
+      ],
+      "equipment": [
+        "pullup_bar"
+      ],
+      "substitute": "v_up"
+    },
+    {
+      "slug": "v_up",
+      "namePt": "Abdominal em V",
+      "pattern": "core",
+      "kind": "accessory",
+      "videoQuery": "v up abdominal em v execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "neck",
+        "lower_back",
+        "hip"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "plate_sit_up",
+      "namePt": "Abdominal com anilha",
+      "pattern": "core",
+      "kind": "accessory",
+      "videoQuery": "plate sit up abdominal anilha execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "neck",
+        "shoulder",
+        "lower_back",
+        "hip"
+      ],
+      "equipment": [
+        "plates"
+      ],
+      "substitute": "sit_up"
+    },
+    {
+      "slug": "russian_twist",
+      "namePt": "Giro russo",
+      "pattern": "core",
+      "kind": "accessory",
+      "videoQuery": "russian twist giro russo execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "lower_back",
+        "hip"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "dead_bug",
+      "namePt": "Dead bug",
+      "pattern": "core",
+      "kind": "accessory",
+      "videoQuery": "dead bug inseto morto execucao",
+      "isTechnique": true,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "lower_back",
+        "hip"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "medicine_ball_sit_up",
+      "namePt": "Abdominal com medicine ball",
+      "pattern": "core",
+      "kind": "accessory",
+      "videoQuery": "medicine ball sit up abdominal bola execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "lower_back",
+        "hip"
+      ],
+      "equipment": [
+        "medicine_ball"
+      ],
+      "substitute": "sit_up"
+    },
+    {
+      "slug": "power_clean",
+      "namePt": "Power clean",
+      "pattern": "olympic",
+      "kind": "strength",
+      "videoQuery": "power clean clean de forca execucao",
+      "isTechnique": false,
+      "highImpact": true,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "barbell"
+      ],
+      "substitute": "dumbbell_clean"
+    },
+    {
+      "slug": "squat_clean",
+      "namePt": "Clean completo",
+      "pattern": "olympic",
+      "kind": "strength",
+      "videoQuery": "squat clean clean completo execucao",
+      "isTechnique": false,
+      "highImpact": true,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "barbell"
+      ],
+      "substitute": "dumbbell_clean"
+    },
+    {
+      "slug": "hang_power_clean",
+      "namePt": "Hang power clean",
+      "pattern": "olympic",
+      "kind": "strength",
+      "videoQuery": "hang power clean clean suspenso execucao",
+      "isTechnique": false,
+      "highImpact": true,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "barbell"
+      ],
+      "substitute": "dumbbell_clean"
+    },
+    {
+      "slug": "power_snatch",
+      "namePt": "Power snatch",
+      "pattern": "olympic",
+      "kind": "strength",
+      "videoQuery": "power snatch arranco de forca execucao",
+      "isTechnique": false,
+      "highImpact": true,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "barbell"
+      ],
+      "substitute": "dumbbell_snatch"
+    },
+    {
+      "slug": "squat_snatch",
+      "namePt": "Snatch completo",
+      "pattern": "olympic",
+      "kind": "strength",
+      "videoQuery": "squat snatch arranco completo execucao",
+      "isTechnique": false,
+      "highImpact": true,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "barbell"
+      ],
+      "substitute": "dumbbell_snatch"
+    },
+    {
+      "slug": "hang_power_snatch",
+      "namePt": "Hang power snatch",
+      "pattern": "olympic",
+      "kind": "strength",
+      "videoQuery": "hang power snatch arranco suspenso execucao",
+      "isTechnique": false,
+      "highImpact": true,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "barbell"
+      ],
+      "substitute": "dumbbell_snatch"
+    },
+    {
+      "slug": "clean_and_jerk",
+      "namePt": "Clean and jerk",
+      "pattern": "olympic",
+      "kind": "strength",
+      "videoQuery": "clean and jerk arremesso execucao",
+      "isTechnique": false,
+      "highImpact": true,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "barbell",
+        "rack"
+      ],
+      "substitute": "dumbbell_clean"
+    },
+    {
+      "slug": "dumbbell_clean",
+      "namePt": "Clean com halter",
+      "pattern": "olympic",
+      "kind": "strength",
+      "videoQuery": "dumbbell clean clean com halter execucao",
+      "isTechnique": false,
+      "highImpact": true,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "dumbbell"
+      ],
+      "substitute": "air_squat"
+    },
+    {
+      "slug": "dumbbell_snatch",
+      "namePt": "Snatch com halter",
+      "pattern": "olympic",
+      "kind": "strength",
+      "videoQuery": "dumbbell snatch arranco halter execucao",
+      "isTechnique": false,
+      "highImpact": true,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "dumbbell"
+      ],
+      "substitute": "air_squat"
+    },
+    {
+      "slug": "pvc_snatch_drill",
+      "namePt": "Técnica de snatch com cano",
+      "pattern": "olympic",
+      "kind": "gymnastics",
+      "videoQuery": "pvc snatch drill tecnica arranco cano execucao",
+      "isTechnique": true,
+      "highImpact": false,
+      "stressRegions": [
+        "neck",
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "box_jump",
+      "namePt": "Salto na caixa",
+      "pattern": "jump",
+      "kind": "gymnastics",
+      "videoQuery": "box jump salto na caixa execucao",
+      "isTechnique": false,
+      "highImpact": true,
+      "stressRegions": [
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "box"
+      ],
+      "substitute": "squat_jump"
+    },
+    {
+      "slug": "box_jump_over",
+      "namePt": "Salto sobre a caixa",
+      "pattern": "jump",
+      "kind": "gymnastics",
+      "videoQuery": "box jump over salto sobre a caixa execucao",
+      "isTechnique": false,
+      "highImpact": true,
+      "stressRegions": [
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "box"
+      ],
+      "substitute": "squat_jump"
+    },
+    {
+      "slug": "squat_jump",
+      "namePt": "Salto agachado",
+      "pattern": "jump",
+      "kind": "gymnastics",
+      "videoQuery": "squat jump salto agachado execucao",
+      "isTechnique": false,
+      "highImpact": true,
+      "stressRegions": [
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "broad_jump",
+      "namePt": "Salto em distância",
+      "pattern": "jump",
+      "kind": "gymnastics",
+      "videoQuery": "broad jump salto em distancia execucao",
+      "isTechnique": false,
+      "highImpact": true,
+      "stressRegions": [
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "lateral_bound",
+      "namePt": "Salto lateral",
+      "pattern": "jump",
+      "kind": "gymnastics",
+      "videoQuery": "lateral bound salto lateral execucao",
+      "isTechnique": false,
+      "highImpact": true,
+      "stressRegions": [
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "run_outdoor",
+      "namePt": "Corrida",
+      "pattern": "run",
+      "kind": "cardio",
+      "videoQuery": "running corrida execucao",
+      "isTechnique": false,
+      "highImpact": true,
+      "stressRegions": [
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "shuttle_run",
+      "namePt": "Shuttle run",
+      "pattern": "run",
+      "kind": "cardio",
+      "videoQuery": "shuttle run corrida de ida e volta execucao",
+      "isTechnique": false,
+      "highImpact": true,
+      "stressRegions": [
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "sprint",
+      "namePt": "Tiro de velocidade",
+      "pattern": "run",
+      "kind": "cardio",
+      "videoQuery": "sprint tiro de velocidade execucao",
+      "isTechnique": false,
+      "highImpact": true,
+      "stressRegions": [
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "treadmill_run",
+      "namePt": "Corrida na esteira",
+      "pattern": "run",
+      "kind": "cardio",
+      "videoQuery": "treadmill run corrida na esteira execucao",
+      "isTechnique": false,
+      "highImpact": true,
+      "stressRegions": [
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "treadmill"
+      ],
+      "substitute": "run_outdoor"
+    },
+    {
+      "slug": "rowing_machine",
+      "namePt": "Remo ergômetro",
+      "pattern": "row",
+      "kind": "cardio",
+      "videoQuery": "rowing machine remo ergometro execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "rower"
+      ],
+      "substitute": "run_outdoor"
+    },
+    {
+      "slug": "bike_calories",
+      "namePt": "Bike por caloria",
+      "pattern": "bike",
+      "kind": "cardio",
+      "videoQuery": "bike calorias bicicleta ergometrica execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "bike"
+      ],
+      "substitute": "shuttle_run"
+    },
+    {
+      "slug": "bike_intervals",
+      "namePt": "Bike em intervalos",
+      "pattern": "bike",
+      "kind": "cardio",
+      "videoQuery": "bike intervals bicicleta ergometrica intervalos execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "bike"
+      ],
+      "substitute": "shuttle_run"
+    },
+    {
+      "slug": "double_under",
+      "namePt": "Double under",
+      "pattern": "rope",
+      "kind": "cardio",
+      "videoQuery": "double under corda dupla execucao",
+      "isTechnique": false,
+      "highImpact": true,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "jump_rope"
+      ],
+      "substitute": "shuttle_run"
+    },
+    {
+      "slug": "single_under",
+      "namePt": "Single under",
+      "pattern": "rope",
+      "kind": "cardio",
+      "videoQuery": "single under corda simples execucao",
+      "isTechnique": false,
+      "highImpact": true,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [
+        "jump_rope"
+      ],
+      "substitute": "shuttle_run"
+    },
+    {
+      "slug": "burpee",
+      "namePt": "Burpee",
+      "pattern": "other",
+      "kind": "gymnastics",
+      "videoQuery": "burpee execucao",
+      "isTechnique": false,
+      "highImpact": true,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "mountain_climber",
+      "namePt": "Mountain climber",
+      "pattern": "other",
+      "kind": "gymnastics",
+      "videoQuery": "mountain climber escalador execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "ring_dip",
+      "namePt": "Paralela nas argolas",
+      "pattern": "other",
+      "kind": "gymnastics",
+      "videoQuery": "ring dip paralela argolas execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist"
+      ],
+      "equipment": [
+        "rings"
+      ],
+      "substitute": "push_up"
+    },
+    {
+      "slug": "ring_muscle_up",
+      "namePt": "Muscle up nas argolas",
+      "pattern": "other",
+      "kind": "gymnastics",
+      "videoQuery": "ring muscle up execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back"
+      ],
+      "equipment": [
+        "rings"
+      ],
+      "substitute": "chest_to_bar"
+    },
+    {
+      "slug": "bar_muscle_up",
+      "namePt": "Muscle up na barra",
+      "pattern": "other",
+      "kind": "gymnastics",
+      "videoQuery": "bar muscle up execucao",
+      "isTechnique": false,
+      "highImpact": false,
+      "stressRegions": [
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back"
+      ],
+      "equipment": [
+        "pullup_bar"
+      ],
+      "substitute": "prone_y_raise"
+    },
+    {
+      "slug": "handstand_hold",
+      "namePt": "Parada de mão",
+      "pattern": "other",
+      "kind": "gymnastics",
+      "videoQuery": "handstand hold parada de mao execucao",
+      "isTechnique": true,
+      "highImpact": false,
+      "stressRegions": [
+        "neck",
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "handstand_walk",
+      "namePt": "Caminhada em parada de mão",
+      "pattern": "other",
+      "kind": "gymnastics",
+      "videoQuery": "handstand walk caminhada parada de mao execucao",
+      "isTechnique": true,
+      "highImpact": false,
+      "stressRegions": [
+        "neck",
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "mobility_flow",
+      "namePt": "Mobilidade geral",
+      "pattern": "other",
+      "kind": "accessory",
+      "videoQuery": "mobility flow mobilidade geral execucao",
+      "isTechnique": true,
+      "highImpact": false,
+      "stressRegions": [
+        "neck",
+        "shoulder",
+        "elbow_wrist",
+        "upper_back",
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "hip_mobility",
+      "namePt": "Mobilidade de quadril",
+      "pattern": "other",
+      "kind": "accessory",
+      "videoQuery": "hip mobility mobilidade de quadril execucao",
+      "isTechnique": true,
+      "highImpact": false,
+      "stressRegions": [
+        "lower_back",
+        "hip",
+        "knee",
+        "ankle_foot"
+      ],
+      "equipment": [],
+      "substitute": null
+    },
+    {
+      "slug": "shoulder_mobility",
+      "namePt": "Mobilidade de ombro",
+      "pattern": "other",
+      "kind": "accessory",
+      "videoQuery": "shoulder mobility mobilidade de ombro execucao",
+      "isTechnique": true,
+      "highImpact": false,
+      "stressRegions": [
+        "neck",
+        "shoulder",
+        "elbow_wrist",
+        "upper_back"
+      ],
+      "equipment": [],
+      "substitute": null
+    }
+  ]
+}

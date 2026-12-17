@@ -14,6 +14,10 @@ export interface World {
   freshToken(p: Persona): Promise<string>;
   /** Aluno novo da equipe A, sem vínculo. */
   newAthlete(): Promise<string>;
+  /** Exercício da equipe A, para leitura. */
+  exerciseId: string;
+  /** Exercício novo da equipe A, para as rotas que mudam estado. */
+  newExercise(): Promise<string>;
 }
 
 export interface Request {
@@ -71,6 +75,22 @@ export const routeCases: RouteCase[] = [
   { n: 27, contract: 'GET /v1/athletes', method: 'GET', build: () => ({ path: '/v1/athletes' }), expect: only(['admin', 'coach', 'adminCoach', 'otherCoach', 'otherTeamAdmin'], 200) },
   // O gate decide: administrador vê todos; treinador vinculado vê o seu; o aluno vê a si; treinador sem vínculo 403; outra equipe 404.
   { n: 28, contract: 'GET /v1/athletes/{athleteId}', method: 'GET', build: (w) => ({ path: `/v1/athletes/${w.athleteId}` }), expect: only(['admin', 'coach', 'athlete', 'adminCoach'], 200, 403, { otherTeamAdmin: 404 }) },
+  // Catálogo (HIST-ET-009): leitura para todos; escrita para administrador e treinador (o catálogo é da equipe, não de um treinador).
+  { n: 40, contract: 'GET /v1/catalog/meta', method: 'GET', build: () => ({ path: '/v1/catalog/meta' }), expect: everyone(200) },
+  { n: 41, contract: 'GET /v1/catalog/exercises', method: 'GET', build: () => ({ path: '/v1/catalog/exercises?limit=5' }), expect: everyone(200) },
+  { n: 42, contract: 'GET /v1/catalog/exercises/{id}', method: 'GET', build: (w) => ({ path: `/v1/catalog/exercises/${w.exerciseId}` }), expect: only([...TEAM_A], 200, 403, { otherTeamAdmin: 404 }) },
+  {
+    n: 43, contract: 'POST /v1/catalog/exercises', method: 'POST',
+    build: () => ({ path: '/v1/catalog/exercises', body: { namePt: `Exercício da Matriz ${randomUUID().slice(0, 8)}`, patternCode: 'core', kind: 'accessory', stressRegions: ['lower_back'], equipment: [] } }),
+    expect: only(['admin', 'coach', 'adminCoach', 'otherCoach', 'otherTeamAdmin'], 201),
+  },
+  { n: 44, contract: 'PATCH /v1/catalog/exercises/{id}', method: 'PATCH', build: async (w) => ({ path: `/v1/catalog/exercises/${await w.newExercise()}`, body: {} }), expect: only(['admin', 'coach', 'adminCoach', 'otherCoach'], 200, 403, { otherTeamAdmin: 404 }) },
+  { n: 45, contract: 'DELETE /v1/catalog/exercises/{id}', method: 'DELETE', build: async (w) => ({ path: `/v1/catalog/exercises/${await w.newExercise()}` }), expect: only(['admin', 'coach', 'adminCoach', 'otherCoach'], 204, 403, { otherTeamAdmin: 404 }) },
+  {
+    n: 46, contract: 'PUT /v1/catalog/exercises/{id}/substitutes', method: 'PUT',
+    build: async (w) => ({ path: `/v1/catalog/exercises/${await w.newExercise()}/substitutes`, body: { substitutes: [] } }),
+    expect: only(['admin', 'coach', 'adminCoach', 'otherCoach'], 200, 403, { otherTeamAdmin: 404 }),
+  },
 ];
 
 /**
@@ -95,11 +115,4 @@ export const pendingS2: string[] = [
   'GET /v1/athletes/me/consents',
   'POST /v1/athletes/me/consents',
   'GET /v1/features',
-  'GET /v1/catalog/meta',
-  'GET /v1/catalog/exercises',
-  'POST /v1/catalog/exercises',
-  'GET /v1/catalog/exercises/{id}',
-  'PATCH /v1/catalog/exercises/{id}',
-  'DELETE /v1/catalog/exercises/{id}',
-  'PUT /v1/catalog/exercises/{id}/substitutes',
 ];
