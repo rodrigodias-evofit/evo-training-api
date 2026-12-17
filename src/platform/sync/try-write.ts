@@ -16,6 +16,9 @@ export function pgCodeOf(e: unknown): string | null {
   return m ? m[1]! : null;
 }
 
+/** 42501 também é o código de falta de GRANT. Isso é defeito nosso, não conflito de id: se virasse `ID_CONFLICT`, o aparelho trocaria o id sem fim. */
+const isMissingGrant = (e: unknown): boolean => /permission denied/i.test(dbErrorText(e));
+
 /**
  * Ponto de salvamento dentro da transação da operação. Conflito de id (23505) e linha de outra equipe escondida pela RLS (42501)
  * viram `{ ok: false }` sem estragar a transação; o tratador converte em `rejected/ID_CONFLICT` (ou `DUPLICATE_RESULT` no índice único das séries).
@@ -30,7 +33,7 @@ export async function tryWrite<T>(tx: Pick<TxClient, '$executeRaw'>, fn: () => P
   } catch (e) {
     await tx.$executeRaw`ROLLBACK TO SAVEPOINT evo_op`;
     const code = pgCodeOf(e);
-    if (code === '23505' || code === '42501') return { ok: false, pgCode: code };
+    if (code === '23505' || (code === '42501' && !isMissingGrant(e))) return { ok: false, pgCode: code };
     throw e;
   }
 }

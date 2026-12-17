@@ -27,7 +27,9 @@ export class S3Store implements ObjectStore {
       new S3Client({
         region: cfg.region,
         credentials: { accessKeyId: cfg.accessKeyId, secretAccessKey: cfg.secretAccessKey },
-        ...(cfg.endpoint ? { endpoint: cfg.endpoint, forcePathStyle: true } : {}),
+        requestHandler: { connectionTimeout: 5_000, requestTimeout: 30_000 }, // sem isto, uma chamada presa segura o trabalho da fila
+        // Servidor compatível nem sempre aceita a soma de verificação que o pacote envia por padrão.
+        ...(cfg.endpoint ? { endpoint: cfg.endpoint, forcePathStyle: true, requestChecksumCalculation: 'WHEN_REQUIRED', responseChecksumValidation: 'WHEN_REQUIRED' } : {}),
       });
   }
 

@@ -33,6 +33,12 @@ describe('tryWrite', () => {
     await expect(tryWrite(tx, async () => { throw new Error('conexão caiu'); })).rejects.toThrow('conexão caiu');
     expect(log).toEqual(['SAVEPOINT evo_op', 'ROLLBACK TO SAVEPOINT evo_op']);
   });
+  it('42501 por falta de permissão na tabela é defeito nosso, não conflito de id: sobe, para o aparelho não trocar o id sem fim', async () => {
+    const { tx, log } = fakeTx();
+    const err = Object.assign(new Error('permission denied for table workout_sessions'), { code: '42501' });
+    await expect(tryWrite(tx, async () => { throw err; })).rejects.toBe(err);
+    expect(log).toEqual(['SAVEPOINT evo_op', 'ROLLBACK TO SAVEPOINT evo_op']);
+  });
   it('erro de checagem do banco (23514) não é conflito de id: sobe', async () => {
     const { tx } = fakeTx();
     await expect(tryWrite(tx, async () => { throw { code: '23514' }; })).rejects.toEqual({ code: '23514' });
