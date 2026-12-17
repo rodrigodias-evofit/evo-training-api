@@ -46,6 +46,7 @@ model WeekVersion {
   approver               User?       @relation("VersionApprover", fields: [tenantId, approvedBy], references: [tenantId, id], map: "week_versions_approved_by_fkey", onDelete: Restrict, onUpdate: Cascade)
   restrictionConfirmer   User?       @relation("VersionRestriction", fields: [tenantId, restrictionConfirmedBy], references: [tenantId, id], map: "week_versions_restriction_by_fkey", onDelete: Restrict, onUpdate: Cascade)
   days                   WeekDay[]
+  pdfArtifacts           PdfArtifact[]
 
   @@unique([tenantId, id], map: "week_versions_tenant_id_id_key")
   @@unique([weekId, versionNo], map: "week_versions_week_no_key")

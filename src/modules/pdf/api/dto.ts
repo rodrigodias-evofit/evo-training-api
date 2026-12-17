@@ -63,3 +63,4 @@ export const PDF_FILE_HEADERS = {
 
 export class PdfRequestBodyDto extends createZodDto(pdfRequestBodySchema) {}
 export class PdfMetaQueryDto extends createZodDto(pdfMetaQuerySchema) {}
+export class PdfVersionParamDto extends createZodDto(pdfVersionParamSchema) {}

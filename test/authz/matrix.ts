@@ -204,6 +204,17 @@ export const routeCases: RouteCase[] = [
     expect: only(['coach'], 201, 403, { adminCoach: 404, otherCoach: 404 }),
   },
   { n: 62, contract: 'GET /v1/athletes/me/weeks/current', method: 'GET', build: () => ({ path: '/v1/athletes/me/weeks/current' }), expect: only(['athlete'], 200) },
+  // HIST-ET-017: PDF da semana. A 59 cria o artefato (só versão publicada); a 60 com meta=1 sempre responde o estado.
+  {
+    n: 59, contract: 'POST /v1/week-versions/{versionId}/pdf', method: 'POST',
+    build: async (w) => ({ path: `/v1/week-versions/${(await w.newWeek('published')).versionId}/pdf`, body: {}, headers: idem() }),
+    expect: only(['coach'], 202, 403, { adminCoach: 404, otherCoach: 404 }),
+  },
+  {
+    n: 60, contract: 'GET /v1/week-versions/{versionId}/pdf', method: 'GET',
+    build: async (w) => ({ path: `/v1/week-versions/${(await w.newWeek('published')).versionId}/pdf?meta=1` }),
+    expect: only(['coach', 'athlete'], 200, 403, { adminCoach: 404, otherCoach: 404 }),
+  },
   { n: 61, contract: 'GET /v1/ai-requests/{requestId}', method: 'GET', build: () => ({ path: `/v1/ai-requests/${GHOST}` }), expect: only(['coach', 'adminCoach', 'otherCoach'], 404) },
 ];
 
@@ -230,8 +241,6 @@ export const pendingS3: string[] = [
  * e reprova se uma delas ganhar controlador sem sair da lista. No fim do sprint a lista some.
  */
 export const pendingS4: string[] = [
-  'POST /v1/week-versions/{versionId}/pdf',
-  'GET /v1/week-versions/{versionId}/pdf',
   'GET /v1/athletes/me/offline-pack',
   'POST /v1/sync/batch',
   'GET /v1/athletes/{athleteId}/sessions',

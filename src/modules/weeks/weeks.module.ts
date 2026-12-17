@@ -8,6 +8,7 @@ import { AuditModule } from '../audit/index.js';
 import { AiModule, AiRequestService, AiRequestSubjectRegistry } from '../ai/index.js';
 import { AthletesModule } from '../athletes/index.js';
 import { CatalogModule } from '../catalog/index.js';
+import { PdfModule, PdfPayloadRegistry, PdfRequester } from '../pdf/index.js';
 import { ApproveController } from './api/approve.controller.js';
 import { ContentController } from './api/content.controller.js';
 import { WeeksController } from './api/weeks.controller.js';
@@ -34,9 +35,10 @@ import { WeekMethodContext } from './app/week-method-context.js';
 import { WeekSubject } from './app/week-subject.js';
 import { WeekViews } from './app/week-views.js';
 import { PDF_REQUESTER } from './domain/pdf-request.port.js';
+import { WeekPdfProvider } from './app/pdf-payload.provider.js';
 import { ApproveRepository } from './infra/approve.repository.js';
 import { ExerciseLookup } from './infra/exercise-lookup.js';
-import { NoopPdfRequester } from './infra/noop-pdf-requester.js';
+import { PdfSourceRepository } from './infra/pdf-source.repository.js';
 import { ReviewRepository } from './infra/review.repository.js';
 import { WeeksRepository } from './infra/weeks.repository.js';
 
@@ -44,7 +46,7 @@ import { WeeksRepository } from './infra/weeks.repository.js';
 export const staleAfterSec = (env: Pick<Env, 'AI_TIMEOUT_MS_TOTAL'>): number => Math.max(300, Math.ceil(env.AI_TIMEOUT_MS_TOTAL / 1000) + 120);
 
 @Module({
-  imports: [AccessModule, AiModule, AthletesModule, AuditModule, CatalogModule],
+  imports: [AccessModule, AiModule, AthletesModule, AuditModule, CatalogModule, PdfModule],
   controllers: [WeeksController, ContentController, ApproveController],
   providers: [
     { provide: Clock, useClass: SystemClock },
@@ -52,8 +54,10 @@ export const staleAfterSec = (env: Pick<Env, 'AI_TIMEOUT_MS_TOTAL'>): number => 
     IntentOptions, CreateWeek, ListWeeks, GetWeek, SubmitDraft, DeleteDraft, AiWeekWorker,
     // HIST-ET-014 (revisão)
     ReviewRepository, WeekValidator, ValidateWeek, EditContent, DiffWeek, ChangeDecisions,
-    // HIST-ET-015: aprovação, nova versão e semana do aluno. A HIST-ET-017 troca o provedor do PDF.
-    ApproveRepository, ApproveWeek, NewVersion, CurrentWeek, { provide: PDF_REQUESTER, useClass: NoopPdfRequester },
+    // HIST-ET-015: aprovação, nova versão e semana do aluno.
+    ApproveRepository, ApproveWeek, NewVersion, CurrentWeek,
+    // HIST-ET-017: o PDF da semana. O pedido real (`PdfRequester`) declara `statusAfterRequest: 'pending'`.
+    { provide: PDF_REQUESTER, useExisting: PdfRequester }, PdfSourceRepository, WeekPdfProvider,
   ],
   exports: [PDF_REQUESTER, WeeksRepository, TreeReader, TreeWriter, WeekViews, VersionGuard, WeekMethodContext, WeekAccess, HealthContext, ExerciseLookup, WeekValidator],
 })
@@ -65,6 +69,8 @@ export class WeeksModule implements OnModuleInit {
     private readonly jobs: JobRegistry,
     private readonly worker: AiWeekWorker,
     private readonly aiRequests: AiRequestService,
+    private readonly pdfRegistry: PdfPayloadRegistry,
+    private readonly pdfProvider: WeekPdfProvider,
     private readonly db: Db,
     @Inject(ENV) private readonly env: Env,
   ) {}
@@ -73,6 +79,7 @@ export class WeeksModule implements OnModuleInit {
   onModuleInit(): void {
     this.subjects.register('week', (aiRequestId) => this.subject.versionIdByAiRequest(aiRequestId));
     this.jobs.register('ai.week', (p) => this.worker.handle(p));
+    this.pdfRegistry.register('week', this.pdfProvider);
     // Pedido de IA que ficou aberto (trabalhador caiu) prenderia a reserva: o varredor o fecha e devolve a reserva.
     this.sweeps.register('ai-requests', async () => {
       await this.aiRequests.releaseStale(staleAfterSec(this.env));
