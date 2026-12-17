@@ -23,6 +23,7 @@
     "verificar": "bash scripts/verificar"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1189.0",
     "@nestjs/common": "12.6.3",
     "@nestjs/config": "12.1.1",
     "@nestjs/core": "12.6.3",

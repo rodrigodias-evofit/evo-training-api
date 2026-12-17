@@ -57,5 +57,9 @@ export const messages: Record<ErrorCode, string> = {
   WEEK_PENDING_CHANGES: 'Há mudanças da IA sem decisão. Confirme ou reverta cada uma.',
   WARNING_NOT_CONFIRMED: 'Confirme os avisos antes de aprovar.',
   WEEK_OPEN_VERSION_EXISTS: 'Já existe uma versão em edição desta semana.',
-  WEEK_NOT_PUBLISHED: 'Só uma semana publicada pode gerar nova versão.',
+  WEEK_NOT_PUBLISHED: 'Esta ação só vale para uma semana publicada.',
+  PDF_NOT_READY: 'O PDF ainda não está pronto.',
+  PDF_QA_FAILED: 'O PDF não passou na checagem de qualidade.',
+  PDF_RENDER_FAILED: 'Não foi possível gerar o PDF.',
+  BATCH_TOO_LARGE: 'O lote de registros é grande demais. Envie menos registros por vez.',
 };
