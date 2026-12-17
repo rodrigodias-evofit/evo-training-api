@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { AccessReason } from '../../access/index.js';
 import { AppError, NotFoundError } from '../../../platform/errors/index.js';
 import type { Actor } from '../../../platform/tenancy/index.js';
 import { isGenerating, isOpenState } from '../domain/states.js';
@@ -20,10 +21,10 @@ export class VersionGuard {
   ) {}
 
   /** `states` aceitos (padrão: `draft` e `in_review`). */
-  async lockForChange(actor: Actor, versionId: string, opts: { states?: readonly string[]; blockWhileGenerating?: boolean } = {}): Promise<VersionRow> {
+  async lockForChange(actor: Actor, versionId: string, opts: { states?: readonly string[]; blockWhileGenerating?: boolean; why?: AccessReason } = {}): Promise<VersionRow> {
     const v = await this.repo.lock(versionId);
     if (!v) throw new NotFoundError();
-    await this.access.forVersionOf(actor, v.athleteId, 'week.write');
+    await this.access.forVersionOf(actor, v.athleteId, opts.why ?? 'week.write');
     const ok = opts.states ? opts.states.includes(v.state) : isOpenState(v.state);
     if (!ok) throw new AppError('WEEK_NOT_EDITABLE', 409, [{ state: v.state }]);
     if (opts.blockWhileGenerating !== false && isGenerating((await this.views.generationOf(v))?.status)) throw new AppError('WEEK_GENERATING', 409);

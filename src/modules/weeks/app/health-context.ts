@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { InjuryRef } from '../../../method/index.js';
 import type { Actor } from '../../../platform/tenancy/index.js';
-import { AccessGate, ConsentService } from '../../access/index.js';
+import { AccessGate, ConsentService, type AccessReason } from '../../access/index.js';
 import { InjuryService } from '../../athletes/index.js';
 
 /**
@@ -22,7 +22,7 @@ export class HealthContext {
   }
 
   /** `healthOk` tem de ser verdadeiro: o gate grava `access.health_read` na transação. */
-  async injuriesFor(actor: Actor, athleteId: string, why: 'week.read' | 'week.write'): Promise<InjuryRef[]> {
+  async injuriesFor(actor: Actor, athleteId: string, why: Extract<AccessReason, 'week.read' | 'week.write' | 'week.validate' | 'week.approve'>): Promise<InjuryRef[]> {
     const grant = await this.gate.forAthlete(actor, athleteId, { consent: ['health'] }, why);
     return (await this.injuryService.activeRestrictionsForGeneration(grant)).injuries;
   }

@@ -13,12 +13,14 @@ const aiRows = async () => (await w.admin.query("SELECT id, status, cost_micro::
 
 beforeAll(async () => {
   w = await buildWeeksWorld('weeksconc', { AI_EST_WEEK_MICRO: '150000' });
+  await w.admin.query('DELETE FROM workout_sessions WHERE week_version_id IN (SELECT id FROM week_versions WHERE week_id = $1)', [w.A.ids.weekId]); // as sessões do seed (HIST-ET-018) prendem a versão
   await w.admin.query('DELETE FROM weeks WHERE id = $1', [w.A.ids.weekId]);
 });
 afterAll(async () => { await w?.close(); });
 beforeEach(async () => {
   w.ai.fake.reset();
   await w.boss.drain('ai.week'); // nenhum trabalho de um teste anterior sobra
+  await w.admin.query('DELETE FROM workout_sessions WHERE tenant_id = $1', [w.A.tenantId]); // sessões do seed (HIST-ET-018)
   await w.admin.query("DELETE FROM weeks WHERE tenant_id = $1", [w.A.tenantId]);
   await w.admin.query("DELETE FROM ai_requests WHERE tenant_id = $1 AND period <> '2000-01'", [w.A.tenantId]);
   await w.admin.query("DELETE FROM ai_budget_periods WHERE tenant_id = $1 AND period <> '2000-01'", [w.A.tenantId]);

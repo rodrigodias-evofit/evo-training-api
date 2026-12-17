@@ -81,14 +81,15 @@ export async function publishedWeekFor(w: TrainingWorld, athleteId: string, t: T
   const weekId = (await w.admin.query('INSERT INTO weeks (tenant_id, athlete_id, coach_id, start_date) VALUES ($1, $2, $3, $4) RETURNING id', [t.tenantId, athleteId, t.coachId, startDate])).rows[0].id as string;
   const versionId = (await w.admin.query(
     `INSERT INTO week_versions (tenant_id, week_id, version_no, state, intent, phase, source, started_from, method_version, created_by, approved_by, approved_at, published_at)
-     VALUES ($1, $2, 1, 'published', 'progredir', 'base', 'manual', 'empty', 'method-v1', $3, $4, now(), now()) RETURNING id`,
+     VALUES ($1, $2, 1, 'draft', 'progredir', 'base', 'manual', 'empty', 'method-v1', $3, $4, now(), now()) RETURNING id`,
     [t.tenantId, weekId, t.coachId, t.adminId],
-  )).rows[0].id as string;
+  )).rows[0].id as string; // nasce rascunho: a árvore de versão publicada é imutável (HIST-ET-015)
   const day = (await w.admin.query(`INSERT INTO week_days (tenant_id, version_id, day_index, parts) VALUES ($1, $2, 1, 1) RETURNING id`, [t.tenantId, versionId])).rows[0].id as string;
   const block = (await w.admin.query(`INSERT INTO week_blocks (tenant_id, day_id, part, position, kind) VALUES ($1, $2, 1, 0, 'strength') RETURNING id`, [t.tenantId, day])).rows[0].id as string;
   const itemId = (await w.admin.query(
     `INSERT INTO week_items (tenant_id, block_id, position, exercise_id, sets, reps, load_kind, origin) VALUES ($1, $2, 0, $3, 3, 8, 'none', 'coach') RETURNING id`,
     [t.tenantId, block, t.ids.exerciseId],
   )).rows[0].id as string;
+  await w.admin.query(`UPDATE week_versions SET state = 'published' WHERE id = $1`, [versionId]);
   return { versionId, itemId, weekId };
 }

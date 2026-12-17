@@ -41,12 +41,13 @@ async function seedAthlete(c) {
   const week = (await c.query(`INSERT INTO weeks (tenant_id, athlete_id, coach_id, start_date) VALUES ($1, $2, $3, '2027-01-04') RETURNING id`, [tenantId, ids.athlete, ids.coach])).rows[0].id;
   const version = (await c.query(
     `INSERT INTO week_versions (tenant_id, week_id, version_no, state, intent, phase, source, started_from, method_version, created_by, approved_by, approved_at, published_at)
-     VALUES ($1, $2, 1, 'published', 'progredir', 'base', 'manual', 'empty', 'method-v1', $3, $4, now(), now()) RETURNING id`,
+     VALUES ($1, $2, 1, 'draft', 'progredir', 'base', 'manual', 'empty', 'method-v1', $3, $4, now(), now()) RETURNING id`,
     [tenantId, week, ids.coach, ids.admin],
-  )).rows[0].id;
+  )).rows[0].id; // nasce rascunho: a árvore de versão publicada é imutável (HIST-ET-015)
   const day = (await c.query('INSERT INTO week_days (tenant_id, version_id, day_index, parts) VALUES ($1, $2, 1, 1) RETURNING id', [tenantId, version])).rows[0].id;
   const block = (await c.query(`INSERT INTO week_blocks (tenant_id, day_id, part, position, kind) VALUES ($1, $2, 1, 0, 'strength') RETURNING id`, [tenantId, day])).rows[0].id;
   const item = (await c.query(`INSERT INTO week_items (tenant_id, block_id, position, exercise_id, sets, reps, load_kind, origin) VALUES ($1, $2, 0, $3, 3, 8, 'none', 'coach') RETURNING id`, [tenantId, block, ex])).rows[0].id;
+  await c.query(`UPDATE week_versions SET state = 'published' WHERE id = $1`, [version]);
   return { ...ids, token: `${tenantId}.${secret}`, exerciseId: ex, versionId: version, itemId: item, weekId: week };
 }
 
@@ -56,8 +57,8 @@ async function cleanup(c, s) {
     await c.query('BEGIN');
     for (const sql of [
       'DELETE FROM pain_alerts WHERE tenant_id = $1', 'DELETE FROM workout_sets WHERE tenant_id = $1', 'DELETE FROM workout_sessions WHERE tenant_id = $1',
-      'DELETE FROM week_items WHERE tenant_id = $1', 'DELETE FROM week_blocks WHERE tenant_id = $1', 'DELETE FROM week_days WHERE tenant_id = $1',
-      'DELETE FROM week_versions WHERE tenant_id = $1', 'DELETE FROM weeks WHERE tenant_id = $1', 'DELETE FROM exercises WHERE tenant_id = $1',
+      // A semana sai por cascata: a árvore publicada não aceita DELETE direto (HIST-ET-015), mas a cascata a partir de `weeks` passa.
+      'DELETE FROM weeks WHERE tenant_id = $1', 'DELETE FROM exercises WHERE tenant_id = $1',
       'DELETE FROM sessions WHERE tenant_id = $1',
       'DELETE FROM users WHERE tenant_id = $1', 'DELETE FROM teams WHERE id = $1',
     ]) await c.query(sql, [s.tenantId]);

@@ -171,6 +171,43 @@ export const routeCases: RouteCase[] = [
     build: async (w) => ({ path: `/v1/week-versions/${(await w.newWeek('draft')).versionId}` }),
     expect: only(['coach'], 204, 403, { adminCoach: 404, otherCoach: 404 }),
   },
+  // HIST-ET-014 (revisão da semana): treinador vinculado; adminCoach e otherCoach não têm vínculo (404); admin e aluno: 403.
+  {
+    n: 51, contract: 'PUT /v1/week-versions/{versionId}/content', method: 'PUT',
+    build: async (w) => {
+      const { versionId } = await w.newWeek('draft');
+      return { path: `/v1/week-versions/${versionId}/content`, body: { days: [] }, headers: { 'if-match': '1' } };
+    },
+    expect: only(['coach'], 200, 403, { adminCoach: 404, otherCoach: 404 }),
+  },
+  {
+    n: 52, contract: 'POST /v1/week-versions/{versionId}/validate', method: 'POST',
+    build: async (w) => ({ path: `/v1/week-versions/${(await w.newWeek('draft')).versionId}/validate`, body: {} }),
+    expect: only(['coach'], 200, 403, { adminCoach: 404, otherCoach: 404 }),
+  },
+  {
+    n: 53, contract: 'GET /v1/week-versions/{versionId}/diff', method: 'GET',
+    build: async (w) => ({ path: `/v1/week-versions/${(await w.newWeek('draft')).versionId}/diff` }),
+    expect: only(['coach'], 200, 403, { adminCoach: 404, otherCoach: 404 }),
+  },
+  {
+    // Sem item pendente na semana nova, a persona com vínculo recebe 404 (item que não é da versão) depois de passar pelo vínculo: 404 também prova que a decisão não gravou.
+    n: 54, contract: 'PUT /v1/week-versions/{versionId}/change-decisions', method: 'PUT',
+    build: async (w) => ({ path: `/v1/week-versions/${(await w.newWeek('draft')).versionId}/change-decisions`, body: { decisions: [{ itemId: GHOST, decision: 'confirm' }] } }),
+    expect: only(['coach'], 404, 403, { adminCoach: 404, otherCoach: 404 }),
+  },
+  // HIST-ET-015: aprovar (o aluno de teste não tem `health`: a caixa de restrição vem marcada), nova versão e semana do aluno (só o aluno).
+  {
+    n: 56, contract: 'POST /v1/week-versions/{versionId}/approve', method: 'POST',
+    build: async (w) => ({ path: `/v1/week-versions/${(await w.newWeek('draft')).versionId}/approve`, body: { confirmedWarnings: [], restrictionConfirmed: true }, headers: idem() }),
+    expect: only(['coach'], 200, 403, { adminCoach: 404, otherCoach: 404 }),
+  },
+  {
+    n: 57, contract: 'POST /v1/week-versions/{versionId}/new-version', method: 'POST',
+    build: async (w) => ({ path: `/v1/week-versions/${(await w.newWeek('published')).versionId}/new-version`, body: {}, headers: idem() }),
+    expect: only(['coach'], 201, 403, { adminCoach: 404, otherCoach: 404 }),
+  },
+  { n: 62, contract: 'GET /v1/athletes/me/weeks/current', method: 'GET', build: () => ({ path: '/v1/athletes/me/weeks/current' }), expect: only(['athlete'], 200) },
   { n: 61, contract: 'GET /v1/ai-requests/{requestId}', method: 'GET', build: () => ({ path: `/v1/ai-requests/${GHOST}` }), expect: only(['coach', 'adminCoach', 'otherCoach'], 404) },
   // Treino do aluno (HIST-ET-018). Pacote e lote: só o aluno. Sessões: o aluno dono ou o treinador vinculado; quem não tem vínculo recebe 404 (corpo igual ao de id inexistente).
   { n: 63, contract: 'GET /v1/athletes/me/offline-pack', method: 'GET', build: () => ({ path: '/v1/athletes/me/offline-pack' }), expect: only(['athlete'], 200) },
@@ -205,13 +242,6 @@ export const pendingS2: string[] = [];
  * e reprova se uma delas ganhar controlador sem sair da lista. No fim do sprint a lista some.
  */
 export const pendingS3: string[] = [
-  'PUT /v1/week-versions/{versionId}/content',
-  'POST /v1/week-versions/{versionId}/validate',
-  'GET /v1/week-versions/{versionId}/diff',
-  'PUT /v1/week-versions/{versionId}/change-decisions',
-  'POST /v1/week-versions/{versionId}/approve',
-  'POST /v1/week-versions/{versionId}/new-version',
-  'GET /v1/athletes/me/weeks/current',
 ];
 
 /**

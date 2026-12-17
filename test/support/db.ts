@@ -145,7 +145,20 @@ function wrap(name: string): TestDatabase {
       const c = new pg.Client({ connectionString: baseUrls().migrator });
       await c.connect();
       try {
-        await c.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+        // O migrator não pode encerrar conexões de outro papel. Uma conexão `app` que ainda fecha depois do `app.close()`
+        // (o pool da fila fecha de forma assíncrona) faz o DROP falhar com 42501: espera até 10 s e tenta de novo.
+        for (let i = 0; ; i++) {
+          try {
+            await c.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+            break;
+          } catch (e) {
+            if ((e as { code?: string }).code !== '42501' || i >= 100) {
+              const left = await c.query('SELECT usename, application_name, state FROM pg_stat_activity WHERE datname = $1', [name]);
+              throw new Error(`DROP ${name} falhou; conexões abertas: ${JSON.stringify(left.rows)}`, { cause: e });
+            }
+            await new Promise((r) => setTimeout(r, 100));
+          }
+        }
       } finally {
         await c.end();
       }

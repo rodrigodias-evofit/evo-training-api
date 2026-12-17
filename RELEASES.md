@@ -1,5 +1,43 @@
 # Versões
 
+## v0.4.0 | 17/12/2026 | Sprint 3, semana do aluno, IA, revisão e aprovação
+
+**Entrou**
+- Semana do aluno: criar em branco, a partir da semana anterior ou com proposta da IA. Duas semanas a menos de 7 dias uma da outra não coexistem.
+- Fila de trabalhos no próprio banco. A IA roda fora de qualquer transação, e o resultado só é gravado depois de conferir de novo vínculo, autorização de saúde e regras do método.
+- Revisão: edição com controle de revisão, validação sem gravar, diferença contra a semana anterior e decisão sobre cada mudança da IA.
+- Aprovação e publicação. A árvore publicada fica imutável no banco. Nova versão copia a árvore e só muda o que o aluno vê depois de aprovada.
+- Semana atual do aluno, sem marca de IA, lesão nem texto de revisão.
+- A matriz de auditoria passou a provar 19 ações com gatilho real.
+
+**Testes:** 2252 testes, na verificação completa do GitHub. Também passou o teste de ponta a ponta com API, banco, web e aplicativo no navegador, todos reais.
+
+**Sem teste ou com limite conhecido**
+- Chamada a um provedor de IA real. Os testes usam o gateway falso.
+- Carga real e várias instâncias do trabalhador.
+- Antes de subir o trabalhador em produção, rode `node scripts/migrate-pgboss.mjs`.
+
+**Como voltar:** `node scripts/migrate-down.mjs v0.3.0 --confirm-data-loss` apaga semanas, versões e árvores. Depois, coloque a imagem da v0.3.0.
+
+## v0.3.0 | 17/12/2026 | Sprint 2, método, ficha e autorizações
+
+**Entrou**
+- Motor do método: regras, cargas, formatos e validação da semana, sem IA.
+- Catálogo com 120 exercícios da plataforma, exercícios da equipe e substitutos por equipamento ausente.
+- As seis autorizações do aluno, com texto versionado. Revogar vale no pedido seguinte. Apagar não tem volta.
+- Ficha, marcas de 1RM e lesões. Só o aluno e o treinador vinculado leem lesão, e só com a autorização de saúde em vigor.
+- Comandos `catalog:import` e `flag:set`.
+
+**Testes:** 1506 testes, na verificação completa do GitHub. Também passou o teste de ponta a ponta com API, banco, web e aplicativo no navegador, todos reais.
+
+**Sem teste ou com limite conhecido**
+- O treinador piloto ainda precisa conferir as regiões do corpo e o impacto dos 120 exercícios.
+- Os textos das autorizações aguardam revisão jurídica. Não os use em produção antes disso.
+- Dois treinadores que salvam a mesma ficha no mesmo instante ainda podem se sobrepor.
+- Envio de e-mail por SMTP real e carga real.
+
+**Como voltar:** `node scripts/migrate-down.mjs v0.2.0 --confirm-data-loss` apaga ficha, marcas, lesões, autorizações e catálogo. Depois, coloque a imagem da v0.2.0.
+
 ## v0.2.0 | 17/12/2026 | Sprint 1, acesso e equipes
 
 **Entrou**

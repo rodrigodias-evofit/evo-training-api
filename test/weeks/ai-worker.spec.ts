@@ -11,6 +11,7 @@ const COST = 90000n;
 
 beforeAll(async () => {
   w = await buildWeeksWorld('weeksworker');
+  await w.admin.query('DELETE FROM workout_sessions WHERE week_version_id IN (SELECT id FROM week_versions WHERE week_id = $1)', [w.A.ids.weekId]); // as sessões do seed (HIST-ET-018) prendem a versão
   await w.admin.query('DELETE FROM weeks WHERE id = $1', [w.A.ids.weekId]); // a semana publicada do seed viraria a base da IA (o gateway falso devolve a base)
 });
 afterAll(async () => { await w?.close(); });

@@ -85,6 +85,7 @@ describe('parada limpa', () => {
   it('app.close() espera o trabalho em andamento terminar, grava o resultado e solta todas as conexões', async () => {
     const w2 = await buildWeeksWorld('queuestop');
     try {
+      await w2.admin.query('DELETE FROM workout_sessions WHERE week_version_id IN (SELECT id FROM week_versions WHERE week_id = $1)', [w2.A.ids.weekId]); // as sessões do seed (HIST-ET-018) prendem a versão
       await w2.admin.query('DELETE FROM weeks WHERE id = $1', [w2.A.ids.weekId]);
       const r = await createWeek(w2, { startDate: '2061-01-05', intent: 'progredir', startedFrom: 'ai', restrictionConfirmed: true });
       expect(r.status).toBe(202);

@@ -72,7 +72,7 @@ describe('referências entre equipes', () => {
     expect(await code(ins(A.ids.exerciseId!))).toBe('ok');
   });
   it('dia ligado a versão de outra equipe: chave composta recusa (23503)', async () => {
-    const ver = (await admin.query('SELECT id FROM week_versions WHERE tenant_id = $1 LIMIT 1', [B.tenantId])).rows[0].id;
+    const ver = (await newVersion(B, await newWeek(B, '2070-02-09'), 1, 'draft')).rows[0].id; // rascunho: o gatilho da versão publicada (HIST-ET-015) dispara antes da chave
     expect(await code(admin.query('INSERT INTO week_days (tenant_id, version_id, day_index) VALUES ($1, $2, 5)', [A.tenantId, ver]))).toBe('23503');
   });
   it('semana com aluno de outra equipe: recusada (23503)', async () => {
