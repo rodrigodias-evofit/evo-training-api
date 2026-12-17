@@ -22,6 +22,7 @@ model User {
   linksAsAthlete   AthleteLink[]     @relation("LinkAthlete")
   linksAsCoach     AthleteLink[]     @relation("LinkCoach")
   linksCreated     AthleteLink[]     @relation("LinkCreator")
+  exercisesCreated Exercise[]
   consents         Consent[]         @relation("ConsentAthlete")
 
   @@unique([tenantId, id], map: "users_tenant_id_id_uq")

@@ -192,6 +192,19 @@ describe('critério 10: tratadores de revogação', () => {
     expect((await s.decide('health', 'revoked')).body.state).toBe('revoked');
     expect(events.map((e) => [e.kind, e.eraseData])).toEqual([['health', true], ['health', false]]);
   });
+  it('quem revogou mantendo o guardado pode pedir o apagamento depois; repetir a revogação sem apagar não grava nem chama ninguém', async () => {
+    const s = await student();
+    await s.decide('health', 'granted');
+    await s.decide('health', 'revoked');
+    events.length = 0;
+    expect((await s.decide('health', 'revoked')).status).toBe(200);
+    expect(events).toEqual([]);
+    const r = await s.decide('health', 'revoked', { eraseData: true });
+    expect([r.status, r.body.state]).toEqual([200, 'revoked']);
+    expect(events.map((e) => [e.athleteId, e.kind, e.eraseData])).toEqual([[s.id, 'health', true]]);
+    expect(await q(`SELECT 1 FROM consents WHERE athlete_id = $1 AND decision = 'revoked'`, [s.id])).toHaveLength(2);
+    expect((await q(`SELECT meta FROM audit_log WHERE action = 'consent.revoke' AND subject_user_id = $1 ORDER BY occurred_at, id`, [s.id])).map((x: any) => x.meta.eraseData)).toEqual([false, true]);
+  });
   it('tratador que lança erro desfaz a revogação: estado anterior, nenhuma linha nova, nenhuma auditoria', async () => {
     const s = await student();
     await s.decide('album_coach', 'granted');

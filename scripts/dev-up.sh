@@ -26,3 +26,9 @@ export DATABASE_URL="postgresql://app:${EVO_APP_PASSWORD}@127.0.0.1:55432/evo_de
 export OPS_DATABASE_URL="postgresql://evo_ops:${EVO_OPS_PASSWORD}@127.0.0.1:55432/evo_dev"   # só src/cli
 heavy yarn prisma migrate deploy
 echo "Banco pronto. Inicie a API com: heavy yarn build && node dist/main.js (ou yarn dev)."
+# catálogo base de exercícios (idempotente): precisa da API compilada (dist/)
+if [ -f dist/cli/main.js ]; then
+  OPS_DATABASE_URL="$OPS_DATABASE_URL" DATABASE_URL="$DATABASE_URL" node dist/cli/main.js catalog:import prisma/seed/catalog.v1.json
+else
+  echo "Para importar o catálogo base: heavy yarn build && node dist/cli/main.js catalog:import prisma/seed/catalog.v1.json"
+fi

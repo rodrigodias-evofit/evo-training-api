@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest';
 import { AccessModule } from './modules/access/index.js';
 import { ConsentController } from './modules/access/api/consent.controller.js';
 import { AthletesModule } from './modules/athletes/index.js';
-import { CatalogController } from './modules/catalog/api/catalog.controller.js';
 import { InjuriesController } from './modules/athletes/api/injuries.controller.js';
 import { MarksController } from './modules/athletes/api/marks.controller.js';
 import { PreferencesController } from './modules/athletes/api/preferences.controller.js';
@@ -14,7 +13,7 @@ import { AppError } from './platform/errors/index.js';
 import { openapi, type Json } from './testing/contract-compare.js';
 
 const newControllers: Type<unknown>[] = [
-  CatalogController, ProfileController, MarksController, InjuriesController, PreferencesController,
+  ProfileController, MarksController, InjuriesController, PreferencesController,
 ];
 const ops = Object.entries(openapi.paths).flatMap(([path, item]) =>
   ['get', 'post', 'put', 'patch', 'delete'].filter((v) => item[v]).map((v) => ({ key: `${v} ${path}`, path, op: item[v] as Json })),
@@ -48,7 +47,7 @@ describe('rotas novas respondem 501 enquanto a etapa 2 não chega', () => {
         expect(thrown).toMatchObject({ code: 'NOT_IMPLEMENTED', status: 501 });
       }
     }
-    expect(count).toBe(7 + 2 + 2 + 3 + 1); // rotas 40-46, 29-30, 31-32, 33-35, 36 (as rotas 37-39 e 104 já têm corpo, HIST-ET-010)
+    expect(count).toBe(2 + 2 + 3 + 1); // rotas 29-30, 31-32, 33-35, 36 (as demais do sprint 2 já têm corpo)
   });
   it('os módulos registram os controladores', () => {
     const registered = [AccessModule, AthletesModule].flatMap((m) => (Reflect.getMetadata('controllers', m) ?? []) as Type<unknown>[]);

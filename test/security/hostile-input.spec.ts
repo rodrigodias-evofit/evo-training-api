@@ -58,6 +58,33 @@ describe('cursor da lista de alunos', () => {
   });
 });
 
+describe('cursor do catálogo', () => {
+  it('percorre exercícios com nome longo e acento, sem repetir nem pular, e o cursor leva só o id', async () => {
+    const names = ['Ágata Exemplo', 'Óscar Exemplo', 'Oscar Exemplo Dois', `Ação ${'Muito Longa '.repeat(5)}`.slice(0, 80), 'İpek Exemplo', 'ipek exemplo dois', 'ẞanta Exemplo'];
+    const made = new Set<string>();
+    for (const namePt of names) {
+      const r = await api<any>(app, 'POST', '/v1/catalog/exercises', { token: A.tokens.admin, body: { namePt, patternCode: 'core', kind: 'accessory', stressRegions: ['hip'], equipment: [] } });
+      expect(r.status, namePt).toBe(201);
+      made.add(r.body.id);
+    }
+    const seen: string[] = [];
+    let next: string | null = null;
+    for (let i = 0; i < 40; i += 1) {
+      const r: any = await get(`/v1/catalog/exercises?limit=1${next ? `&cursor=${next}` : ''}`);
+      expect(r.status).toBe(200);
+      seen.push(...r.body.items.map((x: any) => x.id));
+      next = r.body.nextCursor;
+      if (!next) break;
+      const open = Buffer.from(next, 'base64url').toString('utf8');
+      expect(Object.keys(JSON.parse(open))).toEqual(['id']);
+      for (const part of [...names, r.body.items[0].namePt]) expect(open.toLowerCase()).not.toContain(part.toLowerCase());
+    }
+    expect(next).toBeNull();
+    expect(new Set(seen).size).toBe(seen.length);
+    for (const id of made) expect(seen).toContain(id);
+  });
+});
+
 describe('entrada hostil responde 400, nunca 500', () => {
   const bad = [
     cursor({ id: '-'.repeat(36) }),
@@ -67,15 +94,24 @@ describe('entrada hostil responde 400, nunca 500', () => {
     cursor({ at: '+275760-09-13T00:00:00.000Z', id: randomUUID() }),
     cursor({ at: '0000-01-01T00:00:00.000Z', id: randomUUID() }),
     cursor({ at: '2026-01-01T00:00:00.000Z', id: '-'.repeat(36) }),
+    cursor({ at: '2026-01-01', id: randomUUID() }),
+    cursor({ at: '2026-01-01T00:00:00Z', id: randomUUID() }),
     cursor(null),
     cursor([]),
     'nao-e-cursor',
   ];
-  it.each(['/v1/athletes', '/v1/team/users', '/v1/team/invites'])('cursor adulterado em %s', async (path) => {
+  it.each(['/v1/athletes', '/v1/team/users', '/v1/team/invites', '/v1/team/audit', '/v1/catalog/exercises'])('cursor adulterado em %s', async (path) => {
     for (const c of bad) expect({ c, status: (await get(`${path}?cursor=${c}`)).status }).toEqual({ c, status: 400 });
   });
   it('cursor de um aluno que não existe nesta equipe', async () => {
     expect((await get(`/v1/athletes?cursor=${cursor({ id: randomUUID() })}`)).status).toBe(400);
+  });
+  it('caractere nulo na busca do catálogo, no corpo e nos parâmetros', async () => {
+    expect((await get('/v1/catalog/exercises?q=a%00b')).status).toBe(400);
+    expect((await get('/v1/catalog/exercises?equipment=band%00')).status).toBe(400);
+    const body = { namePt: 'a\u0000b', patternCode: 'squat', kind: 'strength', stressRegions: ['knee'], equipment: [] };
+    expect((await api<any>(app, 'POST', '/v1/catalog/exercises', { token: A.tokens.admin, body })).status).toBe(400);
+    expect((await api<any>(app, 'PUT', `/v1/catalog/exercises/${randomUUID()}/substitutes`, { token: A.tokens.admin, body: { substitutes: [{ missingEquipmentCode: 'a\u0000', substituteId: randomUUID() }] } })).status).toBe(400);
   });
   it('caractere nulo na busca', async () => expect((await get('/v1/athletes?q=a%00b')).status).toBe(400));
   it('caractere nulo no corpo, em qualquer profundidade, com e sem sessão', async () => {

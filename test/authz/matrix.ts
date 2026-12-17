@@ -14,6 +14,10 @@ export interface World {
   freshToken(p: Persona): Promise<string>;
   /** Aluno novo da equipe A, sem vínculo. */
   newAthlete(): Promise<string>;
+  /** Exercício da equipe A, para leitura. */
+  exerciseId: string;
+  /** Exercício novo da equipe A, para as rotas que mudam estado. */
+  newExercise(): Promise<string>;
 }
 
 export interface Request {
@@ -68,9 +72,27 @@ export const routeCases: RouteCase[] = [
     // Administrador de outra equipe: o aluno novo é da equipe A, então 404.
     expect: adminsOnly(200, { otherTeamAdmin: 404 }),
   },
+  // Só administrador; a consulta é da equipe do token (o administrador da B vê só a B).
+  { n: 25, contract: 'GET /v1/team/audit', method: 'GET', build: () => ({ path: '/v1/team/audit' }), expect: adminsOnly(200) },
   { n: 27, contract: 'GET /v1/athletes', method: 'GET', build: () => ({ path: '/v1/athletes' }), expect: only(['admin', 'coach', 'adminCoach', 'otherCoach', 'otherTeamAdmin'], 200) },
   // O gate decide: administrador vê todos; treinador vinculado vê o seu; o aluno vê a si; treinador sem vínculo 403; outra equipe 404.
   { n: 28, contract: 'GET /v1/athletes/{athleteId}', method: 'GET', build: (w) => ({ path: `/v1/athletes/${w.athleteId}` }), expect: only(['admin', 'coach', 'athlete', 'adminCoach'], 200, 403, { otherTeamAdmin: 404 }) },
+  // Catálogo (HIST-ET-009): leitura para todos; escrita para administrador e treinador (o catálogo é da equipe, não de um treinador).
+  { n: 40, contract: 'GET /v1/catalog/meta', method: 'GET', build: () => ({ path: '/v1/catalog/meta' }), expect: everyone(200) },
+  { n: 41, contract: 'GET /v1/catalog/exercises', method: 'GET', build: () => ({ path: '/v1/catalog/exercises?limit=5' }), expect: everyone(200) },
+  { n: 42, contract: 'GET /v1/catalog/exercises/{id}', method: 'GET', build: (w) => ({ path: `/v1/catalog/exercises/${w.exerciseId}` }), expect: only([...TEAM_A], 200, 403, { otherTeamAdmin: 404 }) },
+  {
+    n: 43, contract: 'POST /v1/catalog/exercises', method: 'POST',
+    build: () => ({ path: '/v1/catalog/exercises', body: { namePt: `Exercício da Matriz ${randomUUID().slice(0, 8)}`, patternCode: 'core', kind: 'accessory', stressRegions: ['lower_back'], equipment: [] } }),
+    expect: only(['admin', 'coach', 'adminCoach', 'otherCoach', 'otherTeamAdmin'], 201),
+  },
+  { n: 44, contract: 'PATCH /v1/catalog/exercises/{id}', method: 'PATCH', build: async (w) => ({ path: `/v1/catalog/exercises/${await w.newExercise()}`, body: {} }), expect: only(['admin', 'coach', 'adminCoach', 'otherCoach'], 200, 403, { otherTeamAdmin: 404 }) },
+  { n: 45, contract: 'DELETE /v1/catalog/exercises/{id}', method: 'DELETE', build: async (w) => ({ path: `/v1/catalog/exercises/${await w.newExercise()}` }), expect: only(['admin', 'coach', 'adminCoach', 'otherCoach'], 204, 403, { otherTeamAdmin: 404 }) },
+  {
+    n: 46, contract: 'PUT /v1/catalog/exercises/{id}/substitutes', method: 'PUT',
+    build: async (w) => ({ path: `/v1/catalog/exercises/${await w.newExercise()}/substitutes`, body: { substitutes: [] } }),
+    expect: only(['admin', 'coach', 'adminCoach', 'otherCoach'], 200, 403, { otherTeamAdmin: 404 }),
+  },
   { n: 37, contract: 'GET /v1/consents/texts', method: 'GET', build: () => ({ path: '/v1/consents/texts' }), expect: everyone(200) },
   { n: 38, contract: 'GET /v1/athletes/me/consents', method: 'GET', build: () => ({ path: '/v1/athletes/me/consents' }), expect: only(['athlete'], 200) },
   // Só o aluno decide: recusar bodyfat é idempotente e não depende da chave desligada.
@@ -79,12 +101,10 @@ export const routeCases: RouteCase[] = [
 ];
 
 /**
- * Rotas autenticadas do contrato que ainda respondem 501 (a HIST-ET-007 as implementa). Lista curta e explícita:
- * o spec reprova se uma rota daqui deixar de responder 501 (então ela passa a ter linha na matriz) ou se também estiver em `routeCases`.
+ * Rotas autenticadas do contrato que ainda respondem 501. Vazia desde a HIST-ET-007 (rota 25 implementada).
+ * Uma rota nova que nasça com 501 entra aqui; o spec reprova se ela passar a responder outra coisa sem sair da lista.
  */
-export const pendingUntil007: Array<{ n: number; contract: string; method: string; path: string; as: Persona }> = [
-  { n: 25, contract: 'GET /v1/team/audit', method: 'GET', path: '/v1/team/audit', as: 'admin' },
-];
+export const pendingUntil007: Array<{ n: number; contract: string; method: string; path: string; as: Persona }> = [];
 
 /** Rotas do sprint 2 que ainda respondem 501. Cada história tira as suas daqui e põe na matriz; no fim do sprint a lista some. */
 export const pendingS2: string[] = [
@@ -96,11 +116,4 @@ export const pendingS2: string[] = [
   'POST /v1/athletes/{athleteId}/injuries',
   'PATCH /v1/athletes/{athleteId}/injuries/{injuryId}',
   'PUT /v1/athletes/me/preferences',
-  'GET /v1/catalog/meta',
-  'GET /v1/catalog/exercises',
-  'POST /v1/catalog/exercises',
-  'GET /v1/catalog/exercises/{id}',
-  'PATCH /v1/catalog/exercises/{id}',
-  'DELETE /v1/catalog/exercises/{id}',
-  'PUT /v1/catalog/exercises/{id}/substitutes',
 ];

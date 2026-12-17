@@ -19,7 +19,7 @@ export const catalogMetaSchema = z.object({
   formats: z.array(z.object({ code: z.string(), labelPt: z.string(), params: z.array(z.object({ name: z.string(), min: z.number().int(), max: z.number().int() })) })),
   conversions: z.object({
     lbToKg: z.array(z.object({ lb: z.number(), kg: z.number() })),
-    runEquivalents: z.array(z.object({ runM: z.number(), bikeCal: z.tuple([z.number(), z.number()]), rowM: z.number(), doubleUnders: z.number() })),
+    runEquivalents: z.array(z.object({ runM: z.number(), bikeCal: z.tuple([z.number(), z.number()]), rowM: z.number().nullable(), doubleUnders: z.number().nullable() })),
     rpePct: z.array(z.object({ pct: z.number(), rpe: z.tuple([z.number(), z.number()]) })),
     duToSu: z.literal(2),
   }),

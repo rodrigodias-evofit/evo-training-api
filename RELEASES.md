@@ -1,5 +1,23 @@
 # Versões
 
+## v0.2.0 | 17/12/2026 | Sprint 1, acesso e equipes
+
+**Entrou**
+- Entrar, sair, aparelhos conectados, bloqueio por tentativas e aceite de termos.
+- Equipes, convites por e-mail, papéis e redefinição de senha.
+- Vínculo entre aluno e treinador. Só o treinador vinculado abre o aluno.
+- Auditoria só de acréscimo, com consulta para o administrador e limpeza depois de 5 anos.
+- Comandos `team:create`, `team:invite-admin` e `audit:purge`.
+
+**Testes:** 672 testes, na verificação completa do GitHub. Também passou o teste de ponta a ponta com API, banco, web e aplicativo no navegador, todos reais.
+
+**Sem teste ou com limite conhecido**
+- Envio de e-mail por SMTP real. O desenvolvimento grava o e-mail em arquivo.
+- Carga real.
+- O proxy de produção não pode registrar o caminho de `/invite/` nem a consulta de `/reset`.
+
+**Como voltar:** `node scripts/migrate-down.mjs v0.1.0 --confirm-data-loss` desce até a 0001 e apaga contas e auditoria. Depois, coloque a imagem da versão anterior.
+
 ## v0.1.0 | 17/12/2026 | Sprint 0, fundação
 
 **Entrou**
