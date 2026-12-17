@@ -74,6 +74,7 @@ export class AuthGuard implements CanActivate {
       tenantId: parsed.tenantId,
       actor,
       inTx: false,
+      http: { method: req.method, route: `${req.baseUrl ?? ''}${req.route?.path ?? ''}`.slice(0, 120) },
     };
     req.evoCtx = evoCtx;
 

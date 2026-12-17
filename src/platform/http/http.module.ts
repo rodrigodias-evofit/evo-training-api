@@ -4,10 +4,10 @@ import { ThrottlerGuard, ThrottlerModule, type ThrottlerOptions } from '@nestjs/
 import type { ExecutionContext } from '@nestjs/common';
 import { sha256 } from '../crypto/hash.js';
 import { rateLimitIp } from './client-ip.js';
-import { ZodValidationPipe } from 'nestjs-zod';
 import { AllExceptionsFilter } from '../errors/all-exceptions.filter.js';
 import { HealthController } from './health.controller.js';
 import { RequestContextMiddleware } from './request-context.middleware.js';
+import { SafeInputPipe } from './safe-input.pipe.js';
 
 type Req = { path?: string; ip?: string; headers: Record<string, string | string[] | undefined> };
 const reqOf = (ctx: ExecutionContext) => ctx.switchToHttp().getRequest<Req>();
@@ -39,7 +39,7 @@ export const THROTTLERS: ThrottlerOptions[] = [
   controllers: [HealthController],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
-    { provide: APP_PIPE, useClass: ZodValidationPipe },
+    { provide: APP_PIPE, useClass: SafeInputPipe },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
   ],
 })

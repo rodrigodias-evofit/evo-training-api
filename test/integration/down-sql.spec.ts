@@ -34,11 +34,12 @@ const tables = async () =>
   (await c.query("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY 1")).rows.map((r) => r.table_name as string);
 const tables4 = ['audit_log', 'consent_texts', 'login_throttle', 'sessions', 'teams', 'terms_acceptances', 'users'];
 const tables5 = ['idempotency_keys', 'invites', 'password_resets'];
+const tables6 = ['athlete_links'];
 
 describe('down.sql', () => {
   it('0001: desce e sobe sem perder o dado de sonda', async () => {
     migrateDeploy(td.adminUrl);
-    expect(await applied()).toEqual(['202701010001_s0_platform_base', '202701010004_s1_identity_core', '202701010005_s1_teams_invites']);
+    expect(await applied()).toEqual(['202701010001_s0_platform_base', '202701010004_s1_identity_core', '202701010005_s1_teams_invites', '202701010006_s1_access_links']);
     const before = await funcs();
     expect(before).toEqual([...base4, ...ids4].sort());
 
@@ -46,7 +47,7 @@ describe('down.sql', () => {
     await c.query("INSERT INTO probe.items VALUES (1,'a'),(2,'b'),(3,'c')");
     const s0 = await sonda();
 
-    expect(await tables()).toEqual(['_prisma_migrations', ...tables4, ...tables5].sort());
+    expect(await tables()).toEqual(['_prisma_migrations', ...tables4, ...tables5, ...tables6].sort());
     // dado de sonda na 0004: uma equipe e um usuário
     await c.query(`INSERT INTO teams (id, name, name_key) VALUES ('0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b', 'Equipe Sonda', 'equipe sonda')`);
     await c.query(`INSERT INTO users (tenant_id, email, name, is_coach) VALUES ('0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b', 'sonda@exemplo.test', 'Sonda', true)`);
@@ -60,12 +61,12 @@ describe('down.sql', () => {
     const parcial = down('v0.1.0', '--confirm-data-loss');
     expect(parcial.status, parcial.stderr + parcial.stdout).toBe(0);
     expect(await funcs()).toEqual(base4); // as 4 funções da 0001 seguem
-    expect(await tables()).toEqual(['_prisma_migrations']); // as 7 tabelas da 0004 e as 3 da 0005 saíram
+    expect(await tables()).toEqual(['_prisma_migrations']); // as 7 tabelas da 0004 e as 3 da 0005 e a da 0006 saíram
     expect(await applied()).toEqual(['202701010001_s0_platform_base']);
 
-    // volta a subir a 0004 e a 0005 e confirma que tudo volta
+    // volta a subir a 0004, a 0005 e a 0006 e confirma que tudo volta
     migrateDeploy(td.adminUrl);
-    expect(await tables()).toEqual(['_prisma_migrations', ...tables4, ...tables5].sort());
+    expect(await tables()).toEqual(['_prisma_migrations', ...tables4, ...tables5, ...tables6].sort());
     expect(await funcs()).toEqual([...base4, ...ids4].sort());
 
     const r = down('v0.0.0', '--confirm-data-loss');
@@ -79,9 +80,11 @@ describe('down.sql', () => {
     expect(await sonda()).toBe(s0);
   });
 
-  it('descer até a etiqueta v0.1.0 desce a 0005 e a 0004, em ordem inversa, e não a própria 0001', async () => {
+  it('descer até a etiqueta v0.1.0 desce a 0006, a 0005 e a 0004, em ordem inversa, e não a própria 0001', async () => {
     const r = down('v0.1.0', '--confirm-data-loss');
     expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout.indexOf('202701010006_s1_access_links: desceu')).toBeGreaterThanOrEqual(0);
+    expect(r.stdout.indexOf('202701010006_s1_access_links: desceu')).toBeLessThan(r.stdout.indexOf('202701010005_s1_teams_invites: desceu'));
     expect(r.stdout.indexOf('202701010005_s1_teams_invites: desceu')).toBeGreaterThanOrEqual(0);
     expect(r.stdout.indexOf('202701010005_s1_teams_invites: desceu')).toBeLessThan(r.stdout.indexOf('202701010004_s1_identity_core: desceu'));
     expect(await applied()).toEqual(['202701010001_s0_platform_base']);

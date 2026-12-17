@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { AuditService } from '../../audit/index.js';
 import { Db } from '../../../platform/db/index.js';
 import { AppError } from '../../../platform/errors/index.js';
-import { decodeCursor, encodeCursor } from '../domain/invite.js';
+import { decodeTimeCursor, encodeTimeCursor } from '../../../platform/http/index.js';
 import { SessionRepository } from '../infra/session.repository.js';
 import { TeamUserRepository, type TeamUserRow } from '../infra/team-user.repository.js';
 
@@ -26,15 +26,14 @@ export class TeamUsersService {
   ) {}
 
   list(query: { role?: 'admin' | 'coach' | 'athlete'; status?: 'active' | 'disabled'; cursor?: string; limit: number }) {
-    const cursor = query.cursor ? decodeCursor(query.cursor) : null;
-    if (query.cursor && !cursor) throw new AppError('VALIDATION_FAILED', 400);
+    const cursor = decodeTimeCursor(query.cursor);
     return this.db.transaction(async () => {
       const rows = await this.users.list(query.role, query.status, cursor, query.limit);
       const page = rows.slice(0, query.limit);
       const last = page.at(-1);
       return {
         items: page.map(toItem),
-        nextCursor: rows.length > query.limit && last ? encodeCursor(last.created_at, last.id) : null,
+        nextCursor: rows.length > query.limit && last ? encodeTimeCursor(last.created_at, last.id) : null,
       };
     });
   }
@@ -43,6 +42,7 @@ export class TeamUsersService {
     const touchesRoles = body.roles?.admin !== undefined || body.roles?.coach !== undefined;
     if (!touchesRoles && body.status === undefined) throw new AppError('VALIDATION_FAILED', 400);
     return this.db.transaction(async () => {
+      // Ordem fixa das travas, a mesma de access/LinkService: 1. administradores ativos, 2. aluno, 3. treinador. Aqui o alvo é o aluno ou o treinador.
       // Trava os administradores ativos ANTES de ler o alvo: duas mudanças simultâneas viram fila e a segunda vê o resultado da primeira.
       const admins = await this.users.lockActiveAdmins();
       const target = await this.users.byIdForUpdate(userId);
