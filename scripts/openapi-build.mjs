@@ -53,6 +53,9 @@ const pageParams = [
   queryParam('limit', { type: 'integer', minimum: 1, maximum: 100, default: 50 }),
 ];
 
+const auditActions = ['auth.login', 'auth.login_failed', 'auth.logout', 'auth.password_reset', 'user.role_change', 'user.disable', 'link.change', 'invite.create', 'invite.accept', 'week.approve', 'week.change_decision', 'consent.grant', 'consent.decline', 'consent.revoke', 'access.health_read', 'access.photo_view', 'export.request', 'export.download', 'account.erase', 'flag.change', 'authz.denied', 'ai.call', 'team.update']; // src/modules/audit/audit.actions.ts; o teste de contrato confere
+const consentKinds = ['health', 'health_diary', 'meal_ai', 'album', 'album_coach', 'bodyfat'];
+
 const doc = {
   openapi: '3.1.0',
   info: { title: 'Evo-Training API', version },
@@ -376,6 +379,79 @@ const doc = {
         },
       },
     },
+    '/v1/team/athletes/{athleteId}/coach': {
+      put: {
+        operationId: 'changeAthleteCoach',
+        summary: 'Trocar o treinador do aluno (encerra o vínculo ativo e cria outro; vale na hora)',
+        security: bearer,
+        ...admin,
+        parameters: [pathParam('athleteId')],
+        requestBody: { required: true, content: json(ref('ChangeCoachRequest')) },
+        responses: {
+          200: { description: 'vínculo ativo; o mesmo treinador de novo devolve o vínculo atual sem gravar nada', content: json(ref('AthleteLink')) },
+          ...invalid,
+          ...authed,
+          ...forbidden,
+          404: errorResponse('NOT_FOUND (aluno inexistente, que não é aluno ou de outra equipe)'),
+          409: errorResponse('CONFLICT (outra troca aconteceu ao mesmo tempo; tente de novo)'),
+          422: errorResponse('ROLE_INVALID (coachId não é treinador ativo da equipe)'),
+          ...common,
+        },
+      },
+    },
+    '/v1/athletes': {
+      get: {
+        operationId: 'listAthletes',
+        summary: 'Alunos que o usuário pode ver (administrador: todos; treinador: os vinculados a ele)',
+        security: bearer,
+        'x-roles': ['admin', 'coach'],
+        parameters: [
+          queryParam('q', { type: 'string', minLength: 1, maxLength: 100 }, 'Parte do nome.'),
+          queryParam('status', { type: 'string', enum: ['active', 'disabled'], default: 'active' }),
+          ...pageParams,
+        ],
+        responses: { 200: { description: 'ok, por lower(nome) e id', content: json(ref('AthletesPage')) }, ...invalid, ...authed, ...forbidden, ...common },
+      },
+    },
+    '/v1/athletes/{athleteId}': {
+      get: {
+        operationId: 'getAthlete',
+        summary: 'Resumo do aluno (o AccessGate decide o acesso)',
+        security: bearer,
+        parameters: [{ name: 'athleteId', in: 'path', required: true, description: 'UUID do aluno, ou "me" para o próprio aluno. Outro texto devolve 404.', schema: { type: 'string', minLength: 1, maxLength: 64 } }],
+        responses: {
+          200: { description: 'ok', content: json(ref('AthleteSummary')) },
+          ...authed,
+          ...forbidden,
+          404: errorResponse('NOT_FOUND (aluno inexistente, que não é aluno, de outra equipe ou id mal escrito; corpo igual em todos os casos)'),
+          ...common,
+        },
+      },
+    },
+    '/v1/team/audit': {
+      get: {
+        operationId: 'listTeamAudit',
+        summary: 'Auditoria da equipe, do mais novo ao mais antigo (a consulta não grava auditoria)',
+        security: bearer,
+        ...admin,
+        parameters: [
+          queryParam('action', { type: 'string', enum: auditActions }),
+          queryParam('actorId', uuid),
+          queryParam('subjectId', uuid),
+          queryParam('from', dateTime, 'Início do período (inclusive), ISO 8601 com fuso.'),
+          queryParam('to', dateTime, 'Fim do período (exclusivo), ISO 8601 com fuso.'),
+          ...pageParams,
+        ],
+        responses: {
+          200: { description: 'ok, por occurredAt e id', content: json(ref('AuditPage')) },
+          400: errorResponse('VALIDATION_FAILED (formato errado: ação desconhecida, uuid ou data malformados, cursor ilegível)'),
+          ...authed,
+          ...forbidden,
+          422: errorResponse('VALIDATION_FAILED (from depois de to, ou intervalo maior que 366 dias)'),
+          ...common,
+        },
+      },
+    },
   },
   components: {
     securitySchemes: {
@@ -522,6 +598,51 @@ const doc = {
       }),
       TeamInvitesPage: obj(['items', 'nextCursor'], {
         items: { type: 'array', items: ref('InviteItem') },
+        nextCursor: nullable({ type: 'string' }),
+      }),
+      ChangeCoachRequest: obj(['coachId'], { coachId: uuid }),
+      AthleteLink: obj(['id', 'athleteId', 'coachId', 'startedAt', 'endedAt'], {
+        id: uuid,
+        athleteId: uuid,
+        coachId: uuid,
+        startedAt: dateTime,
+        endedAt: nullable(dateTime),
+      }),
+      CoachRef: obj(['id', 'name'], { id: uuid, name: { type: 'string' } }),
+      AthleteListItem: obj(['id', 'name', 'email', 'status', 'coach'], {
+        id: uuid,
+        name: { type: 'string' },
+        email: { type: 'string' },
+        status: { type: 'string', enum: ['active', 'disabled'] },
+        coach: { anyOf: [ref('CoachRef'), { type: 'null' }] },
+      }),
+      AthletesPage: obj(['items', 'nextCursor'], {
+        items: { type: 'array', items: ref('AthleteListItem') },
+        nextCursor: nullable({ type: 'string' }),
+      }),
+      ConsentState: obj(['kind', 'state'], { kind: { type: 'string', enum: consentKinds }, state: { type: 'string' } }),
+      AthleteSummary: obj(['id', 'name', 'email', 'status', 'coach', 'consents'], {
+        id: uuid,
+        name: { type: 'string' },
+        email: { type: 'string' },
+        status: { type: 'string', enum: ['active', 'disabled'] },
+        coach: { anyOf: [ref('CoachRef'), { type: 'null' }] },
+        consents: { type: 'array', items: ref('ConsentState') },
+      }),
+      AuditItem: obj(['id', 'occurredAt', 'action', 'actorUserId', 'actorName', 'objectType', 'objectId', 'subjectUserId', 'subjectName', 'meta'], {
+        id: uuid,
+        occurredAt: dateTime,
+        action: { type: 'string', enum: auditActions },
+        actorUserId: nullable(uuid),
+        actorName: nullable({ type: 'string' }),
+        objectType: nullable({ type: 'string' }),
+        objectId: nullable(uuid),
+        subjectUserId: nullable(uuid),
+        subjectName: nullable({ type: 'string' }),
+        meta: { type: 'object', additionalProperties: true },
+      }),
+      AuditPage: obj(['items', 'nextCursor'], {
+        items: { type: 'array', items: ref('AuditItem') },
         nextCursor: nullable({ type: 'string' }),
       }),
     },
