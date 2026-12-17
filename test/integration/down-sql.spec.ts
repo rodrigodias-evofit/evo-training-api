@@ -1,6 +1,7 @@
 // Ensaio do down.sql (T-5 não testou). Cada teste usa um banco limpo e o script real migrate-down.mjs.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { connect, createCleanDatabase, migrateDeploy, type TestDatabase } from '../support/db.js';
@@ -28,85 +29,85 @@ afterAll(async () => {
   await td?.drop();
 });
 
-const base4 = ['app_tenant_id', 'evo_append_only_guard', 'evo_enable_tenant_rls', 'set_updated_at'];
-const fn9 = ['exercise_child_tenant_guard', 'exercise_substitute_ref_guard'];
-const ids4 = ['audit_log_guard', 'gate_active_tenants', 'gate_user_by_email', 'users_adult_check'];
+/** Toda migração, na ordem. Cada história acrescenta uma linha no fim, com as tabelas e as funções que cria. */
+const steps: { name: string; tables: string[]; funcs: string[] }[] = [
+  { name: '202701010001_s0_platform_base', tables: [], funcs: ['app_tenant_id', 'evo_append_only_guard', 'evo_enable_tenant_rls', 'set_updated_at'] },
+  {
+    name: '202701010004_s1_identity_core',
+    tables: ['audit_log', 'consent_texts', 'login_throttle', 'sessions', 'teams', 'terms_acceptances', 'users'],
+    funcs: ['audit_log_guard', 'gate_active_tenants', 'gate_user_by_email', 'users_adult_check'],
+  },
+  { name: '202701010005_s1_teams_invites', tables: ['idempotency_keys', 'invites', 'password_resets'], funcs: [] },
+  { name: '202701010006_s1_access_links', tables: ['athlete_links'], funcs: [] },
+  {
+    name: '202701010009_s2_catalog_core',
+    tables: ['equipment_types', 'exercise_equipment', 'exercise_substitutes', 'exercises', 'movement_patterns'],
+    funcs: ['exercise_child_tenant_guard', 'exercise_substitute_ref_guard'],
+  },
+];
+/** Última migração de cada etiqueta, do mesmo arquivo que o script usa. */
+const releases = JSON.parse(readFileSync(`${root}scripts/release-map.json`, 'utf8')) as Record<string, string>;
+const upTo = (tag: string) => steps.filter((s) => s.name.slice(0, 12) <= releases[tag]!);
 const tables = async () =>
   (await c.query("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY 1")).rows.map((r) => r.table_name as string);
-const tables4 = ['audit_log', 'consent_texts', 'login_throttle', 'sessions', 'teams', 'terms_acceptances', 'users'];
-const tables5 = ['idempotency_keys', 'invites', 'password_resets'];
-const tables6 = ['athlete_links'];
-const tables9 = ['equipment_types', 'exercise_equipment', 'exercise_substitutes', 'exercises', 'movement_patterns'];
+const expectSchema = async (list: typeof steps) => {
+  expect(await applied()).toEqual(list.map((s) => s.name));
+  expect(await tables()).toEqual(['_prisma_migrations', ...list.flatMap((s) => s.tables)].sort());
+  expect(await funcs()).toEqual(list.flatMap((s) => s.funcs).sort());
+};
 
 describe('down.sql', () => {
-  it('0001: desce e sobe sem perder o dado de sonda', async () => {
+  it('a lista deste teste tem toda migração do repositório', () => {
+    const dirs = readdirSync(`${root}prisma/migrations`, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
+    expect(steps.map((s) => s.name)).toEqual(dirs);
+  });
+
+  it('desce tudo e sobe de novo sem perder o dado de sonda', async () => {
     migrateDeploy(td.adminUrl);
-    expect(await applied()).toEqual(['202701010001_s0_platform_base', '202701010004_s1_identity_core', '202701010005_s1_teams_invites', '202701010006_s1_access_links', '202701010009_s2_catalog_core']);
-    const before = await funcs();
-    expect(before).toEqual([...base4, ...ids4, ...fn9].sort());
+    await expectSchema(steps);
 
     await c.query('CREATE SCHEMA probe; CREATE TABLE probe.items (id int PRIMARY KEY, label text NOT NULL)');
     await c.query("INSERT INTO probe.items VALUES (1,'a'),(2,'b'),(3,'c')");
     const s0 = await sonda();
 
-    expect(await tables()).toEqual(['_prisma_migrations', ...tables4, ...tables5, ...tables6, ...tables9].sort());
-    // dado de sonda na 0004: uma equipe e um usuário
+    // dado de sonda: uma equipe, um usuário e um convite
     await c.query(`INSERT INTO teams (id, name, name_key) VALUES ('0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b', 'Equipe Sonda', 'equipe sonda')`);
     await c.query(`INSERT INTO users (tenant_id, email, name, is_coach) VALUES ('0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b', 'sonda@exemplo.test', 'Sonda', true)`);
-
     await c.query(`INSERT INTO invites (tenant_id, email, is_coach, token_hash, expires_at) VALUES ('0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b', 'convite-sonda@exemplo.test', true, '\\x01', now() + interval '1 day')`);
-
-    // descer até v0.1.0 exige confirmar a perda de dado e mantém a 0001
-    const semConfirmar = down('v0.1.0');
-    expect(semConfirmar.status).toBe(1);
-    expect(semConfirmar.stderr).toContain('esta volta apagaria dado de aluno');
-    const parcial = down('v0.1.0', '--confirm-data-loss');
-    expect(parcial.status, parcial.stderr + parcial.stdout).toBe(0);
-    expect(await funcs()).toEqual(base4); // as 4 funções da 0001 seguem
-    expect(await tables()).toEqual(['_prisma_migrations']); // as 7 tabelas da 0004 e as 3 da 0005 e a da 0006 saíram
-    expect(await applied()).toEqual(['202701010001_s0_platform_base']);
-
-    // volta a subir a 0004, a 0005 e a 0006 e confirma que tudo volta
-    migrateDeploy(td.adminUrl);
-    expect(await tables()).toEqual(['_prisma_migrations', ...tables4, ...tables5, ...tables6, ...tables9].sort());
-    expect(await funcs()).toEqual([...base4, ...ids4, ...fn9].sort());
 
     const r = down('v0.0.0', '--confirm-data-loss');
     expect(r.status, r.stderr + r.stdout).toBe(0);
-    expect(await funcs()).toEqual([]); // todas as funções somem
+    expect(await funcs()).toEqual([]);
     expect(await applied()).toEqual([]);
     expect(await sonda()).toBe(s0);
 
     migrateDeploy(td.adminUrl);
-    expect(await funcs()).toEqual(before); // as funções voltam
+    await expectSchema(steps);
     expect(await sonda()).toBe(s0);
   });
 
-  it('descer até a etiqueta v0.2.0 desfaz só a 0009 (catálogo) e a subida a devolve', async () => {
-    const sem = down('v0.2.0');
-    expect(sem.status).toBe(1);
-    expect(sem.stderr).toContain('esta volta apagaria dado de aluno');
-    const r = down('v0.2.0', '--confirm-data-loss');
-    expect(r.status, r.stderr + r.stdout).toBe(0);
-    expect(await applied()).toEqual(['202701010001_s0_platform_base', '202701010004_s1_identity_core', '202701010005_s1_teams_invites', '202701010006_s1_access_links']);
-    expect(await tables()).toEqual(['_prisma_migrations', ...tables4, ...tables5, ...tables6].sort());
-    expect(await funcs()).toEqual([...base4, ...ids4].sort());
-    migrateDeploy(td.adminUrl);
-    expect(await tables()).toEqual(['_prisma_migrations', ...tables4, ...tables5, ...tables6, ...tables9].sort());
-    expect(await funcs()).toEqual([...base4, ...ids4, ...fn9].sort());
-  });
-
-  it('descer até a etiqueta v0.1.0 desce a 0006, a 0005 e a 0004, em ordem inversa, e não a própria 0001', async () => {
-    const r = down('v0.1.0', '--confirm-data-loss');
-    expect(r.status, r.stderr).toBe(0);
-    expect(r.stdout.indexOf('202701010006_s1_access_links: desceu')).toBeGreaterThanOrEqual(0);
-    expect(r.stdout.indexOf('202701010006_s1_access_links: desceu')).toBeLessThan(r.stdout.indexOf('202701010005_s1_teams_invites: desceu'));
-    expect(r.stdout.indexOf('202701010005_s1_teams_invites: desceu')).toBeGreaterThanOrEqual(0);
-    expect(r.stdout.indexOf('202701010005_s1_teams_invites: desceu')).toBeLessThan(r.stdout.indexOf('202701010004_s1_identity_core: desceu'));
-    expect(await applied()).toEqual(['202701010001_s0_platform_base']);
-    const again = down('v0.1.0', '--confirm-data-loss');
+  // Da etiqueta mais nova para a mais antiga: cada volta desfaz só o que veio depois dela, e a subida devolve tudo.
+  it.each(Object.keys(releases).reverse().map((tag) => [tag]))('descer até %s para no ponto certo, em ordem inversa, e a subida devolve tudo', async (tag) => {
+    const keep = upTo(tag);
+    const gone = steps.slice(keep.length).reverse();
+    const destroys = gone.some((s) => readFileSync(`${root}prisma/migrations/${s.name}/down.sql`, 'utf8').includes('evo:destroys-data'));
+    const sem = down(tag);
+    expect(sem.status, sem.stderr + sem.stdout).toBe(destroys ? 1 : 0);
+    if (destroys) {
+      expect(sem.stderr).toContain('esta volta apagaria dado de aluno');
+      await expectSchema(steps); // recusou antes de mexer
+      const r = down(tag, '--confirm-data-loss');
+      expect(r.status, r.stderr + r.stdout).toBe(0);
+      const at = gone.map((s) => r.stdout.indexOf(`${s.name}: desceu`));
+      expect(at.every((x) => x >= 0)).toBe(true);
+      expect(at).toEqual([...at].sort((a, b) => a - b));
+    }
+    await expectSchema(keep);
+    const again = down(tag, '--confirm-data-loss');
     expect(again.status).toBe(0);
     expect(again.stdout).toContain('nada a descer');
+    migrateDeploy(td.adminUrl);
+    await expectSchema(steps);
   });
 
   it('etiqueta desconhecida para com erro', () => {
