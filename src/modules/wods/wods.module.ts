@@ -9,8 +9,8 @@ import { WodQueryService, WodQueryServiceImpl } from './app/wod-query.service.js
 import { WodService } from './app/wod.service.js';
 import { AthleteEquipmentReader, BoardOptInReader } from './domain/athlete-ports.js';
 import { NoopWodPdfRequester, WOD_PDF_REQUEST } from './domain/wod-pdf-request.port.js';
+import { SqlAthleteEquipmentReader, SqlBoardOptInReader } from './infra/athlete-readers.js';
 import { CohortRepository } from './infra/cohort.repository.js';
-import { ProvisionalAthleteEquipmentReader, ProvisionalBoardOptInReader } from './infra/provisional-athlete-readers.js';
 import { ResultRepository } from './infra/result.repository.js';
 import { WodRepository } from './infra/wod.repository.js';
 
@@ -22,9 +22,8 @@ import { WodRepository } from './infra/wod.repository.js';
     CohortService, WodService, BoardService, ConversionService, WodQueryServiceImpl,
     { provide: WodQueryService, useExisting: WodQueryServiceImpl },
     { provide: WOD_PDF_REQUEST, useClass: NoopWodPdfRequester }, // a HIST-ET-022 troca a implementação
-    // PONTO DE LIGAÇÃO da HIST-ET-011: troque `useClass` por consultas SQL a `athlete_profiles.show_on_board` e `athlete_equipment`.
-    { provide: BoardOptInReader, useClass: ProvisionalBoardOptInReader },
-    { provide: AthleteEquipmentReader, useClass: ProvisionalAthleteEquipmentReader },
+    { provide: BoardOptInReader, useClass: SqlBoardOptInReader },
+    { provide: AthleteEquipmentReader, useClass: SqlAthleteEquipmentReader },
   ],
   exports: [WodQueryService],
 })

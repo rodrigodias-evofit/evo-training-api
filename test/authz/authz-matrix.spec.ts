@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { newToken } from '../../src/platform/crypto/token.js';
 import { api, createTestApp } from '../support/app.js';
 import { connect, createTestDatabase, type TestDatabase } from '../support/db.js';
-import { seedFull, type TeamSeed } from '../support/seed-full.js';
+import { grantConsent, seedFull, type TeamSeed } from '../support/seed-full.js';
 import { newMailDir } from '../support/team-flows.js';
 import { PERSONAS, pendingS2, pendingUntil007, routeCases, type Persona, type World } from './matrix.js';
 
@@ -60,6 +60,19 @@ beforeAll(async () => {
         [id, A.tenantId, `m_${id.replace(/-/g, '').slice(0, 20)}`],
       );
       return id;
+    },
+    async healthAthlete(withInjury = false) {
+      const id = randomUUID();
+      await admin.query(`INSERT INTO users (id, tenant_id, email, name, password_hash, is_athlete, birth_date) VALUES ($1, $2, $3, 'Aluno Matriz Saude', 'x', true, '1990-01-01')`, [id, A.tenantId, `${id}@exemplo.test`]);
+      await admin.query('INSERT INTO athlete_links (tenant_id, athlete_id, coach_id, created_by) VALUES ($1, $2, $3, $4)', [A.tenantId, id, A.coachId, A.adminId]);
+      await grantConsent(admin, A.tenantId, id, 'health');
+      const { token, hash } = newToken(A.tenantId);
+      await admin.query(`INSERT INTO sessions (tenant_id, user_id, token_hash, client, expires_at) VALUES ($1, $2, $3, 'web', now() + interval '1 day')`, [A.tenantId, id, hash]);
+      let injuryId: string | null = null;
+      if (withInjury) {
+        injuryId = (await admin.query(`INSERT INTO injuries (tenant_id, athlete_id, region, status, started_on, recorded_by) VALUES ($1, $2, 'knee', 'active', '2026-01-05', $3) RETURNING id`, [A.tenantId, id, A.coachId])).rows[0].id as string;
+      }
+      return { id, token, injuryId };
     },
     async newAthlete() {
       const id = randomUUID();

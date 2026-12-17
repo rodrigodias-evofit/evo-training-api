@@ -1,6 +1,5 @@
-// Regras transversais dos contratos das histórias 009, 010 e 011 (rotas 28 a 46 e 104).
+// Regras transversais dos contratos das histórias 009, 010 e 011 (rotas 28 a 46 e 104). Desde a etapa 2 da 011 nenhuma rota responde 501.
 import type { Type } from '@nestjs/common';
-import { METHOD_METADATA } from '@nestjs/common/constants.js';
 import { describe, expect, it } from 'vitest';
 import { AccessModule } from './modules/access/index.js';
 import { ConsentController } from './modules/access/api/consent.controller.js';
@@ -9,12 +8,8 @@ import { InjuriesController } from './modules/athletes/api/injuries.controller.j
 import { MarksController } from './modules/athletes/api/marks.controller.js';
 import { PreferencesController } from './modules/athletes/api/preferences.controller.js';
 import { ProfileController } from './modules/athletes/api/profile.controller.js';
-import { AppError } from './platform/errors/index.js';
 import { openapi, type Json } from './testing/contract-compare.js';
 
-const newControllers: Type<unknown>[] = [
-  ProfileController, MarksController, InjuriesController, PreferencesController,
-];
 const ops = Object.entries(openapi.paths).flatMap(([path, item]) =>
   ['get', 'post', 'put', 'patch', 'delete'].filter((v) => item[v]).map((v) => ({ key: `${v} ${path}`, path, op: item[v] as Json })),
 );
@@ -33,22 +28,7 @@ const closure = (name: string, seen = new Set<string>()): Set<string> => {
 };
 const responseSchemas = (op: Json) => refsOf(op.responses);
 
-describe('rotas novas respondem 501 enquanto a etapa 2 não chega', () => {
-  it('todo método de rota dos controladores novos lança NOT_IMPLEMENTED 501', () => {
-    let count = 0;
-    for (const C of newControllers) {
-      const ctrl = new (C as new () => Record<string, () => unknown>)();
-      for (const name of Object.getOwnPropertyNames(C.prototype)) {
-        if (Reflect.getMetadata(METHOD_METADATA, (C.prototype as Record<string, object>)[name]!) === undefined) continue;
-        count++;
-        let thrown: unknown;
-        try { ctrl[name]!(); } catch (e) { thrown = e; }
-        expect(thrown, `${C.name}.${name}`).toBeInstanceOf(AppError);
-        expect(thrown).toMatchObject({ code: 'NOT_IMPLEMENTED', status: 501 });
-      }
-    }
-    expect(count).toBe(2 + 2 + 3 + 1); // rotas 29-30, 31-32, 33-35, 36 (as demais do sprint 2 já têm corpo)
-  });
+describe('os controladores da ficha estão registrados', () => {
   it('os módulos registram os controladores', () => {
     const registered = [AccessModule, AthletesModule].flatMap((m) => (Reflect.getMetadata('controllers', m) ?? []) as Type<unknown>[]);
     for (const C of [ConsentController, ProfileController, MarksController, InjuriesController, PreferencesController]) expect(registered).toContain(C);

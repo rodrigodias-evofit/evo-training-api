@@ -1,5 +1,24 @@
 # Versões
 
+## v0.3.0 | 17/12/2026 | Sprint 2, método, ficha e autorizações
+
+**Entrou**
+- Motor do método: regras, cargas, formatos e validação da semana, sem IA.
+- Catálogo com 120 exercícios da plataforma, exercícios da equipe e substitutos por equipamento ausente.
+- As seis autorizações do aluno, com texto versionado. Revogar vale no pedido seguinte. Apagar não tem volta.
+- Ficha, marcas de 1RM e lesões. Só o aluno e o treinador vinculado leem lesão, e só com a autorização de saúde em vigor.
+- Comandos `catalog:import` e `flag:set`.
+
+**Testes:** 1506 testes, na verificação completa do GitHub. Também passou o teste de ponta a ponta com API, banco, web e aplicativo no navegador, todos reais.
+
+**Sem teste ou com limite conhecido**
+- O treinador piloto ainda precisa conferir as regiões do corpo e o impacto dos 120 exercícios.
+- Os textos das autorizações aguardam revisão jurídica. Não os use em produção antes disso.
+- Dois treinadores que salvam a mesma ficha no mesmo instante ainda podem se sobrepor.
+- Envio de e-mail por SMTP real e carga real.
+
+**Como voltar:** `node scripts/migrate-down.mjs v0.2.0 --confirm-data-loss` apaga ficha, marcas, lesões, autorizações e catálogo. Depois, coloque a imagem da v0.2.0.
+
 ## v0.2.0 | 17/12/2026 | Sprint 1, acesso e equipes
 
 **Entrou**

@@ -2,7 +2,6 @@
 // Critérios 7 e 16: o nome (e a linha) no quadro só aparece com a opção ligada; dado de treino não exige autorização de saúde.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ProvisionalAthleteEquipmentReader, ProvisionalBoardOptInReader } from '../../src/modules/wods/infra/provisional-athlete-readers.js';
 import { movement, newAthlete, setup, wodBody, type Env, type Person } from './support.js';
 
 let env: Env;
@@ -89,11 +88,6 @@ describe('opt-in do nome no quadro (critério 7)', () => {
     expect((await board(coach())).text).not.toContain(p.id);
     expect((await board(a1.token)).text).not.toContain(p.id);
     env.optIn.on.clear();
-  });
-  it('a implementação provisória (até a HIST-ET-011) esconde todo mundo e não conhece nenhum equipamento', async () => {
-    expect([...(await new ProvisionalBoardOptInReader().optedIn())]).toEqual([]);
-    const eq = await new ProvisionalAthleteEquipmentReader().equipmentOf([a1.id]);
-    expect([...(eq.get(a1.id) ?? ['x'])]).toEqual([]);
   });
 });
 

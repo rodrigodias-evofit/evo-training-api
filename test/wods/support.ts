@@ -37,7 +37,8 @@ export interface Env {
   close(): Promise<void>;
 }
 
-export async function setup(label: string): Promise<Env> {
+/** `real: true` usa as leituras de verdade da ficha, sem as portas de teste. */
+export async function setup(label: string, real = false): Promise<Env> {
   const td = await createTestDatabase(label, { catalog: true });
   const admin = await connect(td.adminUrl);
   const { teamA: A, teamB: B } = await seedFull(td.adminUrl);
@@ -45,7 +46,7 @@ export async function setup(label: string): Promise<Env> {
   const equipment = new FakeEquipment();
   const app = await createTestApp({
     appUrl: td.appUrl, opsUrl: td.opsUrl,
-    overrides: [[BoardOptInReader, optIn], [AthleteEquipmentReader, equipment]],
+    overrides: real ? [] : [[BoardOptInReader, optIn], [AthleteEquipmentReader, equipment]],
   });
   return {
     td, admin, app, A, B, optIn, equipment,

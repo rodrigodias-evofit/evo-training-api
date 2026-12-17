@@ -1,33 +1,39 @@
 model User {
-  id               String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  tenantId         String            @map("tenant_id") @db.Uuid
-  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt        DateTime          @default(now()) @map("updated_at") @db.Timestamptz(3)
-  email            String            @unique(map: "users_email_uq") @db.VarChar(254)
-  name             String            @db.VarChar(120)
-  passwordHash     String?           @map("password_hash")
-  isAdmin          Boolean           @default(false) @map("is_admin")
-  isCoach          Boolean           @default(false) @map("is_coach")
-  isAthlete        Boolean           @default(false) @map("is_athlete")
-  birthDate        DateTime?         @map("birth_date") @db.Date
-  status           String            @default("active")
-  lastLoginAt      DateTime?         @map("last_login_at") @db.Timestamptz(3)
-  team             Team              @relation(fields: [tenantId], references: [id], map: "users_tenant_id_fkey", onDelete: NoAction, onUpdate: NoAction)
-  sessions         Session[]
-  termsAcceptances TermsAcceptance[]
-  invitesAsCoach   Invite[]          @relation("InviteCoach")
-  invitesCreated   Invite[]          @relation("InviteCreator")
-  passwordResets   PasswordReset[]
-  idempotencyKeys  IdempotencyKey[]
-  linksAsAthlete   AthleteLink[]     @relation("LinkAthlete")
-  linksAsCoach     AthleteLink[]     @relation("LinkCoach")
-  linksCreated     AthleteLink[]     @relation("LinkCreator")
-  exercisesCreated Exercise[]
-  consents         Consent[]         @relation("ConsentAthlete")
-  cohortsCreated   Cohort[]          @relation("CohortCreator")
-  cohortMemberships CohortMember[]   @relation("CohortMemberAthlete")
-  wodsAuthored     Wod[]             @relation("WodAuthor")
-  wodResults       WodResult[]       @relation("WodResultAthlete")
+  id                String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId          String             @map("tenant_id") @db.Uuid
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime           @default(now()) @map("updated_at") @db.Timestamptz(3)
+  email             String             @unique(map: "users_email_uq") @db.VarChar(254)
+  name              String             @db.VarChar(120)
+  passwordHash      String?            @map("password_hash")
+  isAdmin           Boolean            @default(false) @map("is_admin")
+  isCoach           Boolean            @default(false) @map("is_coach")
+  isAthlete         Boolean            @default(false) @map("is_athlete")
+  birthDate         DateTime?          @map("birth_date") @db.Date
+  status            String             @default("active")
+  lastLoginAt       DateTime?          @map("last_login_at") @db.Timestamptz(3)
+  team              Team               @relation(fields: [tenantId], references: [id], map: "users_tenant_id_fkey", onDelete: NoAction, onUpdate: NoAction)
+  sessions          Session[]
+  termsAcceptances  TermsAcceptance[]
+  invitesAsCoach    Invite[]           @relation("InviteCoach")
+  invitesCreated    Invite[]           @relation("InviteCreator")
+  passwordResets    PasswordReset[]
+  idempotencyKeys   IdempotencyKey[]
+  linksAsAthlete    AthleteLink[]      @relation("LinkAthlete")
+  linksAsCoach      AthleteLink[]      @relation("LinkCoach")
+  linksCreated      AthleteLink[]      @relation("LinkCreator")
+  exercisesCreated  Exercise[]
+  consents          Consent[]          @relation("ConsentAthlete")
+  profiles          AthleteProfile[]   @relation("ProfileAthlete")
+  profilesUpdated   AthleteProfile[]   @relation("ProfileUpdater")
+  equipment         AthleteEquipment[] @relation("EquipmentAthlete")
+  marks             AthleteMark[]      @relation("MarkAthlete")
+  injuries          Injury[]           @relation("InjuryAthlete")
+  injuriesRecorded  Injury[]           @relation("InjuryRecorder")
+  cohortsCreated    Cohort[]           @relation("CohortCreator")
+  cohortMemberships CohortMember[]     @relation("CohortMemberAthlete")
+  wodsAuthored      Wod[]              @relation("WodAuthor")
+  wodResults        WodResult[]        @relation("WodResultAthlete")
 
   @@unique([tenantId, id], map: "users_tenant_id_id_uq")
   @@index([tenantId, status], map: "users_tenant_status_idx")
