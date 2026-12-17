@@ -45,12 +45,29 @@ export class AiRequestService {
     });
   }
 
-  async markRunning(id: string): Promise<void> {
-    await this.db.transaction(() => this.requests.markRunning(id));
+  /** `true` só para quem levou o pedido de `queued` para `running`. Trabalho repetido ou pedido já acertado recebe `false` e não chama a IA. */
+  async markRunning(id: string): Promise<boolean> {
+    return this.db.transaction(() => this.requests.markRunning(id));
   }
 
-  async settle(id: string, r: SettleInput): Promise<void> {
-    await this.db.transaction(async () => {
+  /** Estado de pedidos para quem mostra o progresso (módulo `weeks`). */
+  async statuses(ids: string[]): Promise<Map<string, { status: 'queued' | 'running' | 'succeeded' | 'failed'; failureCode: string | null; finishedAt: Date | null }>> {
+    const rows = await this.db.transaction(() => this.requests.statuses(ids));
+    return new Map(rows.map((r) => [r.id, { status: r.status, failureCode: r.failure_code, finishedAt: r.finished_at }]));
+  }
+
+  /** O pedido pode ter saído e não voltou com custo (erro depois da chamada, queda no meio): cobra a reserva (L-102). */
+  async settleSent(id: string, failureCode: AiFailureCode): Promise<boolean> {
+    return this.settle(id, { ok: false, failureCode, usage: this.sentUsage() });
+  }
+
+  private sentUsage(): Usage {
+    return { provider: this.env.AI_PROVIDER, model: this.env.AI_MODEL_WEEK ?? 'desconhecido', tokensIn: null, tokensOut: null, costMicro: null, costEstimated: true, latencyMs: 0, attempts: 1 };
+  }
+
+  /** Devolve `true` quando ESTA chamada fechou o pedido; `false` quando ele já estava fechado (nada muda). */
+  async settle(id: string, r: SettleInput): Promise<boolean> {
+    return this.db.transaction(async () => {
       const usage = r.usage;
       const cost = settleCostOf(usage);
       // Uma instrução só fecha a linha (só se ainda aberta) e devolve a reserva dela: quem chega depois não acha linha.
@@ -67,7 +84,7 @@ export class AiRequestService {
         costEstimated: cost.estimated,
         latencyMs: usage?.latencyMs ?? null,
       });
-      if (!row) return; // já acertado: nada a fazer (idempotente)
+      if (!row) return false; // já acertado: nada a fazer (idempotente)
       const actual = BigInt(row.cost_micro);
       await this.budget.release(row.tenant_id, row.period, BigInt(row.reserved_micro), actual);
       await this.audit.record('ai.call', {
@@ -75,17 +92,18 @@ export class AiRequestService {
         objectId: id,
         meta: { kind: row.kind, status: r.ok ? 'succeeded' : 'failed', costMicro: Number(actual), ...(usage?.model ? { model: usage.model.slice(0, 80) } : {}) },
       });
+      return true;
     });
   }
 
   /**
    * Pedido que ficou aberto (trabalhador caiu, fila perdeu o trabalho) prenderia a reserva para sempre. Esta varredura o fecha como
    * `AI_TIMEOUT`. Na fila (`queued`), a chamada nunca saiu: a reserva volta e o gasto não muda. Em andamento (`running`), a chamada pode ter
-   * sido cobrada: o acerto cobra a reserva (L-102). A HIST-ET-013 liga esta função ao corredor de varredura.
+   * sido cobrada: o acerto cobra a reserva (L-102). O módulo `weeks` liga esta função ao corredor de varredura (`SweepRegistry`).
    */
   async releaseStale(olderThanSec: number, limit = 100): Promise<number> {
     const open = await this.db.transaction(() => this.requests.staleOpen(olderThanSec, limit));
-    const sent: Usage = { provider: this.env.AI_PROVIDER, model: this.env.AI_MODEL_WEEK ?? 'desconhecido', tokensIn: null, tokensOut: null, costMicro: null, costEstimated: true, latencyMs: 0, attempts: 1 };
+    const sent = this.sentUsage();
     for (const { id, running } of open) {
       try {
         await this.settle(id, { ok: false, failureCode: 'AI_TIMEOUT', ...(running ? { usage: sent } : {}) });

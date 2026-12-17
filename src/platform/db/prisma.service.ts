@@ -28,7 +28,15 @@ export class PrismaService implements OnModuleDestroy {
     });
     this.raw = new PrismaClient({ adapter });
   }
+  private readonly closers: Array<() => Promise<void>> = [];
+
+  /** Quem usa o banco em segundo plano (a fila) registra aqui como terminar o trabalho antes de as conexões fecharem. */
+  onClose(fn: () => Promise<void>): void {
+    this.closers.push(fn);
+  }
+
   async onModuleDestroy() {
+    await Promise.all(this.closers.map((f) => f().catch(() => undefined)));
     await this.raw.$disconnect();
     await this.ops?.$disconnect();
   }

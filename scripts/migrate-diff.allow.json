@@ -1,1 +1,8 @@
-{ "allowed": [] }
+{
+  "allowed": [
+    {
+      "name": "week_versions_ai_fkey",
+      "reason": "HIST-ET-013: ON DELETE SET NULL (ai_request_id) zera só a coluna do pedido e mantém tenant_id. O Prisma não escreve lista de colunas no SET NULL e propõe NO ACTION. Apagar o pedido de IA (limpeza, apagamento de aluno) não pode travar nem apagar a versão."
+    }
+  ]
+}

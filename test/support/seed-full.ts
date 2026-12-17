@@ -158,7 +158,24 @@ async function seedAi(c: pg.Client, t: TeamSeed): Promise<void> {
   await c.query(`INSERT INTO ai_budget_periods (tenant_id, period, limit_micro, reserved_micro, spent_micro) VALUES ($1, '2000-01', 20000000, 150000, 0)`, [t.tenantId]);
 }
 
-export const seedSteps: SeedStep[] = [seedIdentity, seedTeamsInvites, seedLinks, seedCatalogRows, seedConsents, seedProfile, seedAi]; // cada história acrescenta uma linha aqui, no fim
+/** HIST-ET-013: uma semana por equipe, com versão publicada, um dia, um bloco e um item (fixture de isolamento da árvore). */
+async function seedWeeks(c: pg.Client, t: TeamSeed): Promise<void> {
+  const week = (await c.query(`INSERT INTO weeks (tenant_id, athlete_id, coach_id, start_date) VALUES ($1, $2, $3, '2027-03-01') RETURNING id`, [t.tenantId, t.athleteId, t.coachId])).rows[0].id as string;
+  const ver = (await c.query(
+    `INSERT INTO week_versions (tenant_id, week_id, version_no, state, intent, phase, source, started_from, method_version, created_by, approved_by, approved_at, published_at)
+     VALUES ($1, $2, 1, 'published', 'progredir', 'base', 'manual', 'empty', 'method-v1', $3, $4, now(), now()) RETURNING id`,
+    [t.tenantId, week, t.coachId, t.adminId],
+  )).rows[0].id as string;
+  const day = (await c.query(`INSERT INTO week_days (tenant_id, version_id, day_index, parts) VALUES ($1, $2, 1, 1) RETURNING id`, [t.tenantId, ver])).rows[0].id as string;
+  const block = (await c.query(`INSERT INTO week_blocks (tenant_id, day_id, part, position, kind) VALUES ($1, $2, 1, 0, 'strength') RETURNING id`, [t.tenantId, day])).rows[0].id as string;
+  const item = (await c.query(
+    `INSERT INTO week_items (tenant_id, block_id, position, exercise_id, sets, reps, load_kind, origin) VALUES ($1, $2, 0, $3, 3, 8, 'none', 'coach') RETURNING id`,
+    [t.tenantId, block, t.ids.exerciseId],
+  )).rows[0].id as string;
+  Object.assign(t.ids, { weekId: week, weekVersionId: ver, weekDayId: day, weekBlockId: block, weekItemId: item });
+}
+
+export const seedSteps: SeedStep[] = [seedIdentity, seedTeamsInvites, seedLinks, seedCatalogRows, seedConsents, seedProfile, seedAi, seedWeeks]; // cada história acrescenta uma linha aqui, no fim
 
 function emptyTeam(name: string, suffix: 'a' | 'b'): TeamSeed {
   return {

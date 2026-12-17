@@ -18,6 +18,7 @@ let app: INestApplication;
 let A: TeamSeed;
 let B: TeamSeed;
 let world: World;
+let weekSeq = 0;
 
 const userOf = (p: Persona): { team: TeamSeed; id: string; token: string } | null => {
   switch (p) {
@@ -73,6 +74,25 @@ beforeAll(async () => {
         injuryId = (await admin.query(`INSERT INTO injuries (tenant_id, athlete_id, region, status, started_on, recorded_by) VALUES ($1, $2, 'knee', 'active', '2026-01-05', $3) RETURNING id`, [A.tenantId, id, A.coachId])).rows[0].id as string;
       }
       return { id, token, injuryId };
+    },
+    async completeProfile() {
+      await admin.query(
+        `INSERT INTO athlete_profiles (tenant_id, athlete_id, goal, level, days_per_week, minutes_per_session, updated_by) VALUES ($1, $2, 'general', 'beginner', 3, 60, $3)
+         ON CONFLICT (athlete_id) DO UPDATE SET goal = 'general', level = 'beginner', days_per_week = 3, minutes_per_session = 60`,
+        [A.tenantId, A.athleteId, A.coachId],
+      );
+    },
+    async newWeek(state) {
+      const n = weekSeq++;
+      const start = new Date(Date.UTC(2030, 0, 1 + n * 14)).toISOString().slice(0, 10);
+      const weekId = (await admin.query('INSERT INTO weeks (tenant_id, athlete_id, coach_id, start_date) VALUES ($1, $2, $3, $4) RETURNING id', [A.tenantId, A.athleteId, A.coachId, start])).rows[0].id as string;
+      const published = state === 'published';
+      const versionId = (await admin.query(
+        `INSERT INTO week_versions (tenant_id, week_id, version_no, state, intent, phase, source, started_from, method_version, created_by, approved_by, approved_at, published_at)
+         VALUES ($1, $2, 1, $3, 'progredir', 'base', 'manual', 'empty', 'method-v1', $4, $5, $6, $6) RETURNING id`,
+        [A.tenantId, weekId, state, A.coachId, published ? A.adminId : null, published ? new Date() : null],
+      )).rows[0].id as string;
+      return { weekId, versionId };
     },
     async newAthlete() {
       const id = randomUUID();

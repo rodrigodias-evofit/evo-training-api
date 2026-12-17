@@ -32,6 +32,7 @@ export const EnvSchema = z
     AI_TIMEOUT_MS_ATTEMPT: blank(z.coerce.number().int().min(1000).default(60000)),
     AI_PRICE_IN_MICRO_PER_MTOK: blank(z.coerce.number().int().min(0).default(0)), // 0 = preço desconhecido
     AI_PRICE_OUT_MICRO_PER_MTOK: blank(z.coerce.number().int().min(0).default(0)),
+    QUEUE_STOP_TIMEOUT_MS: blank(z.coerce.number().int().min(1000).max(300000).default(30000)), // espera, ao desligar, pelo trabalho em andamento
     STORAGE_DRIVER: z.enum(['disk', 's3']).default('disk'),
     MAIL_DRIVER: z.enum(['file', 'smtp']).default('file'),
     MAIL_DIR: z.string().min(1).optional(), // pasta dos .eml do driver file (padrão ./.dev/mail)
