@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
-import { CurrentActor, Roles } from '../../../platform/http/index.js';
+import { CurrentActor, Roles, NoHealth } from '../../../platform/http/index.js';
 import { Idempotent } from '../../../platform/idempotency/index.js';
 import type { Actor } from '../../../platform/tenancy/index.js';
 import { InviteAdminService } from '../app/invite-admin.service.js';
@@ -7,6 +7,7 @@ import { CreateInviteDto, InviteIdParamDto, TeamInvitesQueryDto } from './dto/te
 
 /** Rotas 19 a 22, só administrador. As rotas 19 e 21 exigem o cabeçalho Idempotency-Key. */
 @Roles('admin')
+@NoHealth()
 @Controller('v1/team/invites')
 export class TeamInvitesController {
   constructor(private readonly invites: InviteAdminService) {}

@@ -123,6 +123,22 @@ async function seedCatalogRows(c: pg.Client, t: TeamSeed): Promise<void> {
   t.ids.exerciseFreeId = free;
 }
 
+/** Grava uma decisão de autorização como evo_migrator (ignora a RLS). Cada chamada fica depois da anterior do mesmo tipo. */
+export async function grantConsent(
+  c: pg.Client, tenantId: string, athleteId: string, kind: string, decision: 'granted' | 'declined' | 'revoked' = 'granted', textVersion = 1,
+): Promise<void> {
+  await c.query(
+    `INSERT INTO consents (tenant_id, athlete_id, kind, text_version, decision, decided_at)
+     VALUES ($1, $2, $3, $4, $5, GREATEST(clock_timestamp(), COALESCE((SELECT max(decided_at) + interval '1 millisecond' FROM consents WHERE athlete_id = $2 AND kind = $3), '-infinity')))`,
+    [tenantId, athleteId, kind, textVersion, decision],
+  );
+}
+
+/** Uma decisão `granted` do aluno de cada equipe (fixture de isolamento de `consents`). */
+async function seedConsents(c: pg.Client, t: TeamSeed): Promise<void> {
+  await grantConsent(c, t.tenantId, t.athleteId, 'health_diary');
+}
+
 /** HIST-ET-012: um pedido de IA e um período de orçamento por equipe. */
 async function seedAi(c: pg.Client, t: TeamSeed): Promise<void> {
   const r = await c.query(
@@ -134,7 +150,7 @@ async function seedAi(c: pg.Client, t: TeamSeed): Promise<void> {
   await c.query(`INSERT INTO ai_budget_periods (tenant_id, period, limit_micro, reserved_micro, spent_micro) VALUES ($1, '2000-01', 20000000, 150000, 0)`, [t.tenantId]);
 }
 
-export const seedSteps: SeedStep[] = [seedIdentity, seedTeamsInvites, seedLinks, seedCatalogRows, seedAi]; // cada história acrescenta uma linha aqui, no fim
+export const seedSteps: SeedStep[] = [seedIdentity, seedTeamsInvites, seedLinks, seedCatalogRows, seedConsents, seedAi]; // cada história acrescenta uma linha aqui, no fim
 
 function emptyTeam(name: string, suffix: 'a' | 'b'): TeamSeed {
   return {

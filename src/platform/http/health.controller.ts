@@ -3,8 +3,10 @@ import type { Response } from 'express';
 import { SkipThrottle } from '@nestjs/throttler';
 import { PrismaService } from '../db/prisma.service.js';
 import { Public } from './decorators.js';
+import { NoHealth } from './health-route.js';
 
 @Public()
+@NoHealth()
 @SkipThrottle({ auth: true, ip: true, token: true })
 @Controller()
 export class HealthController {

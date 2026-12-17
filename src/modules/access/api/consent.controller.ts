@@ -1,28 +1,32 @@
 import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
-import { notImplemented } from '../../../platform/errors/index.js';
-import { Roles } from '../../../platform/http/index.js';
+import { CurrentActor, NoHealth, Roles } from '../../../platform/http/index.js';
+import type { Actor } from '../../../platform/tenancy/index.js';
+import { AccessService } from '../app/access.service.js';
 import { DecideConsentDto } from './dto/consent.dto.js';
 
-/** Rotas 37 (qualquer usuário logado), 38 e 39 (só aluno). Corpo na etapa 2 (HIST-ET-010). */
+/** Rotas 37 (qualquer usuário logado), 38 e 39 (só aluno: só o aluno decide). Estado e texto não são dado de saúde. */
+@NoHealth()
 @Controller('v1')
 export class ConsentController {
+  constructor(private readonly access: AccessService) {}
+
   @Get('consents/texts')
   @HttpCode(200)
   texts() {
-    return notImplemented();
+    return this.access.texts();
   }
 
   @Roles('athlete')
   @Get('athletes/me/consents')
   @HttpCode(200)
-  states() {
-    return notImplemented();
+  states(@CurrentActor() actor: Actor) {
+    return this.access.ownStates(actor);
   }
 
   @Roles('athlete')
   @Post('athletes/me/consents')
   @HttpCode(200)
-  decide(@Body() body: DecideConsentDto) {
-    return notImplemented(body);
+  decide(@CurrentActor() actor: Actor, @Body() body: DecideConsentDto) {
+    return this.access.decide(actor, body);
   }
 }

@@ -18,6 +18,7 @@ model Team {
   exercises           Exercise[]
   exerciseEquipment   ExerciseEquipment[]
   exerciseSubstitutes ExerciseSubstitute[]
+  consents            Consent[]
 
   @@map("teams")
 }

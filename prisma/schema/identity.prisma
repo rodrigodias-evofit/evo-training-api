@@ -23,6 +23,7 @@ model User {
   linksAsCoach     AthleteLink[]     @relation("LinkCoach")
   linksCreated     AthleteLink[]     @relation("LinkCreator")
   exercisesCreated Exercise[]
+  consents         Consent[]         @relation("ConsentAthlete")
   aiRequests       AiRequest[]       @relation("AiRequestRequester")
   aiRequestsAsAthlete AiRequest[] @relation("AiRequestAthlete")
 
@@ -86,6 +87,7 @@ model ConsentText {
   bodySha256  Bytes             @map("body_sha256")
   publishedAt DateTime          @default(now()) @map("published_at") @db.Timestamptz(3)
   acceptances TermsAcceptance[]
+  consents    Consent[]
 
   @@id([kind, version])
   @@map("consent_texts")
