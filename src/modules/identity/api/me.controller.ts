@@ -1,11 +1,12 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post } from '@nestjs/common';
-import { CurrentActor } from '../../../platform/http/index.js';
+import { CurrentActor, NoHealth } from '../../../platform/http/index.js';
 import type { Actor } from '../../../platform/tenancy/index.js';
 import { MeService } from '../app/me.service.js';
 import { SessionService } from '../app/session.service.js';
 import { TermsService } from '../app/terms.service.js';
 import { ChangePasswordDto, SessionIdParamDto, TermsAcceptanceDto } from './dto/me.dto.js';
 
+@NoHealth()
 @Controller('v1/me')
 export class MeController {
   constructor(

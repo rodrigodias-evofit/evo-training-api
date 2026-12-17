@@ -34,12 +34,12 @@ const tables = async () =>
   (await c.query("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY 1")).rows.map((r) => r.table_name as string);
 const tables4 = ['audit_log', 'consent_texts', 'login_throttle', 'sessions', 'teams', 'terms_acceptances', 'users'];
 const tables5 = ['idempotency_keys', 'invites', 'password_resets'];
-const tables6 = ['athlete_links'];
+const tables6 = ['athlete_links', 'consents', 'feature_flags'];
 
 describe('down.sql', () => {
   it('0001: desce e sobe sem perder o dado de sonda', async () => {
     migrateDeploy(td.adminUrl);
-    expect(await applied()).toEqual(['202701010001_s0_platform_base', '202701010004_s1_identity_core', '202701010005_s1_teams_invites', '202701010006_s1_access_links']);
+    expect(await applied()).toEqual(['202701010001_s0_platform_base', '202701010004_s1_identity_core', '202701010005_s1_teams_invites', '202701010006_s1_access_links', '202701010010_s2_consents_flags']);
     const before = await funcs();
     expect(before).toEqual([...base4, ...ids4].sort());
 
@@ -83,6 +83,7 @@ describe('down.sql', () => {
   it('descer até a etiqueta v0.1.0 desce a 0006, a 0005 e a 0004, em ordem inversa, e não a própria 0001', async () => {
     const r = down('v0.1.0', '--confirm-data-loss');
     expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout.indexOf('202701010010_s2_consents_flags: desceu')).toBeLessThan(r.stdout.indexOf('202701010006_s1_access_links: desceu'));
     expect(r.stdout.indexOf('202701010006_s1_access_links: desceu')).toBeGreaterThanOrEqual(0);
     expect(r.stdout.indexOf('202701010006_s1_access_links: desceu')).toBeLessThan(r.stdout.indexOf('202701010005_s1_teams_invites: desceu'));
     expect(r.stdout.indexOf('202701010005_s1_teams_invites: desceu')).toBeGreaterThanOrEqual(0);

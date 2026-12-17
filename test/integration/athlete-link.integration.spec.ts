@@ -336,7 +336,8 @@ describe('rota 28: resumo', () => {
   it('treinador vinculado, administrador e o próprio aluno (me) veem; ficha traz treinador e consents', async () => {
     const own = await summary(A.tokens.athlete, 'me');
     expect(own.status, own.text).toBe(200);
-    expect(own.body).toMatchObject({ id: A.athleteId, status: 'active', consents: [], coach: { id: A.coachId } });
+    expect(own.body).toMatchObject({ id: A.athleteId, status: 'active', consents: expect.any(Array), coach: { id: A.coachId } });
+    expect(own.body.consents).toHaveLength(6); // as seis autorizações (HIST-ET-010)
     expect((await summary(A.tokens.coach, A.athleteId)).status).toBe(200);
     expect((await summary(A.tokens.admin, A.athleteId)).status).toBe(200);
     expect((await summary(A.tokens.athlete, A.athleteId)).status).toBe(200);

@@ -1,6 +1,11 @@
 export { AccessModule } from './access.module.js';
 export { AccessGate } from './app/access-gate.js';
 export { AccessService } from './app/access.service.js';
+export { ConsentService } from './app/consent.service.js';
+export type { ConsentState } from './app/consent.service.js';
+export { ConsentRevokedRegistry } from './app/consent-revoked.registry.js';
+export type { ConsentRevokedHandler, ConsentRevokedEvent } from './app/consent-revoked.registry.js';
+export { HealthRoute, NoHealth, HEALTH_ROUTE_KEY, NO_HEALTH_KEY } from './api/health-route.js';
 export type { AccessGrant } from './domain/grant.js';
 export type { Need, AccessReason } from './domain/need.js';
 export { CONSENT_KINDS, type ConsentKind } from './domain/consent-kind.js';

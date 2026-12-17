@@ -21,8 +21,8 @@ const seed = JSON.parse(readFileSync(new URL('../../prisma/seed/consent-texts.v1
 };
 
 describe('consent_texts', () => {
-  it('o JSON tem só terms e privacy v1', () => {
-    expect(seed.texts.map((t) => `${t.kind}:${t.version}`)).toEqual(['terms:1', 'privacy:1']);
+  it('o JSON tem terms, privacy e as seis autorizações, todos na versão 1', () => {
+    expect(seed.texts.map((t) => `${t.kind}:${t.version}`)).toEqual(['terms:1', 'privacy:1', 'health:1', 'health_diary:1', 'meal_ai:1', 'album:1', 'album_coach:1', 'bodyfat:1']);
   });
   it.each(seed.texts.map((t) => [t.kind, t] as const))('%s: body_pt e body_sha256 iguais ao JSON', async (_k, t) => {
     const r = await admin.query('SELECT body_pt, body_sha256 FROM consent_texts WHERE kind = $1 AND version = $2', [t.kind, t.version]);
@@ -30,11 +30,11 @@ describe('consent_texts', () => {
     expect(r.rows[0].body_pt).toBe(t.body);
     expect(Buffer.from(r.rows[0].body_sha256).equals(createHash('sha256').update(t.body, 'utf8').digest())).toBe(true);
   });
-  it('só existem esses dois textos e o app só lê', async () => {
-    expect((await admin.query('SELECT count(*)::int AS n FROM consent_texts')).rows[0].n).toBe(2);
+  it('só existem esses oito textos e o app só lê', async () => {
+    expect((await admin.query('SELECT count(*)::int AS n FROM consent_texts')).rows[0].n).toBe(8);
     const c = await connect(td.appUrl);
     try {
-      expect((await c.query('SELECT 1 FROM consent_texts')).rowCount).toBe(2);
+      expect((await c.query('SELECT 1 FROM consent_texts')).rowCount).toBe(8);
       await expect(c.query(`UPDATE consent_texts SET body_pt = 'x'`)).rejects.toThrow(/permission denied/);
     } finally {
       await c.end();

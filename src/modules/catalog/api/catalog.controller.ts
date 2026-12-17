@@ -1,11 +1,12 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { notImplemented } from '../../../platform/errors/index.js';
-import { Roles } from '../../../platform/http/index.js';
+import { Roles, NoHealth } from '../../../platform/http/index.js';
 import {
   CreateExerciseDto, ExerciseIdParamDto, ExercisesQueryDto, SetSubstitutesDto, UpdateExerciseDto,
 } from './dto/catalog.dto.js';
 
 /** Rotas 40 a 42 (qualquer usuário logado) e 43 a 46 (administrador ou treinador). Corpo na etapa 2 (HIST-ET-009). */
+@NoHealth()
 @Controller('v1/catalog')
 export class CatalogController {
   @Get('meta')

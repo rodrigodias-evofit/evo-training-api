@@ -27,4 +27,6 @@ export const tableRegistry: readonly TableEntry[] = [
   { name: 'password_resets', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: null, exporter: null, eraser: null },
   { name: 'idempotency_keys', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['tenant_id', 'user_id', 'key'], mode: 'crud', athleteColumn: null, exporter: null, eraser: null },
   { name: 'athlete_links', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: 'athlete_id', exporter: null, eraser: null },
+  { name: 'consents', scope: 'T', health: true, tenantCol: 'tenant_id', pk: ['id'], mode: 'append', athleteColumn: 'athlete_id', exporter: null, eraser: null },
+  { name: 'feature_flags', scope: 'G', health: false, tenantCol: null, pk: ['key'], mode: 'read', athleteColumn: null, exporter: null, eraser: null },
 ];

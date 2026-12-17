@@ -1,13 +1,15 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
+import { HealthRoute } from '../../access/index.js';
 import { notImplemented } from '../../../platform/errors/index.js';
 import { Roles } from '../../../platform/http/index.js';
 import { AthleteInjuryParamDto, AthleteRefDto, CreateInjuryDto, UpdateInjuryDto } from './dto/athlete-profile.dto.js';
 
 /**
  * Rotas 33 a 35, dado de saúde: treinador vinculado ou o próprio aluno, e só com a autorização `health`.
- * Administrador nunca entra. Corpo na etapa 2 (HIST-ET-011); a marca @HealthRoute('health') vem com a HIST-ET-010.
+ * Administrador nunca entra. Corpo na etapa 2 (HIST-ET-011); marcadas com @HealthRoute('health').
  */
 @Roles('coach', 'athlete')
+@HealthRoute('health')
 @Controller('v1/athletes')
 export class InjuriesController {
   @Get(':athleteId/injuries')

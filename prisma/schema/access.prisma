@@ -15,3 +15,21 @@ model AthleteLink {
   @@index([coachId], map: "athlete_links_coach_idx")
   @@map("athlete_links")
 }
+
+model Consent {
+  id          String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String      @map("tenant_id") @db.Uuid
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  athleteId   String      @map("athlete_id") @db.Uuid
+  kind        String
+  textVersion Int         @map("text_version") @db.SmallInt
+  decision    String
+  decidedAt   DateTime    @default(now()) @map("decided_at") @db.Timestamptz(3)
+  team        Team        @relation(fields: [tenantId], references: [id], map: "consents_tenant_id_fkey", onDelete: NoAction, onUpdate: NoAction)
+  athlete     User        @relation("ConsentAthlete", fields: [tenantId, athleteId], references: [tenantId, id], map: "consents_athlete_fk", onDelete: NoAction, onUpdate: NoAction)
+  text        ConsentText @relation(fields: [kind, textVersion], references: [kind, version], map: "consents_text_fk", onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenantId, id], map: "consents_tenant_id_id_uq")
+  @@index([athleteId, kind, decidedAt(sort: Desc), id(sort: Desc)], map: "consents_state_idx")
+  @@map("consents")
+}

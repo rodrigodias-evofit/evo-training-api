@@ -15,6 +15,7 @@ model Team {
   passwordResets   PasswordReset[]
   idempotencyKeys  IdempotencyKey[]
   athleteLinks     AthleteLink[]
+  consents         Consent[]
 
   @@map("teams")
 }
