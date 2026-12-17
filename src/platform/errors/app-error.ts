@@ -58,7 +58,12 @@ export type ErrorCode =
   | 'WEEK_PENDING_CHANGES'
   | 'WARNING_NOT_CONFIRMED'
   | 'WEEK_OPEN_VERSION_EXISTS'
-  | 'WEEK_NOT_PUBLISHED';
+  | 'WEEK_NOT_PUBLISHED'
+  // HIST-ET-017 (PDF da semana) e 018 (sincronização do treino): acrescentados no fim.
+  | 'PDF_NOT_READY'
+  | 'PDF_QA_FAILED'
+  | 'PDF_RENDER_FAILED'
+  | 'BATCH_TOO_LARGE';
 // as histórias seguintes acrescentam códigos a esta união e a messages.pt-BR.ts
 
 export class AppError extends Error {

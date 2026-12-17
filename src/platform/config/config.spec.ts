@@ -12,6 +12,12 @@ const prodOk = {
   OPENROUTER_API_KEY: ['sk', 'or', 'v1', 'x'.repeat(24)].join('-'), // montada em tempo de execução: o scan-secrets não a acha
   AI_MODEL_WEEK: 'fornecedor/modelo-exemplo',
   STORAGE_DRIVER: 's3',
+  S3_BUCKET: 'bucket-exemplo',
+  S3_REGION: 'regiao-exemplo',
+  S3_ACCESS_KEY_ID: 'acesso-exemplo',
+  S3_SECRET_ACCESS_KEY: 'segredo-exemplo',
+  PDF_DRIVER: 'http',
+  PDF_SHARED_SECRET: 'x'.repeat(32),
   MAIL_DRIVER: 'smtp',
   WEB_BASE_URL: 'https://app.exemplo.test/',
 };
@@ -24,6 +30,7 @@ describe('config', () => {
     ['COOKIE_SECURE', 'false'],
     ['AI_PROVIDER', 'fake'],
     ['STORAGE_DRIVER', 'disk'],
+    ['PDF_DRIVER', 'fake'],
     ['MAIL_DRIVER', 'file'],
   ])('produção com %s=%s derruba a partida', (k, v) => {
     expect(() => parseEnv({ ...prodOk, [k]: v })).toThrow();
@@ -47,6 +54,29 @@ describe('config', () => {
   it('sem AUTH_HMAC_KEY, ou com chave curta, a partida cai', () => {
     expect(() => parseEnv({ DATABASE_URL: 'x' })).toThrow();
     expect(() => parseEnv({ DATABASE_URL: 'x', AUTH_HMAC_KEY: 'curta' })).toThrow();
+  });
+  it('S3 exige bucket, região e as duas chaves; sem elas a partida cai', () => {
+    for (const k of ['S3_BUCKET', 'S3_REGION', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY']) {
+      const rest: Record<string, string> = { ...prodOk };
+      delete rest[k];
+      expect(() => parseEnv(rest), k).toThrow();
+    }
+    expect(parseEnv({ DATABASE_URL: 'x', AUTH_HMAC_KEY: prodOk.AUTH_HMAC_KEY, STORAGE_DRIVER: 's3', S3_BUCKET: 'b', S3_REGION: 'r', S3_ACCESS_KEY_ID: 'a', S3_SECRET_ACCESS_KEY: 's', S3_ENDPOINT: 'http://s3.exemplo.test:9000' }).S3_ENDPOINT).toBe('http://s3.exemplo.test:9000');
+  });
+  it('PDF: o driver http exige segredo de 32 bytes ou mais; os padrões do serviço e dos tempos', () => {
+    const dev = { DATABASE_URL: 'x', AUTH_HMAC_KEY: prodOk.AUTH_HMAC_KEY };
+    expect(() => parseEnv({ ...dev, PDF_DRIVER: 'http' })).toThrow();
+    expect(() => parseEnv({ ...dev, PDF_DRIVER: 'http', PDF_SHARED_SECRET: 'curto' })).toThrow();
+    expect(parseEnv({ ...dev, PDF_DRIVER: 'http', PDF_SHARED_SECRET: 'y'.repeat(32) }).PDF_DRIVER).toBe('http');
+    const env = parseEnv(dev);
+    expect([env.PDF_DRIVER, env.PDF_BASE_URL, env.PDF_TIMEOUT_MS_WEEK, env.PDF_TIMEOUT_MS_WOD, env.STORAGE_DIR]).toEqual(['fake', 'http://127.0.0.1:4312', 40000, 15000, './.dev/storage']);
+    expect(parseEnv({ ...dev, PDF_BASE_URL: 'http://pdf.exemplo.test:4312/' }).PDF_BASE_URL).toBe('http://pdf.exemplo.test:4312');
+  });
+  it('VIDEO_SEARCH_BASE_URL: padrão https, nunca vazio, nunca http', () => {
+    const dev = { DATABASE_URL: 'x', AUTH_HMAC_KEY: prodOk.AUTH_HMAC_KEY };
+    expect(parseEnv(dev).VIDEO_SEARCH_BASE_URL).toBe('https://www.youtube.com/results?search_query=');
+    expect(parseEnv({ ...dev, VIDEO_SEARCH_BASE_URL: '' }).VIDEO_SEARCH_BASE_URL).toBe('https://www.youtube.com/results?search_query=');
+    expect(() => parseEnv({ ...dev, VIDEO_SEARCH_BASE_URL: 'http://video.exemplo.test/?q=' })).toThrow();
   });
   it('desenvolvimento aceita padrões', () => {
     const env = parseEnv({ DATABASE_URL: 'x', AUTH_HMAC_KEY: prodOk.AUTH_HMAC_KEY });
