@@ -139,7 +139,15 @@ async function seedConsents(c: pg.Client, t: TeamSeed): Promise<void> {
   await grantConsent(c, t.tenantId, t.athleteId, 'health_diary');
 }
 
-export const seedSteps: SeedStep[] = [seedIdentity, seedTeamsInvites, seedLinks, seedCatalogRows, seedConsents]; // cada história acrescenta uma linha aqui, no fim
+/** Uma linha de cada tabela da ficha por equipe (fixture de isolamento): perfil, equipamento, marca e lesão (região ombro, sem padrão). */
+async function seedProfile(c: pg.Client, t: TeamSeed): Promise<void> {
+  await c.query(`INSERT INTO athlete_profiles (tenant_id, athlete_id, goal, level, days_per_week, minutes_per_session, updated_by) VALUES ($1, $2, 'general', 'beginner', 3, 60, $3)`, [t.tenantId, t.athleteId, t.coachId]);
+  await c.query(`INSERT INTO athlete_equipment (tenant_id, athlete_id, equipment_code) VALUES ($1, $2, 'dumbbell')`, [t.tenantId, t.athleteId]);
+  await c.query(`INSERT INTO athlete_marks (tenant_id, athlete_id, exercise_id, one_rm_kg, measured_on, source) VALUES ($1, $2, $3, 100, '2026-01-05', 'tested')`, [t.tenantId, t.athleteId, t.ids.exerciseId]);
+  await c.query(`INSERT INTO injuries (tenant_id, athlete_id, region, pattern_code, status, started_on, recorded_by) VALUES ($1, $2, 'shoulder', NULL, 'active', '2026-01-05', $3)`, [t.tenantId, t.athleteId, t.coachId]);
+}
+
+export const seedSteps: SeedStep[] = [seedIdentity, seedTeamsInvites, seedLinks, seedCatalogRows, seedConsents, seedProfile]; // cada história acrescenta uma linha aqui, no fim
 
 function emptyTeam(name: string, suffix: 'a' | 'b'): TeamSeed {
   return {

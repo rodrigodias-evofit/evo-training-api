@@ -1,16 +1,19 @@
 import { Body, Controller, HttpCode, Put } from '@nestjs/common';
-import { notImplemented } from '../../../platform/errors/index.js';
-import { Roles, NoHealth } from '../../../platform/http/index.js';
+import { CurrentActor, Roles, NoHealth } from '../../../platform/http/index.js';
+import type { Actor } from '../../../platform/tenancy/index.js';
+import { ProfileService } from '../app/profile.service.js';
 import { PreferencesDto } from './dto/athlete-profile.dto.js';
 
-/** Rota 36, só o próprio aluno. Corpo na etapa 2 (HIST-ET-011). */
+/** Rota 36, só o próprio aluno. */
 @Roles('athlete')
 @NoHealth()
 @Controller('v1/athletes/me/preferences')
 export class PreferencesController {
+  constructor(private readonly profile: ProfileService) {}
+
   @Put()
   @HttpCode(204)
-  put(@Body() body: PreferencesDto) {
-    return notImplemented(body);
+  async put(@CurrentActor() actor: Actor, @Body() body: PreferencesDto): Promise<void> {
+    await this.profile.setShowOnBoard(actor, body.showOnBoard);
   }
 }

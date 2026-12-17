@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LOG_STREAM } from '../../src/platform/logging/index.js';
 import { api, createTestApp } from '../support/app.js';
 import { connect, createTestDatabase, type TestDatabase } from '../support/db.js';
-import { seedFull, TEST_PASSWORD, type TeamSeed } from '../support/seed-full.js';
+import { grantConsent, seedFull, TEST_PASSWORD, type TeamSeed } from '../support/seed-full.js';
 import { acceptBody, ATHLETE_ROLES, brasiliaDate, createInvite, inviteTokenOf, mailsTo, newMailDir, resetTokenOf } from '../support/team-flows.js';
 
 const S_EMAIL = 'SENTINELA-EMAIL-7421@exemplo.test';
@@ -124,5 +124,69 @@ describe('varredura do registro depois de uma bateria de chamadas', () => {
     expect(fiveHundred.body.error.code).toBe('INTERNAL');
     expect(fiveHundred.text).not.toContain('SENTINELA');
     expect(fiveHundred.text).not.toContain('falha com');
+  });
+});
+
+// HIST-ET-011, critério 12: a nota de lesão (texto livre de saúde) e o valor de uma marca de 1RM não aparecem em nenhuma linha de log,
+// nem nas chamadas que dão certo nem nas que falham (validação, falta de autorização, erro interno).
+describe('nota de lesão e marca de 1RM fora do registro', () => {
+  const S_NOTE = 'SENTINELA-NOTA-LESAO-ombro-direito-3391';
+  const S_NOTE2 = 'SENTINELA-NOTA-EDITADA-dor-cronica-5527';
+  const S_KG = 271.83; // valor sentinela da marca; a linha de log não pode trazê-lo
+  let mine: string[];
+
+  beforeAll(async () => {
+    const start = lines.length;
+    await grantConsent(admin, A.tenantId, A.athleteId, 'health');
+    const coach = A.tokens.coach;
+    const path = `/v1/athletes/${A.athleteId}`;
+    // marcas: gravação (com o valor incomum confirmado), correção e leitura
+    await api(app, 'PUT', `${path}/marks/${A.ids.exerciseId}`, { token: coach, body: { oneRmKg: S_KG, measuredOn: '2026-01-05', source: 'tested' } });
+    await api(app, 'PUT', `${path}/marks/${A.ids.exerciseId}`, { token: coach, body: { oneRmKg: S_KG, measuredOn: '2026-01-05', source: 'tested' } });
+    await api(app, 'PUT', `${path}/marks/${A.ids.exerciseId}`, { token: coach, body: { oneRmKg: 311.19, measuredOn: '2026-01-06', source: 'tested' } }); // 409
+    await api(app, 'GET', `${path}/marks`, { token: coach });
+    // lesões: criar, conflito, editar a nota, encerrar, ler
+    const created = await api<any>(app, 'POST', `${path}/injuries`, { token: coach, body: { region: 'neck', note: S_NOTE, startedOn: '2026-01-05' } });
+    expect(created.status, created.text).toBe(201);
+    await api(app, 'POST', `${path}/injuries`, { token: coach, body: { region: 'neck', note: S_NOTE, startedOn: '2026-01-05' } }); // 409
+    await api(app, 'POST', `${path}/injuries`, { token: coach, body: { region: 'neck', note: S_NOTE + 'x'.repeat(300), startedOn: '2026-01-05' } }); // 400
+    await api(app, 'POST', `${path}/injuries`, { token: coach, body: { note: S_NOTE, startedOn: '2026-01-05' } }); // 400, sem região
+    await api(app, 'POST', `${path}/injuries`, { token: coach, body: { region: 'knee', note: S_NOTE, startedOn: '2999-01-01' } }); // 422
+    await api(app, 'PATCH', `${path}/injuries/${created.body.id}`, { token: coach, body: { note: S_NOTE2 } });
+    await api(app, 'GET', `${path}/injuries`, { token: coach });
+    await api(app, 'GET', '/v1/athletes/me/injuries', { token: A.tokens.athlete });
+    await api(app, 'PATCH', `${path}/injuries/${created.body.id}`, { token: coach, body: { status: 'closed', note: S_NOTE2 } });
+    await api(app, 'PATCH', `${path}/injuries/${created.body.id}`, { token: coach, body: { note: S_NOTE2 } }); // 422: já encerrada
+    // sem a autorização: recusa com a nota no corpo da requisição
+    await admin.query(`INSERT INTO consents (tenant_id, athlete_id, kind, text_version, decision, decided_at) VALUES ($1, $2, 'health', 1, 'revoked', now() + interval '1 second')`, [A.tenantId, A.athleteId]);
+    await api(app, 'POST', `${path}/injuries`, { token: coach, body: { region: 'hip', note: S_NOTE, startedOn: '2026-01-05' } });
+    await api(app, 'POST', '/v1/athletes/me/injuries', { token: A.tokens.athlete, body: { region: 'hip', note: S_NOTE, startedOn: '2026-01-05' } });
+    mine = lines.slice(start);
+  });
+
+  it('as chamadas geraram registro de verdade, de todos os resultados (201, 200, 400, 403, 409, 422)', () => {
+    expect(mine.length).toBeGreaterThanOrEqual(14);
+    const statuses = new Set(mine.map((l) => JSON.parse(l).status));
+    for (const st of [200, 201, 400, 403, 409, 422]) expect(statuses.has(st), `sem linha de status ${st}`).toBe(true);
+  });
+  it('nenhuma linha contém a nota, a nota editada nem pedaço delas', () => {
+    for (const l of mine) {
+      expect(l).not.toContain('SENTINELA');
+      expect(l).not.toContain('ombro-direito');
+      expect(l).not.toContain('dor-cronica');
+    }
+  });
+  it('nenhuma linha contém o valor da marca de 1RM', () => {
+    for (const l of mine) {
+      expect(l).not.toContain('271.83');
+      expect(l).not.toContain('311.19');
+    }
+  });
+  it('a nota também não está na auditoria nem na resposta de erro', async () => {
+    const meta = (await admin.query('SELECT meta::text AS m FROM audit_log WHERE subject_user_id = $1', [A.athleteId])).rows;
+    expect(meta.every((r) => !r.m.includes('SENTINELA'))).toBe(true);
+    const err = await api<any>(app, 'POST', `/v1/athletes/${A.athleteId}/injuries`, { token: A.tokens.coach, body: { note: S_NOTE, startedOn: 'ontem' } });
+    expect(err.status).toBe(400);
+    expect(err.text).not.toContain('SENTINELA');
   });
 });
