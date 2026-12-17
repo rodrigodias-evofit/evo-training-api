@@ -46,6 +46,7 @@ model WeekVersion {
   approver               User?       @relation("VersionApprover", fields: [tenantId, approvedBy], references: [tenantId, id], map: "week_versions_approved_by_fkey", onDelete: Restrict, onUpdate: Cascade)
   restrictionConfirmer   User?       @relation("VersionRestriction", fields: [tenantId, restrictionConfirmedBy], references: [tenantId, id], map: "week_versions_restriction_by_fkey", onDelete: Restrict, onUpdate: Cascade)
   days                   WeekDay[]
+  workoutSessions        WorkoutSession[]
 
   @@unique([tenantId, id], map: "week_versions_tenant_id_id_key")
   @@unique([weekId, versionNo], map: "week_versions_week_no_key")
@@ -114,6 +115,7 @@ model WeekItem {
   retestRecommended Boolean   @default(false) @map("retest_recommended")
   block             WeekBlock @relation(fields: [tenantId, blockId], references: [tenantId, id], map: "week_items_block_fkey", onDelete: Cascade, onUpdate: Cascade)
   exercise          Exercise  @relation(fields: [exerciseId], references: [id], map: "week_items_exercise_fkey", onDelete: Restrict, onUpdate: NoAction)
+  workoutSets       WorkoutSet[]
 
   @@unique([tenantId, id], map: "week_items_tenant_id_id_key")
   @@unique([blockId, position], map: "week_items_pos_key")

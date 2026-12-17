@@ -41,6 +41,8 @@ model Exercise {
   usedAsSubstitute ExerciseSubstitute[] @relation("SubstituteTarget")
   marks            AthleteMark[]
   weekItems        WeekItem[]
+  workoutSets      WorkoutSet[]
+  painAlerts       PainAlert[]
 
   @@unique([tenantId, slug], map: "exercises_slug_uq")
   @@unique([tenantId, nameKey], map: "exercises_name_key_uq")

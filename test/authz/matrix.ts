@@ -24,6 +24,10 @@ export interface World {
   /** Deixa a ficha do aluno da equipe A completa (outras linhas da matriz a alteram). */
   completeProfile(): Promise<void>;
   newWeek(state: 'draft' | 'in_review' | 'published'): Promise<{ weekId: string; versionId: string }>;
+  /** Sessão do aluno da equipe A (HIST-ET-018). */
+  sessionId: string;
+  /** Alerta de dor novo de um aluno novo da equipe A, vinculado ao `coach`, com a autorização `health` concedida. */
+  newPainAlert(): Promise<string>;
 }
 
 export interface Request {
@@ -168,6 +172,22 @@ export const routeCases: RouteCase[] = [
     expect: only(['coach'], 204, 403, { adminCoach: 404, otherCoach: 404 }),
   },
   { n: 61, contract: 'GET /v1/ai-requests/{requestId}', method: 'GET', build: () => ({ path: `/v1/ai-requests/${GHOST}` }), expect: only(['coach', 'adminCoach', 'otherCoach'], 404) },
+  // Treino do aluno (HIST-ET-018). Pacote e lote: só o aluno. Sessões: o aluno dono ou o treinador vinculado; quem não tem vínculo recebe 404 (corpo igual ao de id inexistente).
+  { n: 63, contract: 'GET /v1/athletes/me/offline-pack', method: 'GET', build: () => ({ path: '/v1/athletes/me/offline-pack' }), expect: only(['athlete'], 200) },
+  {
+    n: 64, contract: 'POST /v1/sync/batch', method: 'POST',
+    build: () => ({ path: '/v1/sync/batch', body: { ops: [{ seq: 0, entity: 'meal', id: GHOST, rev: 1, deleted: false, data: {} }] } }), // entidade sem tratador: 200 com ENTITY_UNSUPPORTED
+    expect: only(['athlete'], 200),
+  },
+  { n: 65, contract: 'GET /v1/athletes/{athleteId}/sessions', method: 'GET', build: (w) => ({ path: `/v1/athletes/${w.athleteId}/sessions` }), expect: only(['coach', 'athlete'], 200, 403, { adminCoach: 404, otherCoach: 404 }) },
+  { n: 66, contract: 'GET /v1/sessions/{sessionId}', method: 'GET', build: (w) => ({ path: `/v1/sessions/${w.sessionId}` }), expect: only(['coach', 'athlete'], 200, 403, { adminCoach: 404, otherCoach: 404 }) },
+  // A fila de dor mostra só o que o gate libera: treinador sem vínculo recebe lista vazia (200), nunca erro.
+  { n: 67, contract: 'GET /v1/pain-alerts', method: 'GET', build: () => ({ path: '/v1/pain-alerts?unseen=true' }), expect: only(['coach', 'adminCoach', 'otherCoach'], 200) },
+  {
+    n: 68, contract: 'POST /v1/pain-alerts/{alertId}/seen', method: 'POST',
+    build: async (w) => ({ path: `/v1/pain-alerts/${await w.newPainAlert()}/seen` }),
+    expect: only(['coach'], 204, 403, { adminCoach: 404, otherCoach: 404 }),
+  },
 ];
 
 /**
@@ -202,10 +222,4 @@ export const pendingS3: string[] = [
 export const pendingS4: string[] = [
   'POST /v1/week-versions/{versionId}/pdf',
   'GET /v1/week-versions/{versionId}/pdf',
-  'GET /v1/athletes/me/offline-pack',
-  'POST /v1/sync/batch',
-  'GET /v1/athletes/{athleteId}/sessions',
-  'GET /v1/sessions/{sessionId}',
-  'GET /v1/pain-alerts',
-  'POST /v1/pain-alerts/{alertId}/seen',
 ];

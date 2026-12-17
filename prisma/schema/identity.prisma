@@ -37,6 +37,10 @@ model User {
   versionsCreated     WeekVersion[]      @relation("VersionCreator")
   versionsApproved    WeekVersion[]      @relation("VersionApprover")
   versionsRestriction WeekVersion[]      @relation("VersionRestriction")
+  workoutSessions     WorkoutSession[]   @relation("SessionAthlete")
+  workoutSets         WorkoutSet[]       @relation("SetAthlete")
+  painAlerts          PainAlert[]        @relation("PainAthlete")
+  painAlertsSeen      PainAlert[]        @relation("PainSeenBy")
 
   @@unique([tenantId, id], map: "users_tenant_id_id_uq")
   @@index([tenantId, status], map: "users_tenant_status_idx")

@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ConsentRevokedRegistry, HEALTH_ROUTE_KEY, NO_HEALTH_KEY, type ConsentRevokedEvent } from '../../src/modules/access/index.js';
 import { api } from '../support/app.js';
 import { newLinkedAthlete } from './gate-helpers.js';
-import { healthRoutes, pendingHealthRoutes } from './health-routes.js';
+import { healthRoutes, omittingHealthRoutes, pendingHealthRoutes } from './health-routes.js';
 import { createConsentWorld, hold, type ConsentWorld } from './world.js';
 
 let w: ConsentWorld;
@@ -142,10 +142,10 @@ describe('critério 9: a revogação vale já', () => {
     expect(both).toEqual([]);
 
     const marked = found.filter((r) => r.kinds);
-    const missingTest = marked.filter((r) => !(r.key in healthRoutes) && !(r.key in pendingHealthRoutes)).map((r) => `rota de saúde sem teste: ${r.key}`);
+    const missingTest = marked.filter((r) => !(r.key in healthRoutes) && !(r.key in pendingHealthRoutes) && !(r.key in omittingHealthRoutes)).map((r) => `rota de saúde sem teste: ${r.key}`);
     expect(missingTest).toEqual([]);
     // entrada de teste sem rota marcada também é erro (entrada velha)
-    expect(Object.keys({ ...healthRoutes, ...pendingHealthRoutes }).filter((k) => !marked.some((r) => r.key === k))).toEqual([]);
+    expect(Object.keys({ ...healthRoutes, ...pendingHealthRoutes, ...omittingHealthRoutes }).filter((k) => !marked.some((r) => r.key === k))).toEqual([]);
     expect(marked.length).toBeGreaterThan(0);
 
     for (const r of marked) {
@@ -154,6 +154,22 @@ describe('critério 9: a revogação vale já', () => {
         const spec = pendingHealthRoutes[r.key]!(w);
         const res = await api<any>(w.app, spec.method, spec.path, { token: w.coachToken, body: spec.body });
         expect([res.status, res.body.error.code], `${r.key} deixou de responder 501: mova a entrada para healthRoutes`).toEqual([501, 'NOT_IMPLEMENTED']);
+        continue;
+      }
+      const listed = omittingHealthRoutes[r.key];
+      if (listed) {
+        // Rota de lista: a revogação tira o aluno da lista (200), nunca dá 403.
+        const lspec = listed.spec(w);
+        const lcall = () => api<any>(w.app, lspec.method, lspec.path, { token: w.coachToken });
+        await w.decideAll(r.kinds!);
+        const granted = await lcall();
+        expect([granted.status, listed.visible(granted.body, w)], `${r.key} com tudo concedido`).toEqual([200, true]);
+        for (const kind of r.kinds!) {
+          await w.decide(kind, 'revoked');
+          const hidden = await lcall();
+          expect([hidden.status, listed.visible(hidden.body, w)], `${r.key} depois de revogar ${kind}`).toEqual([200, false]);
+          await w.decide(kind, 'granted');
+        }
         continue;
       }
       const spec = healthRoutes[r.key]!(w);

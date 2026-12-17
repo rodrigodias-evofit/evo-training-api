@@ -94,6 +94,18 @@ beforeAll(async () => {
       )).rows[0].id as string;
       return { weekId, versionId };
     },
+    sessionId: A.ids.workoutSessionId!,
+    async newPainAlert() {
+      const a = await world.healthAthlete();
+      const session = (await admin.query(
+        `INSERT INTO workout_sessions (id, tenant_id, athlete_id, week_version_id, day_index, device_id, started_at) VALUES ($1, $2, $3, $4, 1, $5, now()) RETURNING id`,
+        [randomUUID(), A.tenantId, a.id, A.ids.weekVersionId, randomUUID()],
+      )).rows[0].id as string;
+      return (await admin.query(
+        `INSERT INTO pain_alerts (id, tenant_id, athlete_id, session_id, exercise_id, note) VALUES ($1, $2, $3, $4, $5, 'Dor de exemplo') RETURNING id`,
+        [randomUUID(), A.tenantId, a.id, session, A.ids.exerciseId],
+      )).rows[0].id as string;
+    },
     async newAthlete() {
       const id = randomUUID();
       await admin.query(`INSERT INTO users (id, tenant_id, email, name, password_hash, is_athlete, birth_date) VALUES ($1, $2, $3, 'Aluno Matriz', 'x', true, '1990-01-01')`, [id, A.tenantId, `${id}@exemplo.test`]);

@@ -175,7 +175,31 @@ async function seedWeeks(c: pg.Client, t: TeamSeed): Promise<void> {
   Object.assign(t.ids, { weekId: week, weekVersionId: ver, weekDayId: day, weekBlockId: block, weekItemId: item });
 }
 
-export const seedSteps: SeedStep[] = [seedIdentity, seedTeamsInvites, seedLinks, seedCatalogRows, seedConsents, seedProfile, seedAi, seedWeeks]; // cada história acrescenta uma linha aqui, no fim
+/** HIST-ET-018: uma sessão, uma série e um alerta de dor por equipe (fixture de isolamento e da varredura de saúde). A autorização `health` NÃO é concedida aqui. */
+async function seedTraining(c: pg.Client, t: TeamSeed): Promise<void> {
+  const session = (await c.query(
+    `INSERT INTO workout_sessions (id, tenant_id, athlete_id, week_version_id, day_index, device_id, started_at, finished_at, effort_rpe, note)
+     VALUES ($1, $2, $3, $4, 1, $5, '2027-03-01T10:00:00Z', '2027-03-01T11:00:00Z', 7, 'Anotação de exemplo') RETURNING id`,
+    [randomUUID(), t.tenantId, t.athleteId, t.ids.weekVersionId, randomUUID()],
+  )).rows[0].id as string;
+  const set = (await c.query(
+    `INSERT INTO workout_sets (id, tenant_id, athlete_id, session_id, week_item_id, exercise_id, set_no, load_kg, reps, rpe, done, performed_at)
+     VALUES ($1, $2, $3, $4, $5, $6, 1, 60, 8, 7, true, '2027-03-01T10:20:00Z') RETURNING id`,
+    [randomUUID(), t.tenantId, t.athleteId, session, t.ids.weekItemId, t.ids.exerciseId],
+  )).rows[0].id as string;
+  const alert = (await c.query(
+    `INSERT INTO pain_alerts (id, tenant_id, athlete_id, session_id, exercise_id, note) VALUES ($1, $2, $3, $4, $5, 'Dor ao descer') RETURNING id`,
+    [randomUUID(), t.tenantId, t.athleteId, session, t.ids.exerciseId],
+  )).rows[0].id as string;
+  // O segundo alerta serve à varredura da fila (rota 67); o primeiro, à marcação como visto (rota 68). Um não altera o outro.
+  const listAlert = (await c.query(
+    `INSERT INTO pain_alerts (id, tenant_id, athlete_id, session_id, exercise_id, note) VALUES ($1, $2, $3, $4, $5, 'Dor ao subir') RETURNING id`,
+    [randomUUID(), t.tenantId, t.athleteId, session, t.ids.exerciseId],
+  )).rows[0].id as string;
+  Object.assign(t.ids, { workoutSessionId: session, workoutSetId: set, painAlertId: alert, painAlertListId: listAlert });
+}
+
+export const seedSteps: SeedStep[] = [seedIdentity, seedTeamsInvites, seedLinks, seedCatalogRows, seedConsents, seedProfile, seedAi, seedWeeks, seedTraining]; // cada história acrescenta uma linha aqui, no fim
 
 function emptyTeam(name: string, suffix: 'a' | 'b'): TeamSeed {
   return {
