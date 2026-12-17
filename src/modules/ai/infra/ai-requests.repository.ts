@@ -52,8 +52,16 @@ export class AiRequestsRepository {
     return rows[0]!.id;
   }
 
-  async markRunning(id: string): Promise<void> {
-    await this.db.client().$executeRaw`UPDATE ai_requests SET status = 'running' WHERE id = ${id}::uuid AND status = 'queued'`;
+  /** Só uma chamada leva a linha de `queued` para `running`: quem recebe `true` é o dono do pedido. */
+  async markRunning(id: string): Promise<boolean> {
+    const n = await this.db.client().$executeRaw`UPDATE ai_requests SET status = 'running' WHERE id = ${id}::uuid AND status = 'queued'`;
+    return n === 1;
+  }
+
+  /** Estado dos pedidos dados (a RLS limita à equipe). Id inexistente não volta. */
+  async statuses(ids: string[]): Promise<Array<{ id: string; status: AiStatus; failure_code: string | null; finished_at: Date | null }>> {
+    if (ids.length === 0) return [];
+    return this.db.client().$queryRaw`SELECT id, status, failure_code, finished_at FROM ai_requests WHERE id = ANY(${ids}::uuid[])`;
   }
 
   /** Só acerta linha ainda aberta: quem chega depois não acha linha e não faz nada (idempotente). */

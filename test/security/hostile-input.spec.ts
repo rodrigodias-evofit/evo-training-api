@@ -12,11 +12,12 @@ let td: TestDatabase;
 let admin: pg.Client;
 let app: INestApplication;
 let A: TeamSeed;
+let B: TeamSeed;
 
 beforeAll(async () => {
   td = await createTestDatabase('hostile');
   admin = await connect(td.adminUrl);
-  ({ teamA: A } = await seedFull(td.adminUrl));
+  ({ teamA: A, teamB: B } = await seedFull(td.adminUrl));
   app = await createTestApp({ appUrl: td.appUrl, opsUrl: td.opsUrl });
 });
 afterAll(async () => {
@@ -119,5 +120,25 @@ describe('entrada hostil responde 400, nunca 500', () => {
     expect((await api<any>(app, 'PATCH', '/v1/team', { token: A.tokens.admin, body: { name: nul } })).status).toBe(400);
     expect((await api<any>(app, 'POST', '/v1/auth/login', { body: { email: 'a@exemplo.test', password: 'senha-de-teste-10', client: 'web', deviceLabel: nul } })).status).toBe(400);
     expect((await api<any>(app, 'POST', '/v1/auth/login', { body: { email: `a\u0000@exemplo.test`, password: 'senha-de-teste-10', client: 'web' } })).status).toBe(400);
+  });
+});
+
+describe('lista de semanas (rota 49)', () => {
+  const asCoach = (qs: string) => api<any>(app, 'GET', `/v1/athletes/${A.athleteId}/weeks${qs}`, { token: A.tokens.coach });
+  it('cursor adulterado, de semana que não existe ou de outra equipe: 400, nunca 500', async () => {
+    for (const c of [cursor({ id: 'x' }), cursor(null), cursor([]), 'nao-e-cursor', cursor({ id: randomUUID() }), cursor({ id: B.ids.weekId })]) {
+      expect({ c, status: (await asCoach(`?cursor=${c}`)).status }).toEqual({ c, status: 400 });
+    }
+  });
+  it('caractere nulo, data inválida e limite fora da faixa: 400', async () => {
+    for (const qs of ['?from=2026-01-01%00', '?to=2026-13-45', '?from=abc', '?limit=0', '?limit=1000', '?limit=a']) {
+      expect({ qs, status: (await asCoach(qs)).status }).toEqual({ qs, status: 400 });
+    }
+  });
+  it('id de aluno hostil no caminho: 400 ou 404, nunca 500', async () => {
+    for (const id of ['x', '%00', "1'%20OR%20'1'='1", randomUUID()]) {
+      const r = await api<any>(app, 'GET', `/v1/athletes/${id}/weeks`, { token: A.tokens.coach });
+      expect([400, 404]).toContain(r.status);
+    }
   });
 });

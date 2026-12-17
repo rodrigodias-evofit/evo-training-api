@@ -806,6 +806,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@opentelemetry/api@npm:1.10.0":
+  version: 1.10.0
+  resolution: "@opentelemetry/api@npm:1.10.0"
+  checksum: 10c0/c666f89d882e2e3ea3780b4e419de3ba7e00a80bf334269c3c8507a5e2b4e453e2bc8368f6230f894d789b206c14dde313ea6f51fa7bc629f0eff8480b5d356b
+  languageName: node
+  linkType: hard
+
 "@oxc-project/types@npm:0.161.0, @oxc-project/types@npm:=0.161.0":
   version: 0.161.0
   resolution: "@oxc-project/types@npm:0.161.0"
@@ -2456,6 +2463,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"cron-parser@npm:^5.10.7":
+  version: 5.10.7
+  resolution: "cron-parser@npm:5.10.7"
+  dependencies:
+    luxon: "npm:^3.7.2"
+  checksum: 10c0/a83f4993c1cba0c64b67bf467da6c28314f4517f63b547254b7af2c009436b9cb667531104ed041f1ddb0467509b43c52d404e3eb42a07e2b1ef9f5eec9af14d
+  languageName: node
+  linkType: hard
+
 "cross-env@npm:^10.1.0":
   version: 10.1.0
   resolution: "cross-env@npm:10.1.0"
@@ -3031,6 +3047,7 @@ __metadata:
     "@nestjs/swagger": "npm:12.1.3"
     "@nestjs/testing": "npm:12.6.3"
     "@nestjs/throttler": "npm:6.8.0"
+    "@opentelemetry/api": "npm:1.10.0"
     "@prisma/adapter-pg": "npm:7.10.1"
     "@prisma/client": "npm:7.10.1"
     "@swc/core": "npm:1.16.30"
@@ -3043,6 +3060,7 @@ __metadata:
     nestjs-pino: "npm:5.3.2"
     nestjs-zod: "npm:5.6.0"
     pg: "npm:8.23.1"
+    pg-boss: "npm:12.42.0"
     pino: "npm:10.4.0"
     pino-http: "npm:11.0.0"
     prettier: "npm:3.10.3"
@@ -3889,6 +3907,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"luxon@npm:^3.7.2":
+  version: 3.7.2
+  resolution: "luxon@npm:3.7.2"
+  checksum: 10c0/ed8f0f637826c08c343a29dd478b00628be93bba6f068417b1d8896b61cb61c6deacbe1df1e057dbd9298334044afa150f9aaabbeb3181418ac8520acfdc2ae2
+  languageName: node
+  linkType: hard
+
 "magic-string@npm:1.4.1":
   version: 1.4.1
   resolution: "magic-string@npm:1.4.1"
@@ -4164,6 +4189,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"non-error@npm:^0.1.0":
+  version: 0.1.0
+  resolution: "non-error@npm:0.1.0"
+  checksum: 10c0/acaba9060f2682037b85241d914bbbf17210024e5bcce9f80ce104fec8f2946a19222b0503e3c1a5ed6d172354cf772f474211680c9d8559e4868cdd8e9d878d
+  languageName: node
+  linkType: hard
+
 "nopt@npm:^10.0.0":
   version: 10.0.1
   resolution: "nopt@npm:10.0.1"
@@ -4327,6 +4359,22 @@ __metadata:
   languageName: node
   linkType: hard
 
+"pg-boss@npm:12.42.0":
+  version: 12.42.0
+  resolution: "pg-boss@npm:12.42.0"
+  dependencies:
+    cron-parser: "npm:^5.10.7"
+    pg: "npm:^8.23.1"
+    rrule-temporal: "npm:^2.3.1"
+    serialize-error: "npm:^13.1.0"
+  peerDependencies:
+    "@opentelemetry/api": ^1.9.0
+  bin:
+    pg-boss: dist/cli.js
+  checksum: 10c0/7a26fb53caeec44013be0a28c1146c19b959585298558944825d62e614da8cff3a026b4380d061df92b47d3d1e5278e305290a3835733e2fad7a57cbdeb145db
+  languageName: node
+  linkType: hard
+
 "pg-cloudflare@npm:^1.4.1":
   version: 1.4.1
   resolution: "pg-cloudflare@npm:1.4.1"
@@ -4377,7 +4425,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"pg@npm:8.23.1, pg@npm:^8.16.3":
+"pg@npm:8.23.1, pg@npm:^8.16.3, pg@npm:^8.23.1":
   version: 8.23.1
   resolution: "pg@npm:8.23.1"
   dependencies:
@@ -4828,6 +4876,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"rrule-temporal@npm:^2.3.1":
+  version: 2.3.2
+  resolution: "rrule-temporal@npm:2.3.2"
+  dependencies:
+    temporal-spec: "npm:^1.0.0"
+  checksum: 10c0/808bd251d1cc930032eb2cd897739f350f5890e28ece5138e609d18b5b8c9565886f7db2fd289a4237f073336d1fb1bc7b54937ba5edd8becb4547e6e7a744a5
+  languageName: node
+  linkType: hard
+
 "rxjs@npm:7.8.2":
   version: 7.8.2
   resolution: "rxjs@npm:7.8.2"
@@ -4887,6 +4944,16 @@ __metadata:
     range-parser: "npm:^1.2.1"
     statuses: "npm:^2.0.2"
   checksum: 10c0/fbbbbdc902a913d65605274be23f3d604065cfc3ee3d78bf9fc8af1dc9fc82667c50d3d657f5e601ac657bac9b396b50ee97bd29cd55436320cf1cddebdcec72
+  languageName: node
+  linkType: hard
+
+"serialize-error@npm:^13.1.0":
+  version: 13.1.0
+  resolution: "serialize-error@npm:13.1.0"
+  dependencies:
+    non-error: "npm:^0.1.0"
+    type-fest: "npm:^5.4.1"
+  checksum: 10c0/83ddb8e71f1ab5536b753996fb4d0a7861843c11ad3adad1ed5816ede6e04e73121d5444a2f4492c910d3bb1ef3f50895c323589e66bfde7f903648d216a7fa9
   languageName: node
   linkType: hard
 
@@ -5132,10 +5199,24 @@ __metadata:
   languageName: node
   linkType: hard
 
+"tagged-tag@npm:^1.0.0":
+  version: 1.0.0
+  resolution: "tagged-tag@npm:1.0.0"
+  checksum: 10c0/91d25c9ffb86a91f20522cefb2cbec9b64caa1febe27ad0df52f08993ff60888022d771e868e6416cf2e72dab68449d2139e8709ba009b74c6c7ecd4000048d1
+  languageName: node
+  linkType: hard
+
 "tar@npm:^8.0.2":
   version: 8.1.9
   resolution: "tar@npm:8.1.9"
   checksum: 10c0/93e9b51c1bf6ad6ab62b230a5684b173b018f5f89f17d2bc9859871145b0e1e2bc41a326be3e71777e91de490fe95507e70876cd18bfa983e622852312e193f3
+  languageName: node
+  linkType: hard
+
+"temporal-spec@npm:^1.0.0":
+  version: 1.0.1
+  resolution: "temporal-spec@npm:1.0.1"
+  checksum: 10c0/99f6bfe4a8e59cd0664d0e97706798a1e10d42b1b682da9b60778a4cb9a23362da01ea3d83a674ef426ed743bbab835e2e3d1acea5d2d4a9eabe33863237b014
   languageName: node
   linkType: hard
 
@@ -5223,6 +5304,15 @@ __metadata:
   dependencies:
     prelude-ls: "npm:^1.2.1"
   checksum: 10c0/7b3fd0ed43891e2080bf0c5c504b418fbb3e5c7b9708d3d015037ba2e6323a28152ec163bcb65212741fa5d2022e3075ac3c76440dbd344c9035f818e8ecee58
+  languageName: node
+  linkType: hard
+
+"type-fest@npm:^5.4.1":
+  version: 5.10.0
+  resolution: "type-fest@npm:5.10.0"
+  dependencies:
+    tagged-tag: "npm:^1.0.0"
+  checksum: 10c0/313c5d0e37a3f1cc82e942f3228f897623c8b54a63a8a95532d0c2c21ab200793caa70bd8904a83fd713eb28d87ba32468b09b345ef6efa25cecb345b467226f
   languageName: node
   linkType: hard
 

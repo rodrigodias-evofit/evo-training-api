@@ -40,4 +40,9 @@ export const tableRegistry: readonly TableEntry[] = [
   { name: 'injuries', scope: 'T', health: true, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: 'athlete_id', exporter: null, eraser: null },
   { name: 'ai_requests', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: 'athlete_id', exporter: null, eraser: null },
   { name: 'ai_budget_periods', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['tenant_id', 'period'], mode: 'crud', athleteColumn: null, exporter: null, eraser: null },
+  { name: 'weeks', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: 'athlete_id', exporter: null, eraser: null },
+  { name: 'week_versions', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: null, exporter: null, eraser: null },
+  { name: 'week_days', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: null, exporter: null, eraser: null },
+  { name: 'week_blocks', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: null, exporter: null, eraser: null },
+  { name: 'week_items', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: null, exporter: null, eraser: null },
 ];

@@ -32,6 +32,11 @@ model User {
   injuriesRecorded    Injury[]           @relation("InjuryRecorder")
   aiRequests          AiRequest[]        @relation("AiRequestRequester")
   aiRequestsAsAthlete AiRequest[]        @relation("AiRequestAthlete")
+  weeksAsAthlete      Week[]             @relation("WeekAthlete")
+  weeksAsCoach        Week[]             @relation("WeekCoach")
+  versionsCreated     WeekVersion[]      @relation("VersionCreator")
+  versionsApproved    WeekVersion[]      @relation("VersionApprover")
+  versionsRestriction WeekVersion[]      @relation("VersionRestriction")
 
   @@unique([tenantId, id], map: "users_tenant_id_id_uq")
   @@index([tenantId, status], map: "users_tenant_status_idx")

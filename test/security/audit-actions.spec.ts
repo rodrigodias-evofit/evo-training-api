@@ -9,33 +9,36 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { AUDIT_ACTIONS, type AuditAction } from '../../src/modules/audit/audit.actions.js';
 import { auditMetaSchemas } from '../../src/modules/audit/audit.meta.schema.js';
-import { api, createTestApp } from '../support/app.js';
-import { connect, createTestDatabase, type TestDatabase } from '../support/db.js';
-import { seedFull, TEST_PASSWORD, type TeamSeed } from '../support/seed-full.js';
+import { flagSet } from '../../src/cli/flag-set.js';
+import { api } from '../support/app.js';
+import { grantConsent, TEST_PASSWORD, type TeamSeed } from '../support/seed-full.js';
 import { acceptBody, ATHLETE_ROLES, brasiliaDate, COACH_ROLES, createInvite, inviteTokenOf, mailsTo, newMailDir, resetTokenOf } from '../support/team-flows.js';
 import { createUser } from '../support/users.js';
+import { buildWeeksWorld, createWeek, type WeeksWorld } from '../weeks/harness.js';
+import { approve, draftWeek, freeExercises } from '../weeks/approve/support.js';
+import { decide } from '../weeks/review/world.js';
 
 const matrix = JSON.parse(readFileSync(new URL('./audit-actions.matrix.json', import.meta.url), 'utf8')) as Record<string, string>;
 const S_EMAIL = 'sentinela-email-7421@exemplo.test';
 const S_NAME = 'SENTINELA-NOME-Aluno Exemplo Sentinela';
 const S_PASS = 'SENTINELA-SENHA-9ZqX!42';
 
-let td: TestDatabase;
+let w: WeeksWorld;
 let admin: pg.Client;
 let app: INestApplication;
 let A: TeamSeed;
 const mailDir = newMailDir();
 
 beforeAll(async () => {
-  td = await createTestDatabase('auditact');
-  admin = await connect(td.adminUrl);
-  ({ teamA: A } = await seedFull(td.adminUrl));
-  app = await createTestApp({ appUrl: td.appUrl, opsUrl: td.opsUrl, mailDir });
+  process.env.MAIL_DIR = mailDir; // a API inteira de `buildWeeksWorld` grava os e-mails aqui
+  w = await buildWeeksWorld('auditact');
+  admin = w.admin;
+  A = w.A;
+  app = w.ai.app;
+  await admin.query('DELETE FROM weeks WHERE id = $1', [A.ids.weekId]); // a semana publicada do seed viraria a base da IA
 });
 afterAll(async () => {
-  await app?.close();
-  await admin?.end();
-  await td?.drop();
+  await w?.close();
 });
 
 const call = (method: string, path: string, token?: string, body?: unknown) => api<any>(app, method, path, { token, body });
@@ -84,7 +87,67 @@ const triggers: Record<string, () => Promise<void>> = {
   async 'team.update'() {
     expect((await call('PATCH', '/v1/team', A.tokens.admin, { name: S_NAME })).status).toBe(200);
   },
+  // Rota 39: decisão do aluno sobre a autorização.
+  async 'consent.grant'() {
+    expect((await decideConsent('album', 'granted')).status).toBe(200);
+  },
+  async 'consent.decline'() {
+    expect((await decideConsent('meal_ai', 'declined')).status).toBe(200);
+  },
+  async 'consent.revoke'() {
+    expect((await decideConsent('album', 'granted')).status).toBe(200);
+    expect((await decideConsent('album', 'revoked', { eraseData: false })).status).toBe(200);
+  },
+  // Rota 33: o treinador vinculado lê as lesões; o gate grava a leitura na mesma transação.
+  async 'access.health_read'() {
+    await relink();
+    await grantConsent(admin, A.tenantId, A.athleteId, 'health');
+    expect((await call('GET', `/v1/athletes/${A.athleteId}/injuries`, A.tokens.coach)).status).toBe(200);
+  },
+  // Não há rota de foto neste ramo (refeição na HIST-ET-023, álbum na HIST-ET-026): 'access.photo_view' fica pendente.
+  // Só o comando do operador `flag:set` grava a ação (papel evo_ops, sem rota HTTP): roda o comando de verdade.
+  async 'flag.change'() {
+    expect(await flagSet.run(['--key', 'real_photo_ai', '--off'], app)).toBe(0);
+  },
+  // Rota 47 cria a semana com IA; o trabalhador da fila `ai.week` (gateway falso) fecha o pedido e grava a ação.
+  async 'ai.call'() {
+    await relink();
+    await closeInjuries();
+    const r = await createWeek(w, { startDate: '2040-01-02', intent: 'progredir', startedFrom: 'ai', restrictionConfirmed: true });
+    expect(r.status, r.text).toBe(202);
+    expect(await w.boss.drain('ai.week')).toMatchObject({ processed: 1, failed: 0 });
+  },
+  // Rota 54: confirmar e reverter itens pendentes de uma versão aberta.
+  async 'week.change_decision'() {
+    await relink();
+    await closeInjuries();
+    const ex = (await freeExercises(w))[0]!;
+    const pend = (field: 'pct_1rm' | 'rpe', from: number, to: number) => ({ exerciseId: ex, loadKind: field, loadValue: to, origin: 'ai' as const, change: { field, from, to, state: 'pending' as const } });
+    const { versionId } = await draftWeek(w, { start: '2040-03-05', items: [pend('pct_1rm', 78, 80), pend('rpe', 7, 8)] });
+    const ids = (await admin.query('SELECT i.id FROM week_items i JOIN week_blocks b ON b.id = i.block_id JOIN week_days d ON d.id = b.day_id WHERE d.version_id = $1 ORDER BY d.day_index', [versionId])).rows.map((x) => x.id as string);
+    const r = await decide(w, versionId, [{ itemId: ids[0], decision: 'confirm' }, { itemId: ids[1], decision: 'revert' }]);
+    expect(r.status, r.text).toBe(200);
+  },
+  // Rota 56: aprovar publica a versão.
+  async 'week.approve'() {
+    await relink();
+    await closeInjuries();
+    const ex = await freeExercises(w);
+    const { versionId } = await draftWeek(w, { start: '2040-04-02', items: [{ exerciseId: ex[0]! }, { exerciseId: ex[1]! }], state: 'in_review' });
+    const r = await approve(w, versionId);
+    expect(r.status, r.text).toBe(200);
+  },
 };
+
+/** `link.change` passa o aluno para outro treinador: os fluxos do treinador A religam o vínculo antes. */
+const relink = async () => { expect((await call('PUT', `/v1/team/athletes/${A.athleteId}/coach`, A.tokens.admin, { coachId: A.coachId })).status).toBe(200); };
+
+/** A lesão ativa do seed limita a semana à readaptação: os fluxos de semana a encerram antes. */
+const closeInjuries = async () => { await admin.query("UPDATE injuries SET status = 'closed', closed_on = CURRENT_DATE WHERE athlete_id = $1", [A.athleteId]); };
+
+const decideConsent = (kind: string, decision: 'granted' | 'declined' | 'revoked', o: { eraseData?: boolean } = {}) =>
+  call('POST', '/v1/athletes/me/consents', w.B.tokens.athlete, // aluno da equipe B: a sessão do aluno A é encerrada por outros fluxos
+     { kind, textVersion: 1, decision, ...o });
 
 describe('matriz de ações', () => {
   it('toda ação de AUDIT_ACTIONS tem linha na matriz e toda linha é uma ação declarada', () => {
@@ -103,7 +166,7 @@ describe('matriz de ações', () => {
   it('há um fluxo para cada ação implemented e nenhum para ação pendente', () => {
     const implemented = Object.entries(matrix).filter(([, s]) => s === 'implemented').map(([a]) => a).sort();
     expect(Object.keys(triggers).sort()).toEqual(implemented);
-    expect(implemented).toHaveLength(11);
+    expect(implemented).toHaveLength(19);
   });
 
   for (const action of Object.keys(matrix).filter((a) => matrix[a] === 'implemented')) {

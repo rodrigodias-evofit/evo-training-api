@@ -17,5 +17,7 @@ export default tseslint.config(
     files: ['test/**/*.ts', '**/*.spec.ts'],
     rules: { 'no-restricted-syntax': 'off', '@typescript-eslint/no-non-null-assertion': 'off' },
   },
+  // O único uso de produção: o pg-boss monta o SQL e só pede um executor que roda na transação do chamador (T-6).
+  { files: ['src/platform/queue/enqueue.ts'], rules: { 'no-restricted-syntax': 'off' } },
   { files: ['**/*.mjs'], languageOptions: { globals: { process: 'readonly', console: 'readonly', URL: 'readonly' } } },
 );

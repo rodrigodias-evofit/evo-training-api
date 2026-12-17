@@ -1,0 +1,122 @@
+model Week {
+  id        String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String        @map("tenant_id") @db.Uuid
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime      @default(now()) @map("updated_at") @db.Timestamptz(3)
+  athleteId String        @map("athlete_id") @db.Uuid
+  coachId   String        @map("coach_id") @db.Uuid
+  startDate DateTime      @map("start_date") @db.Date
+  athlete   User          @relation("WeekAthlete", fields: [tenantId, athleteId], references: [tenantId, id], map: "weeks_athlete_fkey", onDelete: Restrict, onUpdate: Cascade)
+  coach     User          @relation("WeekCoach", fields: [tenantId, coachId], references: [tenantId, id], map: "weeks_coach_fkey", onDelete: Restrict, onUpdate: Cascade)
+  versions  WeekVersion[]
+
+  @@unique([tenantId, id], map: "weeks_tenant_id_id_key")
+  @@unique([athleteId, startDate], map: "weeks_athlete_start_key")
+  @@index([athleteId, startDate(sort: Desc)], map: "weeks_athlete_start_idx")
+  @@map("weeks")
+}
+
+model WeekVersion {
+  id                     String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId               String      @map("tenant_id") @db.Uuid
+  createdAt              DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime    @default(now()) @map("updated_at") @db.Timestamptz(3)
+  weekId                 String      @map("week_id") @db.Uuid
+  versionNo              Int         @map("version_no")
+  state                  String
+  intent                 String
+  phase                  String
+  source                 String
+  startedFrom            String      @map("started_from")
+  methodVersion          String      @map("method_version")
+  aiRequestId            String?     @map("ai_request_id") @db.Uuid
+  createdBy              String      @map("created_by") @db.Uuid
+  approvedBy             String?     @map("approved_by") @db.Uuid
+  approvedAt             DateTime?   @map("approved_at") @db.Timestamptz(3)
+  publishedAt            DateTime?   @map("published_at") @db.Timestamptz(3)
+  deliveredAt            DateTime?   @map("delivered_at") @db.Timestamptz(3)
+  changeSummary          String?     @map("change_summary") @db.VarChar(2000)
+  warningsAck            Json        @default("[]") @map("warnings_ack")
+  revision               Int         @default(1)
+  restrictionConfirmedBy String?     @map("restriction_confirmed_by") @db.Uuid
+  restrictionConfirmedAt DateTime?   @map("restriction_confirmed_at") @db.Timestamptz(3)
+  week                   Week        @relation(fields: [tenantId, weekId], references: [tenantId, id], map: "week_versions_week_fkey", onDelete: Cascade, onUpdate: Cascade)
+  aiRequest              AiRequest?  @relation(fields: [tenantId, aiRequestId], references: [tenantId, id], map: "week_versions_ai_fkey", onDelete: NoAction, onUpdate: Cascade)
+  creator                User        @relation("VersionCreator", fields: [tenantId, createdBy], references: [tenantId, id], map: "week_versions_created_by_fkey", onDelete: Restrict, onUpdate: Cascade)
+  approver               User?       @relation("VersionApprover", fields: [tenantId, approvedBy], references: [tenantId, id], map: "week_versions_approved_by_fkey", onDelete: Restrict, onUpdate: Cascade)
+  restrictionConfirmer   User?       @relation("VersionRestriction", fields: [tenantId, restrictionConfirmedBy], references: [tenantId, id], map: "week_versions_restriction_by_fkey", onDelete: Restrict, onUpdate: Cascade)
+  days                   WeekDay[]
+
+  @@unique([tenantId, id], map: "week_versions_tenant_id_id_key")
+  @@unique([weekId, versionNo], map: "week_versions_week_no_key")
+  @@index([tenantId, state], map: "week_versions_tenant_state_idx")
+  @@map("week_versions")
+}
+
+model WeekDay {
+  id        String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String        @map("tenant_id") @db.Uuid
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  versionId String        @map("version_id") @db.Uuid
+  dayIndex  Int           @map("day_index") @db.SmallInt
+  title     String?       @db.VarChar(40)
+  parts     Int           @default(1) @db.SmallInt
+  version   WeekVersion   @relation(fields: [tenantId, versionId], references: [tenantId, id], map: "week_days_version_fkey", onDelete: Cascade, onUpdate: Cascade)
+  blocks    WeekBlock[]
+
+  @@unique([tenantId, id], map: "week_days_tenant_id_id_key")
+  @@unique([versionId, dayIndex], map: "week_days_version_day_key")
+  @@map("week_days")
+}
+
+model WeekBlock {
+  id           String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId     String     @map("tenant_id") @db.Uuid
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  dayId        String     @map("day_id") @db.Uuid
+  part         Int        @default(1) @db.SmallInt
+  position     Int        @db.SmallInt
+  kind         String
+  title        String?    @db.VarChar(60)
+  format       String?
+  formatParams Json       @default("{}") @map("format_params")
+  description  String?    @db.VarChar(200)
+  day          WeekDay    @relation(fields: [tenantId, dayId], references: [tenantId, id], map: "week_blocks_day_fkey", onDelete: Cascade, onUpdate: Cascade)
+  items        WeekItem[]
+
+  @@unique([tenantId, id], map: "week_blocks_tenant_id_id_key")
+  @@unique([dayId, part, position], map: "week_blocks_pos_key")
+  @@map("week_blocks")
+}
+
+model WeekItem {
+  id                String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId          String    @map("tenant_id") @db.Uuid
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  blockId           String    @map("block_id") @db.Uuid
+  position          Int       @db.SmallInt
+  exerciseId        String    @map("exercise_id") @db.Uuid
+  sets              Int?      @db.SmallInt
+  reps              Int?      @db.SmallInt
+  perSide           Boolean   @default(false) @map("per_side")
+  durationSec       Int?      @map("duration_sec")
+  distanceM         Int?      @map("distance_m")
+  calories          Int?
+  loadKind          String    @default("none") @map("load_kind")
+  loadValue         Decimal?  @map("load_value") @db.Decimal(6, 2)
+  rpe               Decimal?  @db.Decimal(3, 1)
+  note              String?   @db.VarChar(120)
+  origin            String
+  changeField       String?   @map("change_field")
+  changeFrom        Decimal?  @map("change_from") @db.Decimal(6, 2)
+  changeTo          Decimal?  @map("change_to") @db.Decimal(6, 2)
+  changeState       String?   @map("change_state")
+  retestRecommended Boolean   @default(false) @map("retest_recommended")
+  block             WeekBlock @relation(fields: [tenantId, blockId], references: [tenantId, id], map: "week_items_block_fkey", onDelete: Cascade, onUpdate: Cascade)
+  exercise          Exercise  @relation(fields: [exerciseId], references: [id], map: "week_items_exercise_fkey", onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([tenantId, id], map: "week_items_tenant_id_id_key")
+  @@unique([blockId, position], map: "week_items_pos_key")
+  @@index([exerciseId], map: "week_items_exercise_idx")
+  @@map("week_items")
+}

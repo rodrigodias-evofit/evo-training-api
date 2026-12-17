@@ -6,6 +6,7 @@ import { EventsModule } from './platform/events/index.js';
 import { HttpModule } from './platform/http/index.js';
 import { LoggingModule } from './platform/logging/index.js';
 import { MailModule } from './platform/mail/index.js';
+import { QueueModule } from './platform/queue/index.js';
 
-@Module({ imports: [ConfigModule, LoggingModule, DbModule, EventsModule, MailModule, HttpModule, ...featureModules] })
+@Module({ imports: [ConfigModule, LoggingModule, DbModule, EventsModule, MailModule, QueueModule, HttpModule, ...featureModules] })
 export class AppModule {}
