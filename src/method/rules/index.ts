@@ -1,0 +1,23 @@
+import type { AthleteContext, Violation, WeekTree } from '../types.js';
+import { r01 } from './r01.js';
+import { r02 } from './r02.js';
+import { r03 } from './r03.js';
+import { r04 } from './r04.js';
+import { r05 } from './r05.js';
+import { r06 } from './r06.js';
+import { r07 } from './r07.js';
+import { r08 } from './r08.js';
+import { r09 } from './r09.js';
+import { r10 } from './r10.js';
+import { r11 } from './r11.js';
+import { r12 } from './r12.js';
+import { w01 } from './w01.js';
+import { w02 } from './w02.js';
+import { w03 } from './w03.js';
+import { w04 } from './w04.js';
+import { w05 } from './w05.js';
+
+export type RuleFn = (tree: WeekTree, ctx: AthleteContext, opts?: { allowArchived?: boolean }) => Violation[];
+export const HARD_RULES: readonly RuleFn[] = [r01, r02, r03, r04, r05, r06, r07, r08, r09, r10, r11, r12];
+export const WARNING_RULES: readonly RuleFn[] = [w01, w02, w03, w04, w05];
+export { r01, r02, r03, r04, r05, r06, r07, r08, r09, r10, r11, r12, w01, w02, w03, w04, w05 };
