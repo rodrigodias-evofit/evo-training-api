@@ -58,7 +58,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
       this.log.error(`INTERNAL errorCode=${typeof errCode === 'string' ? errCode : 'n/a'} requestId=${requestId}`);
     }
 
-    if (status >= 500) code = 'INTERNAL';
+    // Só erro desconhecido vira INTERNAL; o AppError de 5xx (MAIL_FAILED 502, NOT_IMPLEMENTED 501) já tem código e mensagem fixos.
+    if (status >= 500 && !(exception instanceof AppError)) code = 'INTERNAL';
     if (retry !== null) res.setHeader('Retry-After', String(retry));
     res.status(status).json({ error: { code, message: messages[code], details, requestId, retryAfterSec: retry } });
   }

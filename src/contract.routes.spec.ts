@@ -1,0 +1,107 @@
+// Confere contract/openapi.json contra os controladores registrados: rota, método, público ou autenticado, papel e código de sucesso.
+import type { ExecutionContext, Type } from '@nestjs/common';
+import { HTTP_CODE_METADATA, METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants.js';
+import { RequestMethod } from '@nestjs/common';
+import { describe, expect, it } from 'vitest';
+import { featureModules } from './modules.js';
+import { messages } from './platform/errors/index.js';
+import { HttpModule } from './platform/http/index.js';
+import { PUBLIC_KEY, ROLES_KEY } from './platform/http/decorators.js';
+import { THROTTLERS } from './platform/http/http.module.js';
+import { rateLimitIp } from './platform/http/client-ip.js';
+import { openapi, type Json } from './testing/contract-compare.js';
+
+interface Route { key: string; isPublic: boolean; roles: string[]; successStatus: number; controller: string }
+
+const verb = (m: number) => RequestMethod[m]!.toLowerCase();
+const norm = (p: string) => '/' + p.split('/').filter(Boolean).join('/').replace(/:([A-Za-z]+)/g, '{$1}');
+
+function routesOf(controller: Type<unknown>): Route[] {
+  const base = Reflect.getMetadata(PATH_METADATA, controller) as string;
+  const out: Route[] = [];
+  for (const name of Object.getOwnPropertyNames(controller.prototype)) {
+    const handler = (controller.prototype as Record<string, unknown>)[name] as object;
+    if (name === 'constructor' || typeof handler !== 'function') continue;
+    const m = Reflect.getMetadata(METHOD_METADATA, handler) as number | undefined;
+    if (m === undefined) continue;
+    const sub = Reflect.getMetadata(PATH_METADATA, handler) as string;
+    const meta = <T>(k: string) => (Reflect.getMetadata(k, handler) ?? Reflect.getMetadata(k, controller)) as T | undefined;
+    out.push({
+      key: `${verb(m)} ${norm(`${base}/${sub}`)}`,
+      isPublic: meta<boolean>(PUBLIC_KEY) === true,
+      roles: [...(meta<string[]>(ROLES_KEY) ?? [])].sort(),
+      successStatus: (Reflect.getMetadata(HTTP_CODE_METADATA, handler) as number | undefined) ?? (m === RequestMethod.POST ? 201 : 200),
+      controller: controller.name,
+    });
+  }
+  return out;
+}
+
+const controllers = [HttpModule, ...featureModules].flatMap((m) => (Reflect.getMetadata('controllers', m) ?? []) as Type<unknown>[]);
+const routes = controllers.flatMap(routesOf);
+
+const verbs = ['get', 'post', 'put', 'patch', 'delete'];
+const contractOps = Object.entries(openapi.paths).flatMap(([path, item]) =>
+  verbs.filter((v) => item[v]).map((v) => ({ key: `${v} ${path}`, op: item[v] as Json })),
+);
+const byKey = new Map(routes.map((r) => [r.key, r]));
+
+describe('contract/openapi.json contra os controladores', () => {
+  it('há controladores e operações', () => {
+    expect(routes.length).toBeGreaterThan(20);
+    expect(contractOps.length).toBe(routes.length);
+  });
+  it('toda rota de controlador está no contrato, e toda operação do contrato tem controlador', () => {
+    expect(contractOps.map((o) => o.key).sort()).toEqual([...byKey.keys()].sort());
+  });
+  it('nenhuma rota aparece em dois controladores', () => {
+    expect(byKey.size).toBe(routes.length);
+  });
+  it.each(contractOps)('$key: público, papel e código de sucesso batem', ({ key, op }) => {
+    const r = byKey.get(key)!;
+    const security = op.security as Array<Record<string, unknown>> | undefined;
+    const needsToken = Boolean(security?.some((s) => 'bearerAuth' in s));
+    expect(needsToken, `${key}: security do contrato contra @Public()`).toBe(!r.isPublic);
+    expect([...((op['x-roles'] as string[] | undefined) ?? [])].sort(), `${key}: x-roles contra @Roles()`).toEqual(r.roles);
+    if (r.roles.length) expect(needsToken, `${key}: rota com papel precisa de token`).toBe(true);
+    const success = Object.keys(op.responses as Json).filter((c) => c.startsWith('2')).map(Number);
+    expect(success, `${key}: uma resposta 2xx`).toEqual([r.successStatus]);
+    expect(Object.keys(op.responses as Json), `${key}: 501 é provisório e não entra no contrato`).not.toContain('501');
+  });
+  it('os códigos de erro citados nas respostas existem em ErrorCode', () => {
+    const known = new Set(Object.keys(messages));
+    const used = new Set<string>();
+    for (const { op } of contractOps) {
+      for (const r of Object.values(op.responses as Record<string, Json>)) {
+        for (const m of String(r.description).matchAll(/\b[A-Z][A-Z0-9]+(?:_[A-Z0-9]+)+\b|\b[A-Z]{4,}\b/g)) used.add(m[0]);
+      }
+    }
+    expect([...used].filter((c) => !known.has(c))).toEqual([]);
+    expect(used.has('TOKEN_INVALID')).toBe(true);
+  });
+});
+
+describe('limite das rotas públicas que consomem código (L-82)', () => {
+  const fakeCtx = (path: string) =>
+    ({ switchToHttp: () => ({ getRequest: () => ({ path, headers: {} }) }) }) as unknown as ExecutionContext;
+  const auth = THROTTLERS.find((t) => t.name === 'auth')!;
+  const ip = THROTTLERS.find((t) => t.name === 'ip')!;
+  const skips = (t: typeof auth, path: string) => (t.skipIf as (c: ExecutionContext) => boolean)(fakeCtx(path));
+
+  const publicRoutes = routes.filter((r) => r.isPublic && r.controller !== 'HealthController');
+  it('as rotas públicas fora da saúde estão todas sob /v1/auth/', () => {
+    expect(publicRoutes.length).toBeGreaterThanOrEqual(5);
+    for (const r of publicRoutes) expect(r.key.split(' ')[1], r.key).toMatch(/^\/v1\/auth\//);
+  });
+  it.each(publicRoutes.map((r) => r.key.split(' ')[1]!))('%s entra no limite "auth" e sai do limite "ip", também com maiúsculas', (path) => {
+    for (const p of [path, path.toUpperCase()]) {
+      expect(skips(auth, p), `auth em ${p}`).toBe(false);
+      expect(skips(ip, p), `ip em ${p}`).toBe(true);
+    }
+  });
+  it('o limite "auth" conta por rateLimitIp e vale 30 por minuto', () => {
+    const req = { ip: '192.0.2.9', headers: {} };
+    expect((auth.getTracker as (r: unknown, c: ExecutionContext) => string)(req, fakeCtx('/v1/auth/login'))).toBe(rateLimitIp(req));
+    expect(auth.limit).toBe(30);
+  });
+});

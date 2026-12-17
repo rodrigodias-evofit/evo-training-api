@@ -12,7 +12,7 @@ const json = (schema) => ({ 'application/json': { schema } });
 const uuid = { type: 'string', format: 'uuid' };
 const dateTime = { type: 'string', format: 'date-time' };
 const nullable = (schema) => ({ ...schema, type: [schema.type, 'null'] });
-const obj = (required, properties) => ({ type: 'object', required, properties });
+const obj = (required, properties) => ({ type: 'object', ...(required.length ? { required } : {}), properties });
 const retryAfterHeader = {
   description: 'Segundos até poder tentar de novo.',
   schema: { type: 'integer' },
@@ -33,6 +33,25 @@ const authed = {
 const invalid = { 400: errorResponse('VALIDATION_FAILED (corpo ou parâmetro inválido)') };
 const noContent = { 204: { description: 'sem corpo' } };
 const bearer = [{ bearerAuth: [] }];
+const admin = { 'x-roles': ['admin'] }; // rota só de administrador (@Roles('admin')); src/contract.routes.spec.ts confere
+const forbidden = { 403: errorResponse('FORBIDDEN (o papel do usuário não pode usar esta rota)') };
+const notFound = (what) => ({ 404: errorResponse(`NOT_FOUND (${what} inexistente ou de outra equipe)`) });
+const idempotencyKey = {
+  name: 'Idempotency-Key',
+  in: 'header',
+  required: true,
+  description: 'UUID novo por ação. Repetir a chave com o mesmo corpo devolve a resposta guardada por 24 horas.',
+  schema: uuid,
+};
+// 422 das rotas idempotentes: chave ausente ou fora do formato UUID, ou chave já usada com outro corpo.
+const idempotent422 = (extra) =>
+  errorResponse(`${extra}VALIDATION_FAILED (cabeçalho Idempotency-Key ausente ou fora do formato uuid) ou IDEMPOTENCY_KEY_REUSED (a chave já foi usada com outro corpo)`);
+const pathParam = (name) => ({ name, in: 'path', required: true, schema: uuid });
+const queryParam = (name, schema, description) => ({ name, in: 'query', required: false, ...(description ? { description } : {}), schema });
+const pageParams = [
+  queryParam('cursor', { type: 'string', minLength: 1, maxLength: 200 }, 'Valor de nextCursor da página anterior.'),
+  queryParam('limit', { type: 'integer', minimum: 1, maximum: 100, default: 50 }),
+];
 
 const doc = {
   openapi: '3.1.0',
@@ -179,6 +198,184 @@ const doc = {
         },
       },
     },
+    '/v1/auth/password-reset/request': {
+      post: {
+        operationId: 'requestPasswordReset',
+        summary: 'Pedir link de redefinição de senha (resposta igual com e sem e-mail cadastrado)',
+        security: [],
+        requestBody: { required: true, content: json(ref('PasswordResetRequest')) },
+        responses: { 202: { description: 'sem corpo; sempre igual, mesmo para e-mail inexistente' }, ...invalid, ...common },
+      },
+    },
+    '/v1/auth/password-reset/confirm': {
+      post: {
+        operationId: 'confirmPasswordReset',
+        summary: 'Definir a nova senha com o token recebido por e-mail (uso único; revoga todas as sessões)',
+        security: [],
+        requestBody: { required: true, content: json(ref('PasswordResetConfirm')) },
+        responses: {
+          ...noContent,
+          ...invalid,
+          410: errorResponse('TOKEN_INVALID (token inexistente, usado ou vencido)'),
+          422: errorResponse('PASSWORD_WEAK (nova senha fora de 10 a 128 caracteres)'),
+          ...common,
+        },
+      },
+    },
+    '/v1/auth/invites/inspect': {
+      post: {
+        operationId: 'inspectInvite',
+        summary: 'Ver nome da equipe, papéis, e-mail mascarado e documentos a aceitar de um convite',
+        security: [],
+        requestBody: { required: true, content: json(ref('InviteInspectRequest')) },
+        responses: {
+          200: { description: 'ok', content: json(ref('InviteInspectResponse')) },
+          ...invalid,
+          410: errorResponse('TOKEN_INVALID (convite inexistente, usado, revogado ou vencido)'),
+          ...common,
+        },
+      },
+    },
+    '/v1/auth/invites/accept': {
+      post: {
+        operationId: 'acceptInvite',
+        summary: 'Aceitar o convite: cria o usuário e abre a sessão',
+        security: [],
+        requestBody: { required: true, content: json(ref('InviteAcceptRequest')) },
+        responses: {
+          201: { description: 'usuário criado e sessão aberta', content: json(ref('LoginResponse')) },
+          ...invalid,
+          409: errorResponse('EMAIL_IN_USE (o e-mail já existe em alguma equipe)'),
+          410: errorResponse('TOKEN_INVALID (convite inexistente, usado, revogado ou vencido)'),
+          422: errorResponse('AGE_UNDER_18 (aluno menor de 18 anos), PASSWORD_WEAK (senha fora de 10 a 128 caracteres) ou VALIDATION_FAILED (documentos vigentes não aceitos ou aluno sem birthDate)'),
+          ...common,
+        },
+      },
+    },
+    '/v1/team': {
+      get: {
+        operationId: 'getTeam',
+        summary: 'Nome, cor e fuso da equipe do usuário autenticado',
+        security: bearer,
+        responses: { 200: { description: 'ok', content: json(ref('TeamResponse')) }, ...authed, ...common },
+      },
+      patch: {
+        operationId: 'updateTeam',
+        summary: 'Alterar nome e cor da equipe',
+        security: bearer,
+        ...admin,
+        requestBody: { required: true, content: json(ref('UpdateTeamRequest')) },
+        responses: {
+          200: { description: 'equipe atualizada', content: json(ref('TeamResponse')) },
+          ...invalid,
+          ...authed,
+          ...forbidden,
+          409: errorResponse('CONFLICT (já existe equipe com este nome)'),
+          422: errorResponse('THEME_LOW_CONTRAST (a cor não tem contraste mínimo; nada é salvo)'),
+          ...common,
+        },
+      },
+    },
+    '/v1/team/users': {
+      get: {
+        operationId: 'listTeamUsers',
+        summary: 'Usuários da equipe, do mais novo ao mais antigo',
+        security: bearer,
+        ...admin,
+        parameters: [
+          queryParam('role', { type: 'string', enum: ['admin', 'coach', 'athlete'] }),
+          queryParam('status', { type: 'string', enum: ['active', 'disabled'] }),
+          ...pageParams,
+        ],
+        responses: { 200: { description: 'ok', content: json(ref('TeamUsersPage')) }, ...invalid, ...authed, ...forbidden, ...common },
+      },
+    },
+    '/v1/team/users/{userId}': {
+      patch: {
+        operationId: 'updateTeamUser',
+        summary: 'Alterar papéis ou estado de um usuário da equipe',
+        security: bearer,
+        ...admin,
+        parameters: [pathParam('userId')],
+        requestBody: { required: true, content: json(ref('UpdateUserRequest')) },
+        responses: {
+          200: { description: 'usuário atualizado', content: json(ref('TeamUserItem')) },
+          ...invalid,
+          ...authed,
+          ...forbidden,
+          ...notFound('usuário'),
+          409: errorResponse('LAST_ADMIN (a equipe ficaria sem administrador ativo)'),
+          422: errorResponse('ROLE_INVALID (aluno com outro papel, ou usuário sem papel)'),
+          ...common,
+        },
+      },
+    },
+    '/v1/team/invites': {
+      post: {
+        operationId: 'createInvite',
+        summary: 'Convidar administrador, treinador ou aluno (envia o e-mail; a resposta nunca traz o token)',
+        security: bearer,
+        ...admin,
+        parameters: [idempotencyKey],
+        requestBody: { required: true, content: json(ref('CreateInviteRequest')) },
+        responses: {
+          201: { description: 'convite criado', content: json(ref('InviteItem')) },
+          400: errorResponse('VALIDATION_FAILED (corpo inválido)'),
+          ...authed,
+          ...forbidden,
+          409: errorResponse('EMAIL_IN_USE (o e-mail já existe em alguma equipe), CONFLICT (já existe convite aberto para o e-mail; use reenviar) ou IDEMPOTENCY_IN_PROGRESS (a mesma chave ainda está em execução)'),
+          422: idempotent422('ROLE_INVALID (combinação de papéis ou coachId inválido), '),
+          502: errorResponse('MAIL_FAILED (o convite ficou gravado; reenvie)'),
+          ...common,
+        },
+      },
+      get: {
+        operationId: 'listInvites',
+        summary: 'Convites da equipe com o estado de cada um',
+        security: bearer,
+        ...admin,
+        parameters: [queryParam('state', { type: 'string', enum: ['open', 'used', 'revoked', 'expired'] }), ...pageParams],
+        responses: { 200: { description: 'ok', content: json(ref('TeamInvitesPage')) }, ...invalid, ...authed, ...forbidden, ...common },
+      },
+    },
+    '/v1/team/invites/{inviteId}/resend': {
+      post: {
+        operationId: 'resendInvite',
+        summary: 'Reenviar convite: revoga o aberto e cria outro',
+        security: bearer,
+        ...admin,
+        parameters: [pathParam('inviteId'), idempotencyKey],
+        responses: {
+          200: { description: 'novo convite criado', content: json(ref('InviteItem')) },
+          400: errorResponse('VALIDATION_FAILED (inviteId inválido)'),
+          ...authed,
+          ...forbidden,
+          ...notFound('convite'),
+          409: errorResponse('CONFLICT (convite já usado) ou IDEMPOTENCY_IN_PROGRESS (a mesma chave ainda está em execução)'),
+          422: idempotent422(''),
+          502: errorResponse('MAIL_FAILED (o novo convite ficou gravado; reenvie)'),
+          ...common,
+        },
+      },
+    },
+    '/v1/team/invites/{inviteId}': {
+      delete: {
+        operationId: 'revokeInvite',
+        summary: 'Revogar convite aberto',
+        security: bearer,
+        ...admin,
+        parameters: [pathParam('inviteId')],
+        responses: {
+          ...noContent,
+          ...invalid,
+          ...authed,
+          ...forbidden,
+          ...notFound('convite'),
+          409: errorResponse('CONFLICT (convite já usado)'),
+          ...common,
+        },
+      },
+    },
   },
   components: {
     securitySchemes: {
@@ -250,6 +447,82 @@ const doc = {
       TermsAcceptanceRequest: obj(['docKind', 'version'], {
         docKind: { type: 'string', enum: ['terms', 'privacy'] },
         version: { type: 'integer', minimum: 1 },
+      }),
+      PasswordResetRequest: obj(['email'], { email: { type: 'string', minLength: 1, maxLength: 254 } }),
+      PasswordResetConfirm: obj(['token', 'newPassword'], {
+        token: { type: 'string', minLength: 1, maxLength: 200 },
+        newPassword: { type: 'string', maxLength: 128 },
+      }),
+      InviteInspectRequest: obj(['token'], { token: { type: 'string', minLength: 1, maxLength: 200 } }),
+      InviteDocument: obj(['docKind', 'version', 'bodyPt'], {
+        docKind: { type: 'string', enum: ['terms', 'privacy'] },
+        version: { type: 'integer' },
+        bodyPt: { type: 'string' },
+      }),
+      InviteInspectResponse: obj(['teamName', 'roles', 'emailMasked', 'documents'], {
+        teamName: { type: 'string' },
+        roles: ref('Roles'),
+        emailMasked: { type: 'string' },
+        documents: { type: 'array', items: ref('InviteDocument') },
+      }),
+      InviteAcceptRequest: obj(['token', 'name', 'password', 'acceptedDocs', 'client'], {
+        token: { type: 'string', minLength: 1, maxLength: 200 },
+        name: { type: 'string', minLength: 1, maxLength: 120 },
+        password: { type: 'string', maxLength: 128 },
+        birthDate: { type: 'string', format: 'date' },
+        acceptedDocs: {
+          type: 'array',
+          items: obj(['docKind', 'version'], { docKind: { type: 'string', enum: ['terms', 'privacy'] }, version: { type: 'integer', minimum: 1 } }),
+        },
+        client: { type: 'string', enum: ['web', 'mobile'] },
+        deviceLabel: { type: 'string', maxLength: 80 },
+        deviceId: uuid,
+      }),
+      TeamResponse: obj(['id', 'name', 'accentHex', 'timezone'], {
+        id: uuid,
+        name: { type: 'string' },
+        accentHex: nullable({ type: 'string' }),
+        timezone: { type: 'string' },
+      }),
+      UpdateTeamRequest: obj([], {
+        name: { type: 'string', minLength: 1, maxLength: 80 },
+        accentHex: nullable({ type: 'string', pattern: '^#[0-9A-Fa-f]{6}$' }),
+      }),
+      TeamUserItem: obj(['id', 'name', 'email', 'roles', 'status', 'lastLoginAt'], {
+        id: uuid,
+        name: { type: 'string' },
+        email: { type: 'string' },
+        roles: ref('Roles'),
+        status: { type: 'string', enum: ['active', 'disabled'] },
+        lastLoginAt: nullable(dateTime),
+      }),
+      TeamUsersPage: obj(['items', 'nextCursor'], {
+        items: { type: 'array', items: ref('TeamUserItem') },
+        nextCursor: nullable({ type: 'string' }),
+      }),
+      UpdateUserRequest: obj([], {
+        roles: obj([], { admin: { type: 'boolean' }, coach: { type: 'boolean' } }),
+        status: { type: 'string', enum: ['active', 'disabled'] },
+      }),
+      CreateInviteRequest: obj(['email', 'roles'], {
+        email: { type: 'string', minLength: 1, maxLength: 254 },
+        roles: ref('Roles'),
+        coachId: uuid,
+      }),
+      InviteItem: obj(['id', 'email', 'roles', 'coachId', 'state', 'createdAt', 'expiresAt', 'usedAt', 'revokedAt'], {
+        id: uuid,
+        email: { type: 'string' },
+        roles: ref('Roles'),
+        coachId: nullable(uuid),
+        state: { type: 'string', enum: ['open', 'used', 'revoked', 'expired'] },
+        createdAt: dateTime,
+        expiresAt: dateTime,
+        usedAt: nullable(dateTime),
+        revokedAt: nullable(dateTime),
+      }),
+      TeamInvitesPage: obj(['items', 'nextCursor'], {
+        items: { type: 'array', items: ref('InviteItem') },
+        nextCursor: nullable({ type: 'string' }),
       }),
     },
   },

@@ -5,7 +5,7 @@ import { messages } from './messages.pt-BR.js';
 // Lê a união ErrorCode do código-fonte para não depender de lista duplicada.
 const src = readFileSync(new URL('./app-error.ts', import.meta.url), 'utf8');
 const union = src.match(/export type ErrorCode =([\s\S]*?);/)![1]!;
-const codes = [...union.matchAll(/'([A-Z_]+)'/g)].map((m) => m[1]!);
+const codes = [...union.matchAll(/'([A-Z0-9_]+)'/g)].map((m) => m[1]!);
 
 describe('mensagens de erro', () => {
   it('a união tem códigos', () => expect(codes.length).toBeGreaterThanOrEqual(10));

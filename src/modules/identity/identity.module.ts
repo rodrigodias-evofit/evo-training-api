@@ -3,7 +3,10 @@ import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AUTHZ_DENIED_RECORDER, AuthGuard, ContextInterceptor } from '../../platform/http/index.js';
 import { AuditModule, AuditService } from '../audit/index.js';
 import { AuthController } from './api/auth.controller.js';
+import { AuthFlowsController } from './api/auth-flows.controller.js';
 import { MeController } from './api/me.controller.js';
+import { TeamInvitesController } from './api/team-invites.controller.js';
+import { TeamUsersController } from './api/team-users.controller.js';
 import { LoginService } from './app/login.service.js';
 import { MeService } from './app/me.service.js';
 import { PasswordService } from './app/password.service.js';
@@ -15,7 +18,7 @@ import { UserRepository } from './infra/user.repository.js';
 
 @Module({
   imports: [AuditModule],
-  controllers: [AuthController, MeController],
+  controllers: [AuthController, AuthFlowsController, MeController, TeamUsersController, TeamInvitesController],
   providers: [
     PasswordService,
     LoginService,

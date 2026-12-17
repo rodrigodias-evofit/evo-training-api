@@ -11,6 +11,15 @@ export type ErrorCode =
   | 'CLIENT_TOO_OLD'
   | 'IDEMPOTENCY_KEY_REUSED'
   | 'IDEMPOTENCY_IN_PROGRESS'
+  | 'TOKEN_INVALID'
+  | 'AGE_UNDER_18'
+  | 'EMAIL_IN_USE'
+  | 'MAIL_FAILED'
+  | 'LAST_ADMIN'
+  | 'ROLE_INVALID'
+  | 'THEME_LOW_CONTRAST'
+  | 'CONFLICT'
+  | 'NOT_IMPLEMENTED'
   | 'INTERNAL';
 // as histórias seguintes acrescentam códigos a esta união e a messages.pt-BR.ts
 
