@@ -10,6 +10,7 @@ import { TenantJob, type JobPayload } from './tenant-job.js';
 import { currentContext } from '../tenancy/index.js';
 
 export const SWEEP_CRON = '*/5 * * * *';
+export const START_RETRY_MS = 5_000;
 
 /**
  * Fila do sistema. Conecta com o papel `app` (sem migrar o esquema: `scripts/migrate-pgboss.mjs` faz isso).
@@ -22,6 +23,7 @@ export class BossService implements OnApplicationBootstrap, OnModuleDestroy {
   private started = false;
   private workersOn = false;
   private stopping: Promise<void> | null = null;
+  private retry: NodeJS.Timeout | null = null;
 
   constructor(
     @Inject(ENV) private readonly env: Env,
@@ -36,8 +38,24 @@ export class BossService implements OnApplicationBootstrap, OnModuleDestroy {
     prisma.onClose(() => this.stop()); // o pool do banco só fecha depois que o trabalho em andamento termina
   }
 
+  /**
+   * Liga a fila sem travar a subida da API: com o banco fora do ar a API sobe, o `/readyz` responde 503,
+   * e a fila tenta de novo a cada START_RETRY_MS até conectar ou até a parada.
+   */
   async onApplicationBootstrap(): Promise<void> {
-    await this.boss.start();
+    await this.tryStart();
+  }
+
+  private async tryStart(): Promise<void> {
+    this.retry = null;
+    if (this.stopping) return;
+    try {
+      await this.boss.start();
+    } catch {
+      this.log.error('QUEUE errorCode=BOSS_START_FAILED'); // nunca a mensagem: pode trazer o endereço do banco
+      if (!this.stopping) { this.retry = setTimeout(() => { void this.tryStart(); }, START_RETRY_MS); this.retry.unref(); }
+      return;
+    }
     this.started = true;
     if (this.env.EVO_ROLE === 'api' || this.env.NODE_ENV === 'test') return;
     await this.startWorkers();
@@ -83,7 +101,8 @@ export class BossService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** Espera o trabalho em andamento terminar (até QUEUE_STOP_TIMEOUT_MS) e fecha as conexões. Pode ser chamado mais de uma vez. */
   stop(): Promise<void> {
-    if (!this.started) return Promise.resolve();
+    if (this.retry) { clearTimeout(this.retry); this.retry = null; }
+    if (!this.started) { this.stopping ??= Promise.resolve(); return this.stopping; }
     this.stopping ??= this.boss.stop({ graceful: true, close: true, timeout: this.env.QUEUE_STOP_TIMEOUT_MS }).catch(() => undefined);
     return this.stopping;
   }
