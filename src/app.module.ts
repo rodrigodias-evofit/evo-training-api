@@ -7,7 +7,8 @@ import { HttpModule } from './platform/http/index.js';
 import { LoggingModule } from './platform/logging/index.js';
 import { MailModule } from './platform/mail/index.js';
 import { QueueModule } from './platform/queue/index.js';
+import { StorageModule } from './platform/storage/index.js';
 import { SyncModule } from './platform/sync/index.js';
 
-@Module({ imports: [ConfigModule, LoggingModule, DbModule, EventsModule, MailModule, QueueModule, SyncModule, HttpModule, ...featureModules] })
+@Module({ imports: [ConfigModule, LoggingModule, DbModule, EventsModule, MailModule, QueueModule, StorageModule, SyncModule, HttpModule, ...featureModules] })
 export class AppModule {}
