@@ -22,7 +22,7 @@ const PATTERNS = ['squat', 'hinge', 'lunge', 'push_h', 'push_v', 'pull_h', 'pull
 const KINDS = ['strength', 'gymnastics', 'cardio', 'accessory'];
 
 /** Catálogo grande o bastante para o motor aceitar a semana do gateway falso (cada equipe recebe `n` exercícios sem equipamento). */
-async function addExercises(admin: pg.Client, t: TeamSeed, n = 40): Promise<string[]> {
+export async function addExercises(admin: pg.Client, t: TeamSeed, n = 40): Promise<string[]> {
   const ids: string[] = [];
   for (let i = 0; i < n; i++) {
     const slug = `ex_${t.name.endsWith('A') ? 'a' : 'b'}_${String(i).padStart(2, '0')}`;
