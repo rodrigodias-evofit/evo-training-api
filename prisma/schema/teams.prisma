@@ -14,6 +14,7 @@ model Team {
   invites          Invite[]
   passwordResets   PasswordReset[]
   idempotencyKeys  IdempotencyKey[]
+  athleteLinks     AthleteLink[]
 
   @@map("teams")
 }

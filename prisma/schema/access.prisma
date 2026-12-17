@@ -1,0 +1,17 @@
+model AthleteLink {
+  id        String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String    @map("tenant_id") @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  athleteId String    @map("athlete_id") @db.Uuid
+  coachId   String    @map("coach_id") @db.Uuid
+  endedAt   DateTime? @map("ended_at") @db.Timestamptz(3)
+  createdBy String    @map("created_by") @db.Uuid
+  team      Team      @relation(fields: [tenantId], references: [id], map: "athlete_links_tenant_id_fkey", onDelete: NoAction, onUpdate: NoAction)
+  athlete   User      @relation("LinkAthlete", fields: [tenantId, athleteId], references: [tenantId, id], map: "athlete_links_athlete_fk", onDelete: NoAction, onUpdate: NoAction)
+  coach     User      @relation("LinkCoach", fields: [tenantId, coachId], references: [tenantId, id], map: "athlete_links_coach_fk", onDelete: NoAction, onUpdate: NoAction)
+  creator   User      @relation("LinkCreator", fields: [tenantId, createdBy], references: [tenantId, id], map: "athlete_links_created_by_fk", onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenantId, id], map: "athlete_links_tenant_id_id_uq")
+  @@index([coachId], map: "athlete_links_coach_idx")
+  @@map("athlete_links")
+}

@@ -76,7 +76,34 @@ async function seedTeamsInvites(c: pg.Client, t: TeamSeed): Promise<void> {
   );
 }
 
-export const seedSteps: SeedStep[] = [seedIdentity, seedTeamsInvites]; // cada história acrescenta uma linha aqui, no fim
+/** Segundo treinador (sem aluno), usuário administrador e treinador (sem vínculo) e o vínculo do aluno com o treinador principal. */
+async function seedLinks(c: pg.Client, t: TeamSeed): Promise<void> {
+  const suffix = t.name.endsWith('A') ? 'a' : 'b';
+  const hash = await testPasswordHash();
+  const extra: Array<[string, string, string, boolean, boolean]> = [
+    ['otherCoach', 'Treinador Exemplo Dois', `coach2-${suffix}@exemplo.test`, false, true],
+    ['adminCoach', 'Admin Treinador Exemplo', `admcoach-${suffix}@exemplo.test`, true, true],
+  ];
+  for (const [key, name, email, isAdmin, isCoach] of extra) {
+    const id = randomUUID();
+    await c.query(`INSERT INTO users (id, tenant_id, email, name, password_hash, is_admin, is_coach) VALUES ($1, $2, $3, $4, $5, $6, $7)`, [
+      id, t.tenantId, email, name, hash, isAdmin, isCoach,
+    ]);
+    const { token, hash: tokenHash } = newToken(t.tenantId);
+    await c.query(`INSERT INTO sessions (tenant_id, user_id, token_hash, client, expires_at) VALUES ($1, $2, $3, 'web', now() + interval '180 days')`, [
+      t.tenantId, id, tokenHash,
+    ]);
+    for (const kind of ['terms', 'privacy']) {
+      await c.query('INSERT INTO terms_acceptances (tenant_id, user_id, doc_kind, version) VALUES ($1, $2, $3, 1)', [t.tenantId, id, kind]);
+    }
+    t.ids[`${key}Id`] = id;
+    t.ids[`${key}Token`] = token;
+    t.ids[`${key}Email`] = email;
+  }
+  await c.query('INSERT INTO athlete_links (tenant_id, athlete_id, coach_id, created_by) VALUES ($1, $2, $3, $4)', [t.tenantId, t.athleteId, t.coachId, t.adminId]);
+}
+
+export const seedSteps: SeedStep[] = [seedIdentity, seedTeamsInvites, seedLinks]; // cada história acrescenta uma linha aqui, no fim
 
 function emptyTeam(name: string, suffix: 'a' | 'b'): TeamSeed {
   return {

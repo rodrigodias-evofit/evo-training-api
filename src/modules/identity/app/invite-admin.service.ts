@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { Db } from '../../../platform/db/index.js';
 import { AppError } from '../../../platform/errors/index.js';
+import { decodeTimeCursor, encodeTimeCursor } from '../../../platform/http/index.js';
 import type { Actor } from '../../../platform/tenancy/index.js';
-import { decodeCursor, encodeCursor } from '../domain/invite.js';
 import { InviteRepository, toInviteDto } from '../infra/invite.repository.js';
 import { InviteMailer } from './invite-mailer.js';
 import { InviteService } from './invite.service.js';
@@ -60,15 +60,14 @@ export class InviteAdminService {
   }
 
   list(query: { state?: 'open' | 'used' | 'revoked' | 'expired'; cursor?: string; limit: number }) {
-    const cursor = query.cursor ? decodeCursor(query.cursor) : null;
-    if (query.cursor && !cursor) throw new AppError('VALIDATION_FAILED', 400);
+    const cursor = decodeTimeCursor(query.cursor);
     return this.db.transaction(async () => {
       const rows = await this.invites.list(query.state, cursor, query.limit);
       const page = rows.slice(0, query.limit);
       const last = page.at(-1);
       return {
         items: page.map(toInviteDto),
-        nextCursor: rows.length > query.limit && last ? encodeCursor(last.created_at, last.id) : null,
+        nextCursor: rows.length > query.limit && last ? encodeTimeCursor(last.created_at, last.id) : null,
       };
     });
   }

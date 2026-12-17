@@ -109,7 +109,7 @@ export class InviteRepository {
     await this.db.client().$executeRaw`UPDATE invites SET revoked_at = now() WHERE id = ${id}::uuid AND revoked_at IS NULL`;
   }
 
-  async list(state: InviteState | undefined, cursor: { createdAt: string; id: string } | null, limit: number): Promise<InviteRow[]> {
+  async list(state: InviteState | undefined, cursor: { at: string; id: string } | null, limit: number): Promise<InviteRow[]> {
     return this.db.client().$queryRaw<InviteRow[]>`
       SELECT * FROM (
         SELECT id, email, is_admin, is_coach, is_athlete, coach_id, created_by, created_at, expires_at, used_at, revoked_at,
@@ -117,8 +117,8 @@ export class InviteRepository {
               WHEN expires_at <= now() THEN 'expired' ELSE 'open' END AS state
         FROM invites) i
       WHERE (${state ?? null}::text IS NULL OR i.state = ${state ?? null}::text)
-        AND (${cursor?.createdAt ?? null}::timestamptz IS NULL
-             OR (i.created_at, i.id) < (${cursor?.createdAt ?? null}::timestamptz, ${cursor?.id ?? null}::uuid))
+        AND (${cursor?.at ?? null}::timestamptz IS NULL
+             OR (i.created_at, i.id) < (${cursor?.at ?? null}::timestamptz, ${cursor?.id ?? null}::uuid))
       ORDER BY i.created_at DESC, i.id DESC LIMIT ${limit + 1}::int`;
   }
 }

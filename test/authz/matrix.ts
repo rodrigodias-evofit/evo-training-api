@@ -1,0 +1,82 @@
+// Matriz de autorização: rota x persona. Uma rota autenticada nova no contrato sem linha aqui reprova o authz-matrix.spec.
+import { randomUUID } from 'node:crypto';
+
+export type Persona = 'anon' | 'admin' | 'coach' | 'athlete' | 'adminCoach' | 'otherCoach' | 'otherTeamAdmin';
+export const PERSONAS: Persona[] = ['anon', 'admin', 'coach', 'athlete', 'adminCoach', 'otherCoach', 'otherTeamAdmin'];
+const TEAM_A: Persona[] = ['admin', 'coach', 'athlete', 'adminCoach', 'otherCoach'];
+
+/** O que a linha precisa do cenário. `fresh` cria dado novo no banco para cada chamada (rotas que mudam estado). */
+export interface World {
+  teamAId: string;
+  athleteId: string; // aluno da equipe A, vinculado ao `coach`
+  coachId: string;
+  /** Token de um usuário novo, com os mesmos papéis e a mesma equipe da persona: a chamada pode revogar as sessões dele sem afetar o cenário. */
+  freshToken(p: Persona): Promise<string>;
+  /** Aluno novo da equipe A, sem vínculo. */
+  newAthlete(): Promise<string>;
+}
+
+export interface Request {
+  path: string;
+  body?: unknown;
+  headers?: Record<string, string>;
+  token?: string; // se vier, vale no lugar do token da persona
+}
+
+export interface RouteCase {
+  n: number;
+  /** Chave da rota no contrato: "MÉTODO /caminho/{param}". */
+  contract: string;
+  method: string;
+  build(w: World, p: Persona): Promise<Request> | Request;
+  /** Status esperado por persona. Nenhuma persona fica de fora. */
+  expect: Record<Persona, number>;
+}
+
+const idem = () => ({ 'idempotency-key': randomUUID() });
+const only = (allowed: Persona[], ok: number, deny = 403, other: Partial<Record<Persona, number>> = {}): Record<Persona, number> => {
+  const out = {} as Record<Persona, number>;
+  for (const p of PERSONAS) out[p] = p === 'anon' ? 401 : allowed.includes(p) ? ok : deny;
+  return Object.assign(out, other);
+};
+const everyone = (ok: number) => only([...TEAM_A, 'otherTeamAdmin'], ok);
+const adminsOnly = (ok: number, other: Partial<Record<Persona, number>> = {}) => only(['admin', 'adminCoach', 'otherTeamAdmin'], ok, 403, other);
+
+const GHOST = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b'; // UUID que não existe em nenhuma equipe
+
+export const routeCases: RouteCase[] = [
+  { n: 2, contract: 'POST /v1/auth/logout', method: 'POST', build: async (w, p) => ({ path: '/v1/auth/logout', token: p === 'anon' ? undefined : await w.freshToken(p) }), expect: everyone(204) },
+  { n: 7, contract: 'GET /v1/me', method: 'GET', build: () => ({ path: '/v1/me' }), expect: everyone(200) },
+  { n: 9, contract: 'POST /v1/me/password', method: 'POST', build: () => ({ path: '/v1/me/password', body: {} }), expect: everyone(400) },
+  { n: 10, contract: 'GET /v1/me/sessions', method: 'GET', build: () => ({ path: '/v1/me/sessions' }), expect: everyone(200) },
+  { n: 11, contract: 'DELETE /v1/me/sessions', method: 'DELETE', build: async (w, p) => ({ path: '/v1/me/sessions', token: p === 'anon' ? undefined : await w.freshToken(p) }), expect: everyone(204) },
+  { n: 12, contract: 'DELETE /v1/me/sessions/{sessionId}', method: 'DELETE', build: () => ({ path: `/v1/me/sessions/${GHOST}` }), expect: everyone(404) },
+  { n: 13, contract: 'GET /v1/me/terms', method: 'GET', build: () => ({ path: '/v1/me/terms' }), expect: everyone(200) },
+  { n: 14, contract: 'POST /v1/me/terms-acceptances', method: 'POST', build: () => ({ path: '/v1/me/terms-acceptances', body: {} }), expect: everyone(400) },
+  { n: 15, contract: 'GET /v1/team', method: 'GET', build: () => ({ path: '/v1/team' }), expect: everyone(200) },
+  { n: 16, contract: 'PATCH /v1/team', method: 'PATCH', build: () => ({ path: '/v1/team', body: {} }), expect: adminsOnly(400) },
+  { n: 17, contract: 'GET /v1/team/users', method: 'GET', build: () => ({ path: '/v1/team/users' }), expect: adminsOnly(200) },
+  // Mudança vazia de status: não altera nada. Administrador de outra equipe não enxerga o usuário.
+  { n: 18, contract: 'PATCH /v1/team/users/{userId}', method: 'PATCH', build: (w) => ({ path: `/v1/team/users/${w.athleteId}`, body: { status: 'active' } }), expect: adminsOnly(200, { otherTeamAdmin: 404 }) },
+  { n: 19, contract: 'POST /v1/team/invites', method: 'POST', build: () => ({ path: '/v1/team/invites', body: {}, headers: idem() }), expect: adminsOnly(400) },
+  { n: 20, contract: 'GET /v1/team/invites', method: 'GET', build: () => ({ path: '/v1/team/invites' }), expect: adminsOnly(200) },
+  { n: 21, contract: 'POST /v1/team/invites/{inviteId}/resend', method: 'POST', build: () => ({ path: `/v1/team/invites/${GHOST}/resend`, headers: idem() }), expect: adminsOnly(404) },
+  { n: 22, contract: 'DELETE /v1/team/invites/{inviteId}', method: 'DELETE', build: () => ({ path: `/v1/team/invites/${GHOST}` }), expect: adminsOnly(404) },
+  {
+    n: 23, contract: 'PUT /v1/team/athletes/{athleteId}/coach', method: 'PUT',
+    build: async (w) => ({ path: `/v1/team/athletes/${await w.newAthlete()}/coach`, body: { coachId: w.coachId } }),
+    // Administrador de outra equipe: o aluno novo é da equipe A, então 404.
+    expect: adminsOnly(200, { otherTeamAdmin: 404 }),
+  },
+  { n: 27, contract: 'GET /v1/athletes', method: 'GET', build: () => ({ path: '/v1/athletes' }), expect: only(['admin', 'coach', 'adminCoach', 'otherCoach', 'otherTeamAdmin'], 200) },
+  // O gate decide: administrador vê todos; treinador vinculado vê o seu; o aluno vê a si; treinador sem vínculo 403; outra equipe 404.
+  { n: 28, contract: 'GET /v1/athletes/{athleteId}', method: 'GET', build: (w) => ({ path: `/v1/athletes/${w.athleteId}` }), expect: only(['admin', 'coach', 'athlete', 'adminCoach'], 200, 403, { otherTeamAdmin: 404 }) },
+];
+
+/**
+ * Rotas autenticadas do contrato que ainda respondem 501 (a HIST-ET-007 as implementa). Lista curta e explícita:
+ * o spec reprova se uma rota daqui deixar de responder 501 (então ela passa a ter linha na matriz) ou se também estiver em `routeCases`.
+ */
+export const pendingUntil007: Array<{ n: number; contract: string; method: string; path: string; as: Persona }> = [
+  { n: 25, contract: 'GET /v1/team/audit', method: 'GET', path: '/v1/team/audit', as: 'admin' },
+];

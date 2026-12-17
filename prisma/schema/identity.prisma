@@ -19,6 +19,9 @@ model User {
   invitesCreated   Invite[]          @relation("InviteCreator")
   passwordResets   PasswordReset[]
   idempotencyKeys  IdempotencyKey[]
+  linksAsAthlete   AthleteLink[]     @relation("LinkAthlete")
+  linksAsCoach     AthleteLink[]     @relation("LinkCoach")
+  linksCreated     AthleteLink[]     @relation("LinkCreator")
 
   @@unique([tenantId, id], map: "users_tenant_id_id_uq")
   @@index([tenantId, status], map: "users_tenant_status_idx")
