@@ -86,10 +86,12 @@ describe('cobertura da matriz', () => {
   it('as linhas cobrem todas as personas', () => {
     for (const r of routeCases) expect(Object.keys(r.expect).sort(), r.contract).toEqual([...PERSONAS].sort());
   });
-  it.each(pendingUntil007.map((r) => [r.contract, r] as const))('pendente %s ainda responde 501 (se mudar, mova para a matriz)', async (_k, r) => {
-    const res = await api<{ error: { code: string } }>(app, r.method, r.path, { token: userOf(r.as)!.token });
-    expect([res.status, res.body.error.code]).toEqual([501, 'NOT_IMPLEMENTED']);
-  });
+  for (const r of pendingUntil007) {
+    it(`pendente ${r.contract} ainda responde 501 (se mudar, mova para a matriz)`, async () => {
+      const res = await api<{ error: { code: string } }>(app, r.method, r.path, { token: userOf(r.as)!.token });
+      expect([res.status, res.body.error.code]).toEqual([501, 'NOT_IMPLEMENTED']);
+    });
+  }
 });
 
 describe('matriz rota x persona', () => {

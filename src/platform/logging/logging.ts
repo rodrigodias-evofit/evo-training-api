@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Params } from 'nestjs-pino';
 import { currentContext } from '../tenancy/context.js';
+import type { LogStream } from './log-stream.js';
 
 /** Lista fechada de campos que o registro pode ter. `msg` leva só texto fixo, nunca dado do pedido. */
 export const ALLOWED_LOG_FIELDS = [
@@ -37,9 +38,8 @@ const httpFields = (req: Req, res: ServerResponse, ms?: number, errorCode?: stri
   });
 };
 
-export function buildLoggerParams(level: string): Params {
-  return {
-    pinoHttp: {
+export function buildLoggerParams(level: string, stream?: LogStream): Params {
+  const options = {
       level,
       base: null, // sem pid nem hostname
       redact: ['req.headers.authorization', 'req.headers.cookie', 'req.headers["x-evo-web-key"]'],
@@ -57,6 +57,6 @@ export function buildLoggerParams(level: string): Params {
       customErrorObject: (req: IncomingMessage, res: ServerResponse, _err: Error, val: { responseTime?: number }) =>
         httpFields(req as Req, res, val.responseTime, 'INTERNAL'),
       genReqId: () => currentContext()?.requestId ?? '',
-    },
   };
+  return { pinoHttp: stream ? [options, stream] : options } as Params;
 }

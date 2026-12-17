@@ -55,7 +55,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
     } else {
       // Erro do Prisma ou desconhecido: só o código, sem valores.
       const errCode = (exception as { code?: unknown })?.code;
-      this.log.error(`INTERNAL errorCode=${typeof errCode === 'string' ? errCode : 'n/a'} requestId=${requestId}`);
+      // Campos estruturados (requestId e errorCode fazem parte da lista fechada do registro), sem a mensagem do erro.
+      this.log.error({ msg: 'INTERNAL', requestId, errorCode: typeof errCode === 'string' ? errCode : 'n/a' });
     }
 
     // Só erro desconhecido vira INTERNAL; o AppError de 5xx (MAIL_FAILED 502, NOT_IMPLEMENTED 501) já tem código e mensagem fixos.
