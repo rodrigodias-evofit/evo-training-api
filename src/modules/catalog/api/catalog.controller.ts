@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
-import { CurrentActor, Roles } from '../../../platform/http/index.js';
+import { CurrentActor, NoHealth, Roles } from '../../../platform/http/index.js';
 import type { Actor } from '../../../platform/tenancy/index.js';
 import { CatalogMetaService } from '../app/catalog-meta.js';
 import { CatalogService } from '../app/catalog.service.js';
@@ -8,6 +8,7 @@ import {
 } from './dto/catalog.dto.js';
 
 /** Rotas 40 a 42 (qualquer usuário logado) e 43 a 46 (administrador ou treinador). */
+@NoHealth()
 @Controller('v1/catalog')
 export class CatalogController {
   constructor(

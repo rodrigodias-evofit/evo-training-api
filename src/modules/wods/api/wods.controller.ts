@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
-import { CurrentActor, Roles } from '../../../platform/http/index.js';
+import { CurrentActor, NoHealth, Roles } from '../../../platform/http/index.js';
 import { Idempotent } from '../../../platform/idempotency/index.js';
 import type { Actor } from '../../../platform/tenancy/index.js';
 import { BoardService } from '../app/board.service.js';
@@ -7,6 +7,7 @@ import { WodService } from '../app/wod.service.js';
 import { PublishWodDto, WodIdParamDto, WodRequestDto, WodsQueryDto } from './wod.dto.js';
 
 /** Rotas 74 a 79 (só treinador) e rota 80, o quadro (treinador e aluno). */
+@NoHealth()
 @Controller('v1/wods')
 export class WodsController {
   constructor(

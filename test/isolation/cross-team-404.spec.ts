@@ -5,6 +5,9 @@ import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AccessGate } from '../../src/modules/access/index.js';
+import { Db } from '../../src/platform/db/index.js';
+import { ForbiddenError } from '../../src/platform/errors/index.js';
+import { als } from '../../src/platform/tenancy/index.js';
 import { api, createTestApp } from '../support/app.js';
 import { connect, createTestDatabase, type TestDatabase } from '../support/db.js';
 import { seedFull, type TeamSeed } from '../support/seed-full.js';
@@ -100,11 +103,21 @@ describe('AccessGate', () => {
     expect(await n()).toBe(before);
   });
 
-  it('necessidade que ainda não existe (consent, board) nega com erro de programa, mesmo para o administrador', async () => {
+  it('necessidade que o gate não conhece nega com erro de programa; saúde nunca vai ao administrador', async () => {
     const gate = app.get(AccessGate);
+    const db = app.get(Db);
     const actor = { userId: A.adminId, roles: { admin: true, coach: false, athlete: false } } as any;
-    for (const need of [{ consent: ['health'] }, { board: true }, { consent: ['album'], link: true }] as any[]) {
-      await expect(gate.forAthlete(actor, A.athleteId, need, 'athlete.summary')).rejects.toThrow('GATE_NEED_NOT_AVAILABLE_YET');
+    // quadro (C4) ainda não existe
+    await expect(gate.forAthlete(actor, A.athleteId, { board: true } as any, 'athlete.summary')).rejects.toThrow('GATE_NEED_NOT_AVAILABLE_YET');
+    // autorização exige transação aberta (o registro de acesso vai nela)
+    for (const need of [{ consent: ['health'] }, { consent: ['album'], link: true }] as any[]) {
+      await expect(gate.forAthlete(actor, A.athleteId, need, 'athlete.summary')).rejects.toThrow('GATE_REQUIRES_TX');
+    }
+    // com transação, o administrador recebe 403 mesmo com adminOk
+    for (const need of [{ consent: ['health'], adminOk: true }, { consent: ['album'], link: true, adminOk: true }] as any[]) {
+      await expect(
+        als.run({ requestId: 'x', tenantId: A.tenantId, actor, inTx: false }, () => db.transaction(() => gate.forAthlete(actor, A.athleteId, need, 'athlete.summary'))),
+      ).rejects.toBeInstanceOf(ForbiddenError);
     }
   });
 });

@@ -11,3 +11,9 @@ export class ForbiddenError extends AppError {
     super('FORBIDDEN', 403);
   }
 }
+/** Falta a autorização do aluno na versão vigente do texto. O corpo traz só os tipos que faltam, nunca dado de saúde. */
+export class ConsentRequiredError extends AppError {
+  constructor(kinds: readonly string[]) {
+    super('CONSENT_REQUIRED', 403, [{ kinds: [...kinds] }]);
+  }
+}

@@ -10,16 +10,6 @@ import {
   wodRequestSchema, wodSchema, wodsPageSchema, wodsQuerySchema,
 } from './wod.dto.js';
 
-// O contrato lista `null` também dentro do `enum` de campo que aceita nulo (L-101); o Zod expressa o nulo à parte.
-// Aqui os dois lados perdem o `null` do `enum` antes de comparar, e o tipo (`['null', 'string']`) continua conferido.
-const withoutNullInEnum = (node: unknown): unknown => {
-  if (Array.isArray(node)) return node.map(withoutNullInEnum);
-  if (node === null || typeof node !== 'object') return node;
-  return Object.fromEntries(
-    Object.entries(node).map(([k, v]) => [k, k === 'enum' && Array.isArray(v) ? v.filter((x) => x !== null) : withoutNullInEnum(v)]),
-  );
-};
-
 const cases: ContractCase[] = [
   ['Cohort', cohortSchema, 'output'],
   ['CohortsPage', cohortsPageSchema, 'output'],
@@ -38,7 +28,7 @@ const cases: ContractCase[] = [
 
 describe('contrato OpenAPI de turmas, WOD e quadro diz o mesmo que os DTOs Zod', () => {
   it.each(cases)('%s', (name, schema, io) => {
-    expect(withoutNullInEnum(fromContract(name))).toEqual(withoutNullInEnum(fromZod(schema, io)));
+    expect(fromContract(name)).toEqual(fromZod(schema, io));
   });
   it('os parâmetros de consulta (rotas 69 e 74) e de caminho (rotas 71 a 73 e 76 a 80)', () => {
     expect(paramsFromContract('/v1/cohorts', 'get', 'query')).toEqual(fromZod(cohortsQuerySchema, 'input'));

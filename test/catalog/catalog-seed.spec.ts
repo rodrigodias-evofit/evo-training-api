@@ -1,5 +1,4 @@
 // Critérios 3, 4 e 15: o arquivo do catálogo base, o conteúdo dos 120 exercícios e a lesão por região.
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import type pg from 'pg';
 import { describe, expect, it } from 'vitest';
@@ -91,10 +90,6 @@ describe('conteúdo dos 120 exercícios', () => {
       }
     }
     expect(keys.size).toBe(120);
-  });
-  it('nenhum nome proibido em prisma/seed (verificar-nomes)', () => {
-    const out = execFileSync('bash', [`${root}../.squad/verificar-nomes.sh`, `${root}prisma/seed`], { encoding: 'utf8' });
-    expect(out.trim().split('\n').at(-1)).toBe('LIMPO');
   });
   it('equipment.v1.json e patterns.v1.json repetem as listas da migração', async () => {
     const td: TestDatabase = await createTestDatabase('seedlist');

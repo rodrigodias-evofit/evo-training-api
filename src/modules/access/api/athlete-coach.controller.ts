@@ -1,11 +1,12 @@
 import { Body, Controller, HttpCode, Param, Put } from '@nestjs/common';
-import { CurrentActor, Roles } from '../../../platform/http/index.js';
+import { CurrentActor, Roles, NoHealth } from '../../../platform/http/index.js';
 import type { Actor } from '../../../platform/tenancy/index.js';
 import { LinkService } from '../app/link.service.js';
 import { AthleteIdParamDto, ChangeCoachDto } from './dto/athlete-coach.dto.js';
 
 /** Rota 23, só administrador. */
 @Roles('admin')
+@NoHealth()
 @Controller('v1/team/athletes')
 export class AthleteCoachController {
   constructor(private readonly links: LinkService) {}

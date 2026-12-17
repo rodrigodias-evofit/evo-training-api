@@ -9,6 +9,36 @@
       "kind": "privacy",
       "version": 1,
       "body": "Aviso de privacidade do Evo-Training, versão 1. O sistema guarda o seu nome, e-mail, data de nascimento, ficha de treino e registros de treino para que a sua equipe possa acompanhar você. Dado de saúde, refeição, medida e foto só são guardados com autorização própria, que você pode recusar ou revogar a qualquer momento sem perder o treino. Você pode exportar e apagar os seus dados. Este texto aguarda revisão jurídica antes de qualquer uso em produção."
+    },
+    {
+      "kind": "health",
+      "version": 1,
+      "body": "Autorização (a), dados de saúde. Autorizo o Evo-Training a guardar as lesões e as dores que eu informar e a mostrá-las ao meu treinador vinculado, para que ele monte o meu treino com segurança. Sem esta autorização o sistema não guarda lesão nem dor, e o meu treinador precisa confirmar comigo as restrições. Posso recusar ou revogar a qualquer momento e continuo a treinar com a semana publicada. O treino complementa o acompanhamento médico e não o substitui. Este texto aguarda revisão jurídica antes de qualquer uso em produção."
+    },
+    {
+      "kind": "health_diary",
+      "version": 1,
+      "body": "Autorização (f), diário de saúde. Autorizo o Evo-Training a guardar as minhas refeições e as minhas medidas corporais. O meu treinador só vê esses registros se eu também mantiver a autorização (a). Ao revogar, posso manter o que já foi guardado, sem uso, ou pedir o apagamento. Este texto aguarda revisão jurídica antes de qualquer uso em produção."
+    },
+    {
+      "kind": "meal_ai",
+      "version": 1,
+      "body": "Autorização (b), análise de refeição por IA. Autorizo enviar a foto da minha refeição, sem nome e sem metadados, a um fornecedor de IA que pode ficar em outro país, para estimar o valor nutricional. Um fornecedor de varredura de abuso pode examinar a imagem em caráter de exceção. A estimativa pode errar e não substitui a orientação de um nutricionista. Posso revogar a qualquer momento; as próximas fotos deixam de ser enviadas. Este texto aguarda revisão jurídica antes de qualquer uso em produção."
+    },
+    {
+      "kind": "album",
+      "version": 1,
+      "body": "Autorização (c), álbum de evolução. Autorizo o Evo-Training a guardar, de forma cifrada, as fotos do meu corpo que eu adicionar ao álbum, com data e ângulo. Só eu vejo as fotos, a menos que eu ative também a autorização (d). Ao revogar, posso manter as fotos sem uso ou apagá-las. Este texto aguarda revisão jurídica antes de qualquer uso em produção."
+    },
+    {
+      "kind": "album_coach",
+      "version": 1,
+      "body": "Autorização (d), álbum para o meu treinador. Autorizo o meu treinador vinculado a ver as fotos do meu álbum. Cada visualização fica registrada e eu posso consultar o histórico. Esta autorização só vale enquanto a autorização (c) estiver ativa. Este texto aguarda revisão jurídica antes de qualquer uso em produção."
+    },
+    {
+      "kind": "bodyfat",
+      "version": 1,
+      "body": "Autorização (e), estimativa de gordura corporal. Esta função está desligada nesta versão. Registrar esta decisão não ativa nenhuma estimativa. Este texto aguarda revisão jurídica antes de qualquer uso em produção."
     }
   ]
 }

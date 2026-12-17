@@ -100,6 +100,11 @@ export const routeCases: RouteCase[] = [
     build: async (w) => ({ path: `/v1/catalog/exercises/${await w.newExercise()}/substitutes`, body: { substitutes: [] } }),
     expect: only(['admin', 'coach', 'adminCoach', 'otherCoach'], 200, 403, { otherTeamAdmin: 404 }),
   },
+  { n: 37, contract: 'GET /v1/consents/texts', method: 'GET', build: () => ({ path: '/v1/consents/texts' }), expect: everyone(200) },
+  { n: 38, contract: 'GET /v1/athletes/me/consents', method: 'GET', build: () => ({ path: '/v1/athletes/me/consents' }), expect: only(['athlete'], 200) },
+  // Só o aluno decide: recusar bodyfat é idempotente e não depende da chave desligada.
+  { n: 39, contract: 'POST /v1/athletes/me/consents', method: 'POST', build: () => ({ path: '/v1/athletes/me/consents', body: { kind: 'bodyfat', textVersion: 1, decision: 'declined' } }), expect: only(['athlete'], 200) },
+  { n: 104, contract: 'GET /v1/features', method: 'GET', build: () => ({ path: '/v1/features' }), expect: everyone(200) },
   // Turmas, WOD e quadro (HIST-ET-021). Escrita só do treinador; o administrador lê só a lista de turmas; o aluno só o quadro.
   { n: 69, contract: 'GET /v1/cohorts', method: 'GET', build: () => ({ path: '/v1/cohorts' }), expect: only(['admin', 'coach', 'adminCoach', 'otherCoach', 'otherTeamAdmin'], 200) },
   {
@@ -135,8 +140,4 @@ export const pendingS2: string[] = [
   'POST /v1/athletes/{athleteId}/injuries',
   'PATCH /v1/athletes/{athleteId}/injuries/{injuryId}',
   'PUT /v1/athletes/me/preferences',
-  'GET /v1/consents/texts',
-  'GET /v1/athletes/me/consents',
-  'POST /v1/athletes/me/consents',
-  'GET /v1/features',
 ];

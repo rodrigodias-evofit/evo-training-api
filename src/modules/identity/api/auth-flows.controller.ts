@@ -1,10 +1,11 @@
 import { Body, Controller, Headers, HttpCode, Post } from '@nestjs/common';
-import { Public } from '../../../platform/http/index.js';
+import { Public, NoHealth } from '../../../platform/http/index.js';
 import { InviteAcceptService } from '../app/invite-accept.service.js';
 import { PasswordResetService } from '../app/password-reset.service.js';
 import { InviteAcceptDto, InviteInspectDto, PasswordResetConfirmDto, PasswordResetRequestDto } from './dto/auth-flows.dto.js';
 
 /** Rotas 3 a 6. */
+@NoHealth()
 @Controller('v1/auth')
 // limite de /v1/auth/*: 30 por minuto por IP com rateLimitIp (throttler 'auth' em platform/http, L-82). Vale para as quatro rotas.
 export class AuthFlowsController {

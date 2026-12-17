@@ -1,10 +1,11 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Query } from '@nestjs/common';
-import { Roles } from '../../../platform/http/index.js';
+import { Roles, NoHealth } from '../../../platform/http/index.js';
 import { TeamUsersService } from '../app/team-users.service.js';
 import { TeamUsersQueryDto, UpdateUserDto, UserIdParamDto } from './dto/team-users.dto.js';
 
 /** Rotas 17 e 18, só administrador. */
 @Roles('admin')
+@NoHealth()
 @Controller('v1/team/users')
 export class TeamUsersController {
   constructor(private readonly users: TeamUsersService) {}

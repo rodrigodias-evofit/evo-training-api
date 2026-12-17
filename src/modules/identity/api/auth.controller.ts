@@ -1,11 +1,12 @@
 import { Body, Controller, Headers, HttpCode, Post, Req } from '@nestjs/common';
 import type { Request } from 'express';
-import { clientIp, CurrentActor, Public } from '../../../platform/http/index.js';
+import { clientIp, CurrentActor, Public, NoHealth } from '../../../platform/http/index.js';
 import type { Actor } from '../../../platform/tenancy/index.js';
 import { LoginService } from '../app/login.service.js';
 import { SessionService } from '../app/session.service.js';
 import { LoginDto } from './dto/auth.dto.js';
 
+@NoHealth()
 @Controller('v1/auth')
 // limite de /v1/auth/*: 30 por minuto por IP (throttler 'auth' em platform/http, L-82)
 export class AuthController {

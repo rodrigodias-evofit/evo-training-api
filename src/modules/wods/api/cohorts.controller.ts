@@ -1,10 +1,11 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
-import { CurrentActor, Roles } from '../../../platform/http/index.js';
+import { CurrentActor, NoHealth, Roles } from '../../../platform/http/index.js';
 import type { Actor } from '../../../platform/tenancy/index.js';
 import { CohortService } from '../app/cohort.service.js';
 import { CohortIdParamDto, CohortsQueryDto, CreateCohortDto, SetCohortMembersDto, UpdateCohortDto } from './cohort.dto.js';
 
 /** Rota 69 (administrador ou treinador) e rotas 70 a 73 (só treinador). O aluno recebe 403 em todas. */
+@NoHealth()
 @Controller('v1/cohorts')
 export class CohortsController {
   constructor(private readonly cohorts: CohortService) {}
