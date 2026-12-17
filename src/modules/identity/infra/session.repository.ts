@@ -55,4 +55,13 @@ export class SessionRepository {
       RETURNING id`;
     return rows.map((r) => r.id);
   }
+
+  /** Encerra todas as sessões abertas do usuário (redefinição de senha, desativação). */
+  async revokeAll(userId: string, reason: string): Promise<string[]> {
+    const rows = await this.db.client().$queryRaw<{ id: string }[]>`
+      UPDATE sessions SET revoked_at = now(), revoked_reason = ${reason}
+      WHERE user_id = ${userId}::uuid AND revoked_at IS NULL
+      RETURNING id`;
+    return rows.map((r) => r.id);
+  }
 }

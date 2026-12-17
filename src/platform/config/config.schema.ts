@@ -18,6 +18,8 @@ export const EnvSchema = z
     AI_PROVIDER: z.enum(['openrouter', 'fake']).default('fake'),
     STORAGE_DRIVER: z.enum(['disk', 's3']).default('disk'),
     MAIL_DRIVER: z.enum(['file', 'smtp']).default('file'),
+    MAIL_DIR: z.string().min(1).optional(), // pasta dos .eml do driver file (padrão ./.dev/mail)
+    WEB_BASE_URL: z.url().default('http://localhost:4311').transform((u) => u.replace(/\/+$/, '')), // base dos links dos e-mails
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== 'production') return;
@@ -28,6 +30,7 @@ export const EnvSchema = z
       ['STORAGE_DRIVER=disk', env.STORAGE_DRIVER === 'disk'],
       ['MAIL_DRIVER=file', env.MAIL_DRIVER === 'file'],
     ];
+    if (!env.WEB_BASE_URL.startsWith('https://')) ctx.addIssue({ code: 'custom', message: 'WEB_BASE_URL precisa ser https em produção', path: ['WEB_BASE_URL'] });
     for (const [label, isBad] of bad) {
       if (isBad) ctx.addIssue({ code: 'custom', message: `${label} é proibido em produção`, path: [label] });
     }

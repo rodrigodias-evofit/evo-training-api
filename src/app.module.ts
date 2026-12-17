@@ -2,8 +2,10 @@ import { Module } from '@nestjs/common';
 import { featureModules } from './modules.js';
 import { ConfigModule } from './platform/config/index.js';
 import { DbModule } from './platform/db/index.js';
+import { EventsModule } from './platform/events/index.js';
 import { HttpModule } from './platform/http/index.js';
 import { LoggingModule } from './platform/logging/index.js';
+import { MailModule } from './platform/mail/index.js';
 
-@Module({ imports: [ConfigModule, LoggingModule, DbModule, HttpModule, ...featureModules] })
+@Module({ imports: [ConfigModule, LoggingModule, DbModule, EventsModule, MailModule, HttpModule, ...featureModules] })
 export class AppModule {}

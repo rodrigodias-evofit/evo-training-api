@@ -7,12 +7,21 @@ import { AuthFlowsController } from './api/auth-flows.controller.js';
 import { MeController } from './api/me.controller.js';
 import { TeamInvitesController } from './api/team-invites.controller.js';
 import { TeamUsersController } from './api/team-users.controller.js';
+import { InviteAcceptService } from './app/invite-accept.service.js';
+import { InviteAdminService } from './app/invite-admin.service.js';
+import { InviteMailer } from './app/invite-mailer.js';
+import { InviteService } from './app/invite.service.js';
 import { LoginService } from './app/login.service.js';
 import { MeService } from './app/me.service.js';
+import { PasswordResetService } from './app/password-reset.service.js';
 import { PasswordService } from './app/password.service.js';
 import { SessionService } from './app/session.service.js';
+import { TeamUsersService } from './app/team-users.service.js';
 import { TermsService } from './app/terms.service.js';
+import { InviteRepository } from './infra/invite.repository.js';
+import { PasswordResetRepository } from './infra/password-reset.repository.js';
 import { SessionRepository } from './infra/session.repository.js';
+import { TeamUserRepository } from './infra/team-user.repository.js';
 import { TermsRepository } from './infra/terms.repository.js';
 import { UserRepository } from './infra/user.repository.js';
 
@@ -25,13 +34,22 @@ import { UserRepository } from './infra/user.repository.js';
     SessionService,
     MeService,
     TermsService,
+    InviteService,
+    InviteMailer,
+    InviteAdminService,
+    InviteAcceptService,
+    PasswordResetService,
+    TeamUsersService,
     UserRepository,
+    TeamUserRepository,
+    InviteRepository,
+    PasswordResetRepository,
     SessionRepository,
     TermsRepository,
     { provide: AUTHZ_DENIED_RECORDER, useExisting: AuditService },
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_INTERCEPTOR, useClass: ContextInterceptor },
   ],
-  exports: [PasswordService],
+  exports: [PasswordService, InviteService, InviteMailer],
 })
 export class IdentityModule {}

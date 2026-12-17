@@ -23,4 +23,7 @@ export const tableRegistry: readonly TableEntry[] = [
   { name: 'audit_log', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'custom', athleteColumn: null, exporter: null, eraser: null },
   { name: 'login_throttle', scope: 'G', health: false, tenantCol: null, pk: ['email_hmac'], mode: 'custom', athleteColumn: null, exporter: null, eraser: null },
   { name: 'consent_texts', scope: 'G', health: false, tenantCol: null, pk: ['kind', 'version'], mode: 'read', athleteColumn: null, exporter: null, eraser: null },
+  { name: 'invites', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: null, exporter: null, eraser: null },
+  { name: 'password_resets', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: null, exporter: null, eraser: null },
+  { name: 'idempotency_keys', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['tenant_id', 'user_id', 'key'], mode: 'crud', athleteColumn: null, exporter: null, eraser: null },
 ];

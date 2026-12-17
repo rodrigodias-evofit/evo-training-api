@@ -1,23 +1,29 @@
 import 'reflect-metadata';
-import { NestFactory } from '@nestjs/core';
-import { AppModule } from '../app.module.js';
-import { Db } from '../platform/db/index.js';
 import { commands } from './commands.js';
+import { createCliContext } from './context.js';
 
-/** Uso: node dist/cli/main.js <comando>. Precisa de OPS_DATABASE_URL (papel evo_ops). */
-async function run(): Promise<void> {
+/** Uso: node dist/cli/main.js <comando> [opções]. `ops` precisa de OPS_DATABASE_URL (papel evo_ops). */
+async function run(): Promise<number> {
   const name = process.argv[2] ?? '';
-  const cmd = commands[name];
+  const cmd = commands.find((c) => c.name === name);
   if (!cmd) {
-    console.error(`comando desconhecido. Comandos: ${Object.keys(commands).join(', ')}`);
-    process.exitCode = 1;
-    return;
+    console.error('Comando desconhecido. Comandos:');
+    for (const c of commands) console.error(`  ${c.name}  ${c.description}`);
+    return 2;
   }
-  const app = await NestFactory.createApplicationContext(AppModule, { logger: false });
+  const app = await createCliContext(cmd.role);
   try {
-    await cmd(app.get(Db), (m) => console.log(m));
+    return await cmd.run(process.argv.slice(3), app);
   } finally {
     await app.close();
   }
 }
-void run();
+run().then(
+  (code) => {
+    process.exitCode = code;
+  },
+  (e: unknown) => {
+    console.error(`Falha: ${(e as { code?: string })?.code ?? 'erro interno'}`); // nunca a mensagem: pode trazer dado
+    process.exitCode = 1;
+  },
+);

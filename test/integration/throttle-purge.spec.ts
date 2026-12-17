@@ -1,6 +1,6 @@
 // Critério 4b (limpeza): throttle:purge apaga só as linhas com mais de 7 dias sem bloqueio vigente.
 import type pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { commands } from '../../src/cli/commands.js';
 import { throttlePurge } from '../../src/cli/throttle-purge.js';
 import { connect, createTestDatabase, type TestDatabase } from '../support/db.js';
@@ -34,7 +34,13 @@ describe('throttle:purge', () => {
   it('o comando imprime "Apagou N linhas."', async () => {
     await admin.query(`INSERT INTO login_throttle (email_hmac, failures, updated_at) VALUES ('\\x04', 1, now() - interval '9 days')`);
     const out: string[] = [];
-    await commands['throttle:purge']!(ctx.db, (m) => out.push(m));
+    const log = vi.spyOn(console, 'log').mockImplementation((m: string) => void out.push(m));
+    try {
+      const code = await commands.find((c) => c.name === 'throttle:purge')!.run([], { get: () => ctx.db } as never);
+      expect(code).toBe(0);
+    } finally {
+      log.mockRestore();
+    }
     expect(out).toEqual(['Apagou 1 linhas.']);
   });
 

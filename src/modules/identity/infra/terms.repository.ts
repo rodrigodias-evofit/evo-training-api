@@ -31,4 +31,11 @@ export class TermsRepository {
       VALUES (app_tenant_id(), ${userId}::uuid, ${docKind}, ${version}::smallint)
       ON CONFLICT (user_id, doc_kind, version) DO NOTHING`;
   }
+
+  /** Versões vigentes (maior `version` por `kind`), sem aceite. */
+  currentDocuments(): Promise<{ doc_kind: 'terms' | 'privacy'; version: number; body_pt: string }[]> {
+    return this.db.client().$queryRaw<{ doc_kind: 'terms' | 'privacy'; version: number; body_pt: string }[]>`
+      SELECT DISTINCT ON (kind) kind AS doc_kind, version::int AS version, body_pt
+      FROM consent_texts WHERE kind IN ('terms','privacy') ORDER BY kind DESC, version DESC`;
+  }
 }

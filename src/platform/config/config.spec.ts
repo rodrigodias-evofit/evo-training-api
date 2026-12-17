@@ -11,6 +11,7 @@ const prodOk = {
   AI_PROVIDER: 'openrouter',
   STORAGE_DRIVER: 's3',
   MAIL_DRIVER: 'smtp',
+  WEB_BASE_URL: 'https://app.exemplo.test/',
 };
 
 describe('config', () => {
@@ -24,6 +25,11 @@ describe('config', () => {
     ['MAIL_DRIVER', 'file'],
   ])('produção com %s=%s derruba a partida', (k, v) => {
     expect(() => parseEnv({ ...prodOk, [k]: v })).toThrow();
+  });
+  it('produção exige WEB_BASE_URL https; a barra final sai; o padrão de desenvolvimento aponta para a porta da web', () => {
+    expect(() => parseEnv({ ...prodOk, WEB_BASE_URL: 'http://app.exemplo.test' })).toThrow();
+    expect(parseEnv(prodOk).WEB_BASE_URL).toBe('https://app.exemplo.test');
+    expect(parseEnv({ DATABASE_URL: 'postgresql://x', AUTH_HMAC_KEY: TEST_AUTH_HMAC_KEY }).WEB_BASE_URL).toBe('http://localhost:4311');
   });
   it('produção sem WEB_SHARED_SECRET, ou com segredo curto, derruba a partida', () => {
     const rest: Record<string, string> = { ...prodOk };

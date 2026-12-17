@@ -13,6 +13,7 @@ export interface TestAppOptions {
   controllers?: Type<unknown>[]; // controladores de teste (por exemplo, rota com @Roles)
   logLevel?: 'fatal' | 'info';
   poolMax?: number; // conexões do papel app (padrão 10)
+  mailDir?: string; // pasta dos .eml (MAIL_DIR)
 }
 
 export async function createTestApp(opts: TestAppOptions): Promise<INestApplication> {
@@ -24,6 +25,8 @@ export async function createTestApp(opts: TestAppOptions): Promise<INestApplicat
   process.env.WEB_SHARED_SECRET = TEST_WEB_SHARED_SECRET;
   process.env.DB_POOL_MAX = String(opts.poolMax ?? 10);
   process.env.MAIL_DRIVER = 'file';
+  if (opts.mailDir) process.env.MAIL_DIR = opts.mailDir;
+  process.env.WEB_BASE_URL = 'http://web.exemplo.test';
   process.env.AI_PROVIDER = 'fake';
   const mod = await Test.createTestingModule({ imports: [AppModule], controllers: opts.controllers ?? [] }).compile();
   const app = mod.createNestApplication<NestExpressApplication>();

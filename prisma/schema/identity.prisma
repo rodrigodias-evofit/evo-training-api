@@ -15,6 +15,10 @@ model User {
   team             Team              @relation(fields: [tenantId], references: [id], map: "users_tenant_id_fkey", onDelete: NoAction, onUpdate: NoAction)
   sessions         Session[]
   termsAcceptances TermsAcceptance[]
+  invitesAsCoach   Invite[]          @relation("InviteCoach")
+  invitesCreated   Invite[]          @relation("InviteCreator")
+  passwordResets   PasswordReset[]
+  idempotencyKeys  IdempotencyKey[]
 
   @@unique([tenantId, id], map: "users_tenant_id_id_uq")
   @@index([tenantId, status], map: "users_tenant_status_idx")
@@ -79,4 +83,42 @@ model ConsentText {
 
   @@id([kind, version])
   @@map("consent_texts")
+}
+
+model Invite {
+  id        String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String    @map("tenant_id") @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  email     String    @db.VarChar(254)
+  isAdmin   Boolean   @default(false) @map("is_admin")
+  isCoach   Boolean   @default(false) @map("is_coach")
+  isAthlete Boolean   @default(false) @map("is_athlete")
+  coachId   String?   @map("coach_id") @db.Uuid
+  tokenHash Bytes     @unique(map: "invites_token_hash_uq") @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdBy String?   @map("created_by") @db.Uuid // nulo = criado pelo operador (comando team:create)
+  team      Team      @relation(fields: [tenantId], references: [id], map: "invites_tenant_id_fkey", onDelete: NoAction, onUpdate: NoAction)
+  coach     User?     @relation("InviteCoach", fields: [tenantId, coachId], references: [tenantId, id], map: "invites_coach_fk", onDelete: NoAction, onUpdate: NoAction)
+  creator   User?     @relation("InviteCreator", fields: [tenantId, createdBy], references: [tenantId, id], map: "invites_created_by_fk", onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenantId, id], map: "invites_tenant_id_id_uq")
+  @@map("invites")
+}
+
+model PasswordReset {
+  id        String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String    @map("tenant_id") @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash Bytes     @unique(map: "password_resets_token_hash_uq") @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  team      Team      @relation(fields: [tenantId], references: [id], map: "password_resets_tenant_id_fkey", onDelete: NoAction, onUpdate: NoAction)
+  user      User      @relation(fields: [tenantId, userId], references: [tenantId, id], map: "password_resets_user_fk", onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenantId, id], map: "password_resets_tenant_id_id_uq")
+  @@index([userId, createdAt(sort: Desc)], map: "password_resets_user_idx")
+  @@map("password_resets")
 }

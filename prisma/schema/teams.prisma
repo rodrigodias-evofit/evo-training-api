@@ -11,6 +11,9 @@ model Team {
   sessions         Session[]
   termsAcceptances TermsAcceptance[]
   auditLogs        AuditLog[]
+  invites          Invite[]
+  passwordResets   PasswordReset[]
+  idempotencyKeys  IdempotencyKey[]
 
   @@map("teams")
 }

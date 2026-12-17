@@ -1,0 +1,22 @@
+{ "background": "#101012", "minTextOnAccent": 4.5, "minAccentOnBackground": 3.0, "vectors": [
+ {"accent":"#000000","textColor":"white","textOnAccent":21.0,"accentOnBackground":1.10,"ok":false},
+ {"accent":"#FFFFFF","textColor":"black","textOnAccent":21.0,"accentOnBackground":19.0,"ok":true},
+ {"accent":"#1F6FEB","textColor":"white","textOnAccent":4.63,"accentOnBackground":4.10,"ok":true},
+ {"accent":"#E53935","textColor":"black","textOnAccent":4.97,"accentOnBackground":4.49,"ok":true},
+ {"accent":"#FFC107","textColor":"black","textOnAccent":12.89,"accentOnBackground":11.66,"ok":true},
+ {"accent":"#2E7D32","textColor":"white","textOnAccent":5.13,"accentOnBackground":3.71,"ok":true},
+ {"accent":"#1B5E20","textColor":"white","textOnAccent":7.87,"accentOnBackground":2.41,"ok":false},
+ {"accent":"#FFFF00","textColor":"black","textOnAccent":19.56,"accentOnBackground":17.70,"ok":true},
+ {"accent":"#800000","textColor":"white","textOnAccent":10.95,"accentOnBackground":1.74,"ok":false},
+ {"accent":"#808080","textColor":"black","textOnAccent":5.32,"accentOnBackground":4.81,"ok":true},
+ {"accent":"#595959","textColor":"white","textOnAccent":7.00,"accentOnBackground":2.71,"ok":false},
+ {"accent":"#8E24AA","textColor":"white","textOnAccent":7.04,"accentOnBackground":2.70,"ok":false},
+ {"accent":"#00BCD4","textColor":"black","textOnAccent":9.14,"accentOnBackground":8.27,"ok":true},
+ {"accent":"#3F51B5","textColor":"white","textOnAccent":6.87,"accentOnBackground":2.77,"ok":false},
+ {"accent":"#FF5722","textColor":"black","textOnAccent":6.64,"accentOnBackground":6.01,"ok":true},
+ {"accent":"#E91E63","textColor":"black","textOnAccent":4.83,"accentOnBackground":4.37,"ok":true},
+ {"accent":"#0D47A1","textColor":"white","textOnAccent":8.63,"accentOnBackground":2.20,"ok":false},
+ {"accent":"#00C853","textColor":"black","textOnAccent":9.38,"accentOnBackground":8.49,"ok":true},
+ {"accent":"#795548","textColor":"white","textOnAccent":6.55,"accentOnBackground":2.90,"ok":false},
+ {"accent":"#FF9800","textColor":"black","textOnAccent":9.74,"accentOnBackground":8.82,"ok":true}
+] }

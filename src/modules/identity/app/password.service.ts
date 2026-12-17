@@ -34,7 +34,11 @@ export class PasswordService {
     });
   }
 
+  isStrong(plain: string): boolean {
+    return plain.length >= 10 && plain.length <= 128;
+  }
+
   assertStrong(plain: string): void {
-    if (plain.length < 10 || plain.length > 128) throw new AppError('PASSWORD_WEAK', 422);
+    if (!this.isStrong(plain)) throw new AppError('PASSWORD_WEAK', 422);
   }
 }

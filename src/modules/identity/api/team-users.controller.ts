@@ -1,21 +1,23 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Query } from '@nestjs/common';
-import { notImplemented } from '../../../platform/errors/index.js';
 import { Roles } from '../../../platform/http/index.js';
+import { TeamUsersService } from '../app/team-users.service.js';
 import { TeamUsersQueryDto, UpdateUserDto, UserIdParamDto } from './dto/team-users.dto.js';
 
-/** Rotas 17 e 18, só administrador. Corpo na etapa 2 (HIST-ET-005). */
+/** Rotas 17 e 18, só administrador. */
 @Roles('admin')
 @Controller('v1/team/users')
 export class TeamUsersController {
+  constructor(private readonly users: TeamUsersService) {}
+
   @Get()
   @HttpCode(200)
   list(@Query() query: TeamUsersQueryDto) {
-    return notImplemented(query);
+    return this.users.list(query);
   }
 
   @Patch(':userId')
   @HttpCode(200)
   update(@Param() params: UserIdParamDto, @Body() body: UpdateUserDto) {
-    return notImplemented(params, body);
+    return this.users.update(params.userId, body);
   }
 }

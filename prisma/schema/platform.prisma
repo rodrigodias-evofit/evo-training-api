@@ -1,0 +1,17 @@
+model IdempotencyKey {
+  tenantId       String   @map("tenant_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  key            String
+  requestHash    Bytes    @map("request_hash")
+  state          String
+  responseStatus Int?     @map("response_status") @db.SmallInt
+  responseBody   Json?    @map("response_body")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz(3)
+  team           Team     @relation(fields: [tenantId], references: [id], map: "idempotency_keys_tenant_id_fkey", onDelete: NoAction, onUpdate: NoAction)
+  user           User     @relation(fields: [tenantId, userId], references: [tenantId, id], map: "idempotency_user_fk", onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([tenantId, userId, key])
+  @@index([expiresAt], map: "idempotency_expires_idx")
+  @@map("idempotency_keys")
+}

@@ -36,4 +36,18 @@ export class UserRepository {
   async touchLogin(userId: string): Promise<void> {
     await this.db.client().$executeRaw`UPDATE users SET last_login_at = now() WHERE id = ${userId}::uuid`;
   }
+
+  /** Usuário ativo com senha, para a redefinição. */
+  async activeById(userId: string): Promise<{ id: string; email: string } | null> {
+    const rows = await this.db.client().$queryRaw<{ id: string; email: string }[]>`
+      SELECT id, email FROM users WHERE id = ${userId}::uuid AND status = 'active'`;
+    return rows[0] ?? null;
+  }
+
+  /** Troca a senha de usuário ativo. Devolve falso se o usuário não está ativo. */
+  async setPasswordIfActive(userId: string, hash: string): Promise<boolean> {
+    const n = await this.db.client().$executeRaw`
+      UPDATE users SET password_hash = ${hash} WHERE id = ${userId}::uuid AND status = 'active'`;
+    return n === 1;
+  }
 }

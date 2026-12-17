@@ -60,7 +60,23 @@ async function seedIdentity(c: pg.Client, t: TeamSeed): Promise<void> {
   );
 }
 
-export const seedSteps: SeedStep[] = [seedIdentity]; // cada história acrescenta uma linha aqui, no fim
+async function seedTeamsInvites(c: pg.Client, t: TeamSeed): Promise<void> {
+  const inv = await c.query(
+    `INSERT INTO invites (tenant_id, email, is_coach, token_hash, expires_at, created_by)
+     VALUES ($1, $2, true, $3, now() + interval '72 hours', $4) RETURNING id`,
+    [t.tenantId, `convite-${t.name.slice(-1).toLowerCase()}@exemplo.test`, newToken(t.tenantId).hash, t.adminId],
+  );
+  t.ids.inviteId = inv.rows[0].id;
+  await c.query(`INSERT INTO password_resets (tenant_id, user_id, token_hash, expires_at) VALUES ($1, $2, $3, now() + interval '1 hour')`, [
+    t.tenantId, t.coachId, newToken(t.tenantId).hash,
+  ]);
+  await c.query(
+    `INSERT INTO idempotency_keys (tenant_id, user_id, key, request_hash, state, expires_at) VALUES ($1, $2, $3, $4, 'running', now() + interval '24 hours')`,
+    [t.tenantId, t.adminId, randomUUID(), newToken(t.tenantId).hash],
+  );
+}
+
+export const seedSteps: SeedStep[] = [seedIdentity, seedTeamsInvites]; // cada história acrescenta uma linha aqui, no fim
 
 function emptyTeam(name: string, suffix: 'a' | 'b'): TeamSeed {
   return {

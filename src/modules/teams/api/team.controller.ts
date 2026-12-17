@@ -1,21 +1,23 @@
 import { Body, Controller, Get, HttpCode, Patch } from '@nestjs/common';
-import { notImplemented } from '../../../platform/errors/index.js';
 import { Roles } from '../../../platform/http/index.js';
+import { TeamsService } from '../app/teams.service.js';
 import { UpdateTeamDto } from './dto/team.dto.js';
 
-/** Rotas 15 (qualquer usuário) e 16 (administrador). Corpo na etapa 2 (HIST-ET-005). */
+/** Rotas 15 (qualquer usuário) e 16 (administrador). */
 @Controller('v1/team')
 export class TeamController {
+  constructor(private readonly teams: TeamsService) {}
+
   @Get()
   @HttpCode(200)
   get() {
-    return notImplemented();
+    return this.teams.get();
   }
 
   @Roles('admin')
   @Patch()
   @HttpCode(200)
   update(@Body() body: UpdateTeamDto) {
-    return notImplemented(body);
+    return this.teams.update(body);
   }
 }
