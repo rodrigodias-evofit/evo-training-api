@@ -6,3 +6,7 @@ export { WeekViews } from './app/week-views.js';
 export { VersionGuard } from './app/version-guard.js';
 export { WeekMethodContext, toMethodTree } from './app/week-method-context.js';
 export type { VersionRow, TreeDay, TreeBlock, TreeItem, NewDay, NewBlock, NewItem } from './domain/week.types.js';
+export { PDF_REQUESTER } from './domain/pdf-request.port.js';
+export type { PdfRequestPort, WeekApprovedEvent } from './domain/pdf-request.port.js';
+export { athleteWeekSchema } from './api/approve.dto.js';
+export { buildChangeSummary } from './app/summary.js';

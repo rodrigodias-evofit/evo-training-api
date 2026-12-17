@@ -163,15 +163,16 @@ async function seedWeeks(c: pg.Client, t: TeamSeed): Promise<void> {
   const week = (await c.query(`INSERT INTO weeks (tenant_id, athlete_id, coach_id, start_date) VALUES ($1, $2, $3, '2027-03-01') RETURNING id`, [t.tenantId, t.athleteId, t.coachId])).rows[0].id as string;
   const ver = (await c.query(
     `INSERT INTO week_versions (tenant_id, week_id, version_no, state, intent, phase, source, started_from, method_version, created_by, approved_by, approved_at, published_at)
-     VALUES ($1, $2, 1, 'published', 'progredir', 'base', 'manual', 'empty', 'method-v1', $3, $4, now(), now()) RETURNING id`,
+     VALUES ($1, $2, 1, 'draft', 'progredir', 'base', 'manual', 'empty', 'method-v1', $3, $4, now(), now()) RETURNING id`,
     [t.tenantId, week, t.coachId, t.adminId],
-  )).rows[0].id as string;
+  )).rows[0].id as string; // nasce rascunho: a árvore de versão publicada é imutável (HIST-ET-015)
   const day = (await c.query(`INSERT INTO week_days (tenant_id, version_id, day_index, parts) VALUES ($1, $2, 1, 1) RETURNING id`, [t.tenantId, ver])).rows[0].id as string;
   const block = (await c.query(`INSERT INTO week_blocks (tenant_id, day_id, part, position, kind) VALUES ($1, $2, 1, 0, 'strength') RETURNING id`, [t.tenantId, day])).rows[0].id as string;
   const item = (await c.query(
     `INSERT INTO week_items (tenant_id, block_id, position, exercise_id, sets, reps, load_kind, origin) VALUES ($1, $2, 0, $3, 3, 8, 'none', 'coach') RETURNING id`,
     [t.tenantId, block, t.ids.exerciseId],
   )).rows[0].id as string;
+  await c.query(`UPDATE week_versions SET state = 'published' WHERE id = $1`, [ver]);
   Object.assign(t.ids, { weekId: week, weekVersionId: ver, weekDayId: day, weekBlockId: block, weekItemId: item });
 }
 

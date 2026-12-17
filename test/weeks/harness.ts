@@ -58,14 +58,16 @@ export const createWeek = (w: WeeksWorld, body: Record<string, unknown>, opts: {
 };
 export const getVersion = (w: WeeksWorld, versionId: string, token: string) => api<any>(w.ai.app, 'GET', `/v1/week-versions/${versionId}`, { token });
 
-/** Semana publicada de teste (sem passar pela aprovação, que é da HIST-ET-015). */
-export async function publishedWeek(w: WeeksWorld, startDate: string, intent = 'progredir', phase = 'base', t: TeamSeed = w.A): Promise<{ weekId: string; versionId: string }> {
+/** Semana publicada de teste (sem passar pela aprovação). `tree` roda com a versão ainda rascunho: depois de publicada, a árvore é imutável (HIST-ET-015). */
+export async function publishedWeek(w: WeeksWorld, startDate: string, intent = 'progredir', phase = 'base', t: TeamSeed = w.A, tree?: (versionId: string) => Promise<void>): Promise<{ weekId: string; versionId: string }> {
   const weekId = (await w.admin.query('INSERT INTO weeks (tenant_id, athlete_id, coach_id, start_date) VALUES ($1, $2, $3, $4) RETURNING id', [t.tenantId, t.athleteId, t.coachId, startDate])).rows[0].id as string;
   const versionId = (await w.admin.query(
     `INSERT INTO week_versions (tenant_id, week_id, version_no, state, intent, phase, source, started_from, method_version, created_by, approved_by, approved_at, published_at)
-     VALUES ($1, $2, 1, 'published', $3, $4, 'manual', 'empty', 'method-v1', $5, $6, now(), now()) RETURNING id`,
+     VALUES ($1, $2, 1, 'draft', $3, $4, 'manual', 'empty', 'method-v1', $5, $6, now(), now()) RETURNING id`,
     [t.tenantId, weekId, intent, phase, t.coachId, t.adminId],
   )).rows[0].id as string;
+  if (tree) await tree(versionId);
+  await w.admin.query("UPDATE week_versions SET state = 'published' WHERE id = $1", [versionId]);
   return { weekId, versionId };
 }
 
