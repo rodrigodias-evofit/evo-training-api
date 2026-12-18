@@ -1,6 +1,7 @@
 // Critério 4: o acerto devolve a reserva, soma só o custo real e é idempotente. Pedido aberto demais é fechado sem reserva presa.
 import type pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { sumUsage } from '../../src/modules/ai/app/cost.js';
 import { periodOf } from '../../src/modules/ai/domain/period.js';
 import type { Usage } from '../../src/modules/ai/infra/ai-gateway.js';
 import { connect, createTestDatabase, type TestDatabase } from '../support/db.js';
@@ -84,6 +85,17 @@ describe('acerto', () => {
     await settle(aiRequestId, { ok: true, usage: usage({ costMicro: null, costEstimated: true }) });
     expect(await budget()).toMatchObject({ reserved_micro: 0n, spent_micro: EST });
     expect(await row(aiRequestId)).toMatchObject({ cost_micro: EST, cost_estimated: true });
+  });
+  it('duas tentativas de custo desconhecido cobram duas reservas; a informada soma o valor dela', async () => {
+    const two = await begin();
+    const unknown = usage({ costMicro: null, costEstimated: true, tokensIn: null, tokensOut: null });
+    await settle(two.aiRequestId, { ok: false, failureCode: 'AI_TIMEOUT', usage: sumUsage([unknown, unknown], { provider: 'fake', model: 'fake-week-v1' }) });
+    expect(await budget()).toMatchObject({ reserved_micro: 0n, spent_micro: 2n * EST });
+    expect(await row(two.aiRequestId)).toMatchObject({ cost_micro: 2n * EST, cost_estimated: true, attempts: 2 });
+    const mixed = await begin();
+    await settle(mixed.aiRequestId, { ok: true, usage: sumUsage([unknown, usage({ costMicro: 700n })], { provider: 'fake', model: 'fake-week-v1' }) });
+    expect(await budget()).toMatchObject({ reserved_micro: 0n, spent_micro: 3n * EST + 700n });
+    expect(await row(mixed.aiRequestId)).toMatchObject({ cost_micro: EST + 700n, cost_estimated: true });
   });
   it('chamar settle duas vezes, ou cinco ao mesmo tempo, não soma duas vezes', async () => {
     const { aiRequestId } = await begin();

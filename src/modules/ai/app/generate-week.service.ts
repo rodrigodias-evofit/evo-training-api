@@ -8,7 +8,7 @@ import { NO_RETRY_FAILURES } from '../domain/failures.js';
 import { AI_GATEWAY, type AiFailure, type AiGateway, type AiResult, type FakeScenario, type Usage } from '../infra/ai-gateway.js';
 import { PiiLeakError } from '../infra/pii-guard.js';
 import { acceptWeekDraft, type BaseItem, type WeekValidator } from './accept-week-draft.js';
-import { sumUsage } from './cost.js';
+import { sumUsage, unknownCostUsage } from './cost.js';
 
 export interface GenerateWeekInput {
   req: WeekAiRequest;
@@ -70,6 +70,7 @@ export class WeekGenerationService {
         }
         if (e instanceof OpenTxDuringExternalCall) throw e; // erro de programa: a chamada externa nunca roda dentro de transação
         this.log.error('AI_CALL errorCode=GATEWAY_THROW');
+        used.push(unknownCostUsage(fallbackModel)); // não se sabe se o pedido saiu: custo desconhecido, o acerto cobra a reserva (L-102)
         last = { code: 'AI_PROVIDER_ERROR' };
         if (attempt === 1) continue;
         return failure(last);

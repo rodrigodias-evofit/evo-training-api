@@ -7,7 +7,7 @@ import type { MealEstimate } from '../contracts/meal.js';
 import { AI_GATEWAY, type AiFailure, type AiGateway, type AiResult, type FakeScenario, type Usage } from '../infra/ai-gateway.js';
 import { MEAL_CALL_TIMEOUT_MS } from '../infra/openrouter.meal.js';
 import { PiiLeakError } from '../infra/pii-guard.js';
-import { sumUsage } from './cost.js';
+import { sumUsage, unknownCostUsage } from './cost.js';
 
 export interface AnalyzeMealInput {
   /** Bytes JPEG já reprocessados pelo módulo `media` (sem metadado). */
@@ -80,6 +80,7 @@ export class AnalyzeMealUseCase {
         }
         if (e instanceof OpenTxDuringExternalCall) throw e; // erro de programa: a chamada externa nunca roda dentro de transação
         this.log.error('AI_CALL errorCode=GATEWAY_THROW kind=meal');
+        used.push(unknownCostUsage(fallback)); // não se sabe se o pedido saiu: custo desconhecido, o acerto cobra a reserva (L-102)
         last = { code: 'AI_PROVIDER_ERROR' };
         continue;
       }

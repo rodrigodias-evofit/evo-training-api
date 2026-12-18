@@ -8,7 +8,7 @@ export type FakeScenario = 'invalid_json' | 'unmarked_change' | 'forbidden_exerc
 
 /**
  * Uso de uma chamada (ou da soma das chamadas de um pedido).
- * `costMicro: null` com `costEstimated: true` quer dizer "o pedido saiu, mas o custo é desconhecido" (resposta sem custo, tempo esgotado ou queda no meio): o acerto cobra a reserva (cost.ts).
+ * `costMicro: null` com `costEstimated: true` quer dizer "o pedido saiu, mas o custo é desconhecido" (resposta sem custo, tempo esgotado ou queda no meio): o acerto cobra uma reserva por chamada assim (cost.ts).
  */
 export interface Usage {
   provider: string;
@@ -19,6 +19,10 @@ export interface Usage {
   costEstimated: boolean;
   latencyMs: number;
   attempts: number;
+  /** Só na soma de chamadas (`sumUsage`): quantas chamadas saíram com custo desconhecido. Ausente = 1 se `costMicro` é nulo e estimado, senão 0. */
+  unknownCostCalls?: number;
+  /** Só na soma com custo desconhecido: o custo informado das outras chamadas, que o acerto soma às reservas. */
+  knownCostMicro?: bigint;
 }
 export interface AiFailure {
   code: AiFailureCode;

@@ -80,7 +80,7 @@ export class AiRequestService {
         tokensIn: usage?.tokensIn ?? null,
         tokensOut: usage?.tokensOut ?? null,
         costMicro: cost.costMicro,
-        chargeReserve: cost.chargeReserve,
+        reserveCharges: cost.reserveCharges,
         costEstimated: cost.estimated,
         latencyMs: usage?.latencyMs ?? null,
       });
