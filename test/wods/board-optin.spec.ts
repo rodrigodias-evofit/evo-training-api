@@ -49,7 +49,7 @@ describe('opt-in do nome no quadro (critério 7)', () => {
     expect(list.map((e: any) => [e.athleteId, e.isMe, e.athleteName])).toEqual([[a2.id, false, a2.name], [a1.id, true, a1.name]]);
     expect(r.text).not.toContain(a3.id);
     expect(r.text).not.toContain(a3.name);
-    expect(r.text).not.toContain('50000');
+    expect(r.text.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, '')).not.toContain('50000'); // ids aleatórios ficam fora da checagem
   });
   it('a posição numera só as linhas que o aluno vê (a linha escondida do aluno 3, que é a mais rápida, não desloca ninguém)', async () => {
     env.optIn.on.clear();

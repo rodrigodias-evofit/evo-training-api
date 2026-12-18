@@ -97,7 +97,8 @@ describe('formato único de erro', () => {
     shape(error);
     expect(error.code).toBe('VALIDATION_FAILED');
     expect(error.message).toBe('Alguns dados estão inválidos. Confira os campos.');
-    expect(text).not.toContain('123');
+    // O requestId é aleatório e pode conter os mesmos dígitos: a checagem de eco ignora esse campo.
+    expect(text.replace(String(error.requestId), '')).not.toContain('123');
   });
   it('corpo válido passa', async () => {
     const r = await fetch(`${up.base}/_teste/eco`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'ok' }) });
