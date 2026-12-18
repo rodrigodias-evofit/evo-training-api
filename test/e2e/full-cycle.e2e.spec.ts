@@ -2,21 +2,25 @@
 // HIST-ET-028, critério 6: o ciclo completo com duas equipes no mesmo banco, com a API em processo (IA falsa, PDF falso, e-mail em arquivo,
 // armazenamento em disco e fila em modo de teste com `drain()`). Cada passo roda nas equipes A e B ao mesmo tempo (Promise.all).
 // Um describe sequencial: cada `it` depende do anterior.
-// Os passos 7 (exportação) e 8 (apagar a conta) dependem da HIST-ET-027 e ficam `it.todo` até a etapa B.
+// Os passos 7 (exportação) e 8 (apagar a conta) usam a HIST-ET-027: os trabalhos `privacy.export` e `privacy.erase` rodam pelo `drain()`.
 import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { unzipSync } from 'fflate';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AI_GATEWAY } from '../../src/modules/ai/infra/ai-gateway.js';
 import type { FakeAiGateway } from '../../src/modules/ai/infra/fake-ai.gateway.js';
 import { PhotoUploadLimiter } from '../../src/modules/media/api/photo-upload.interceptor.js';
 import { PDF_CLIENT } from '../../src/modules/pdf/infra/pdf.client.js';
+import { PasswordThrottle } from '../../src/modules/privacy/app/password-throttle.js';
+import { tableRegistry } from '../../src/platform/db/index.js';
 import type { FakePdfClient } from '../../src/modules/pdf/infra/fake-pdf.client.js';
 import { LOG_STREAM } from '../../src/platform/logging/index.js';
 import { BossService } from '../../src/platform/queue/index.js';
+import { OBJECT_STORE, type ObjectStore } from '../../src/platform/storage/index.js';
 import { SyncRateLimiter } from '../../src/platform/sync/index.js';
 import { jpegWithMetadata } from '../media/images.js';
 import { api, baseUrl, createTestApp, uniqueIp, type ApiResult } from '../support/app.js';
@@ -51,6 +55,9 @@ interface Team {
   mealPhotoId: string;
   albumPhotoId: string;
   measurementId: string;
+  exportId: string;
+  deletionId: string;
+  pdfKey: string;
   responses: string[]; // corpo de toda resposta autenticada desta equipe
 }
 
@@ -67,6 +74,16 @@ const pdfBodies: string[] = [];
 let mailDir = '';
 let storageDir = '';
 let t0: Date;
+/** Ids de todas as linhas de cada equipe, lidos antes do apagamento do passo 8 (a asserção a procura também os ids que o apagamento removeu). */
+const idsBeforeErase: Record<'A' | 'B', Set<string>> = { A: new Set(), B: new Set() };
+/** Tabelas que ficam depois do apagamento (L-8) e as colunas de usuário de cada tabela, como em test/privacy/erase.spec.ts. */
+const KEEPS = new Set(['users', 'consents', 'terms_acceptances', 'audit_log', 'deletion_requests', 'ai_requests']);
+const USER_COLS: Array<[string, string]> = [
+  ...tableRegistry.filter((t) => t.athleteColumn).map((t) => [t.name, t.athleteColumn!] as [string, string]),
+  ['sessions', 'user_id'], ['password_resets', 'user_id'], ['idempotency_keys', 'user_id'], ['terms_acceptances', 'user_id'], ['ai_requests', 'requested_by'],
+  ['invites', 'created_by'],
+];
+const count = async (sql: string, params: unknown[]): Promise<number> => Number((await admin.query(sql, params)).rows[0].n);
 
 const team = (key: 'A' | 'B', seed: TeamSeed): Team => {
   const s = key.toLowerCase();
@@ -74,7 +91,8 @@ const team = (key: 'A' | 'B', seed: TeamSeed): Team => {
     key, seed, coachEmail: `treinador.ciclo.${s}@exemplo.test`, athleteEmail: key === 'A' ? ATHLETE_EMAIL_A : `aluno.exemplo.${s}@exemplo.test`,
     coachName: `Treinador Ciclo ${key}`, athleteName: `Aluno Exemplo Ciclo ${key}`,
     tok: { admin: seed.tokens.admin, coach: '', athlete: '' }, coachId: '', athleteId: '', versionId: '', aiRequestId: '', version: null,
-    wodId: '', sessionId: randomUUID(), mealId: randomUUID(), mealPhotoId: '', albumPhotoId: '', measurementId: randomUUID(), responses: [],
+    wodId: '', sessionId: randomUUID(), mealId: randomUUID(), mealPhotoId: '', albumPhotoId: '', measurementId: randomUUID(),
+    exportId: '', deletionId: '', pdfKey: '', responses: [],
   };
 };
 
@@ -85,6 +103,32 @@ async function call(t: Team, who: Who, method: string, path: string, opts: { bod
   return r;
 }
 const idem = () => ({ 'idempotency-key': randomUUID() });
+const freePasswords = (): void => { (app.get(PasswordThrottle) as unknown as { fails: Map<string, number[]> }).fails.clear(); };
+/** Tabelas do esquema public com `tenant_id` e `id`. */
+async function tenantTables(): Promise<string[]> {
+  return (await admin.query(
+    `SELECT c.table_name FROM information_schema.columns c
+      JOIN information_schema.columns i ON i.table_schema = c.table_schema AND i.table_name = c.table_name AND i.column_name = 'id'
+     WHERE c.table_schema = 'public' AND c.column_name = 'tenant_id' ORDER BY 1`,
+  )).rows.map((r) => r.table_name as string);
+}
+async function idsOf(tenantId: string): Promise<Set<string>> {
+  const ids = new Set<string>([tenantId]);
+  for (const tb of await tenantTables()) for (const r of (await admin.query(`SELECT id::text AS id FROM ${tb} WHERE tenant_id = $1`, [tenantId])).rows) ids.add(r.id);
+  return ids;
+}
+/** Todos os arquivos do armazenamento em disco. */
+function storedFiles(): string[] {
+  const files: string[] = [];
+  const walk = (d: string) => {
+    for (const n of readdirSync(d, { withFileTypes: true })) {
+      if (n.isDirectory()) walk(join(d, n.name));
+      else files.push(join(d, n.name));
+    }
+  };
+  walk(storageDir);
+  return files;
+}
 const both = <T>(fn: (t: Team) => Promise<T>): Promise<[T, T]> => Promise.all([fn(A), fn(B)]);
 
 function freeLimiters(): void {
@@ -314,24 +358,126 @@ describe('ciclo completo com as equipes A e B em paralelo', { timeout: 120_000 }
     });
   });
 
-  it.todo('7 aluno exporta os dados (rota 97), baixa com a senha (99) e pelo link (100) e confere o conteúdo — depende da HIST-ET-027');
-  it.todo('8 aluno apaga a conta (rota 101, com a senha); privacy.erase corre; as varreduras de erase.spec.ts valem, birth_date nulo — depende da HIST-ET-027');
+  it('6b as fotos gravadas no disco local não são JPEG em claro (o objeto guardado é cifrado)', () => {
+    const photos = storedFiles().filter((f) => f.includes('/photos/'));
+    expect(photos.length).toBeGreaterThanOrEqual(4);
+    for (const f of photos) expect([...readFileSync(f).subarray(0, 3)]).not.toEqual([0xff, 0xd8, 0xff]);
+  });
+
+  it('7 aluno exporta os dados (rota 97), baixa com a senha (99) e pelo link (100) e confere o conteúdo', async () => {
+    await both(async (t) => {
+      const r = await call(t, 'athlete', 'POST', '/v1/me/exports', { headers: idem() });
+      expect(r.status, r.text).toBe(202);
+      t.exportId = r.body.exportId;
+    });
+    expect(await boss.drain('privacy.export')).toMatchObject({ processed: 2, failed: 0 });
+    freePasswords();
+    await both(async (t) => {
+      // L-46: a rota 99 pede a senha de novo; senha errada não devolve link
+      const wrong = await call(t, 'athlete', 'POST', `/v1/me/exports/${t.exportId}/link`, { body: { password: 'senha-errada-ciclo' } });
+      expect([wrong.status, wrong.body.url]).toEqual([422, undefined]);
+      const l = await call(t, 'athlete', 'POST', `/v1/me/exports/${t.exportId}/link`, { body: { password: PASSWORD } });
+      expect(l.status, l.text).toBe(200);
+      const d = await fetch(`${baseUrl(app)}${l.body.url}`, { headers: { 'x-forwarded-for': uniqueIp() } }); // rota 100: sem Authorization
+      expect(d.status).toBe(200);
+      const files = unzipSync(new Uint8Array(await d.arrayBuffer()));
+      const text = (p: string) => Buffer.from(files[p] ?? new Uint8Array()).toString('utf8');
+      const json = (p: string) => JSON.parse(text(p));
+      for (const p of Object.keys(files)) if (p.endsWith('.json')) t.responses.push(text(p)); // o pacote também entra na asserção (a)
+      expect(json('dados/conta.json')).toMatchObject({ nome: t.athleteName, email: t.athleteEmail });
+      expect(json('dados/refeicoes.json').map((m: any) => [m.id, m.descricao])).toEqual([[t.mealId, `Prato do dia ${MEAL_SENTINEL}`]]);
+      expect(json('dados/medidas.json').map((m: any) => [m.id, m.pesoKg])).toEqual([[t.measurementId, WEIGHT_SENTINEL]]);
+      expect(json('dados/sessoes.json').map((x: any) => x.id)).toEqual([t.sessionId]);
+      expect(json('dados/series.json')).toHaveLength(3);
+      expect(json('dados/wod-resultados.json')).toHaveLength(1);
+      expect(json('dados/semanas.json')).toHaveLength(1);
+      const kinds = json('dados/autorizacoes.json').filter((c: any) => c.decisao === 'granted').map((c: any) => c.tipo).sort();
+      expect(kinds).toEqual(['album', 'album_coach', 'health', 'health_diary', 'meal_ai']);
+      // fotos decifradas, uma por finalidade, com o id no nome
+      const photos = Object.keys(files).filter((p) => p.startsWith('fotos/'));
+      expect(photos.some((p) => p.startsWith('fotos/meal/') && p.endsWith(`-${t.mealPhotoId}.jpg`)), 'foto da refeição').toBe(true);
+      expect(photos.some((p) => p.startsWith('fotos/album/') && p.endsWith(`-${t.albumPhotoId}.jpg`)), 'foto do álbum').toBe(true);
+      for (const p of photos) expect([...files[p]!.subarray(0, 3)], p).toEqual([0xff, 0xd8, 0xff]);
+      // manifesto: todo arquivo listado existe; nada da outra equipe no pacote
+      for (const f of json('manifest.json').files as Array<{ path: string }>) expect(files[f.path], f.path).toBeDefined();
+      const other = t === A ? B : A;
+      const all = Object.keys(files).map((p) => (p.endsWith('.jpg') ? p : `${p}\n${text(p)}`)).join('\n');
+      for (const v of [other.athleteId, other.mealId, other.sessionId, other.measurementId, other.mealPhotoId, other.albumPhotoId, other.athleteEmail, other.seed.tenantId]) {
+        expect(all, `equipe ${other.key} no pacote da ${t.key}`).not.toContain(v);
+      }
+    });
+  });
+
+  it('8 aluno apaga a conta (rota 101, com a senha); privacy.erase corre; as varreduras de erase.spec.ts valem e birth_date fica nulo', async () => {
+    idsBeforeErase.A = await idsOf(A.seed.tenantId);
+    idsBeforeErase.B = await idsOf(B.seed.tenantId);
+    const store = app.get<ObjectStore>(OBJECT_STORE);
+    for (const t of [A, B]) {
+      t.pdfKey = (await admin.query(`SELECT storage_key FROM pdf_artifacts WHERE week_version_id = $1 AND status = 'ready'`, [t.versionId])).rows[0].storage_key as string;
+      expect(await store.exists(t.pdfKey), `${t.key}: PDF antes`).toBe(true);
+      expect((await admin.query('SELECT birth_date FROM users WHERE id = $1', [t.athleteId])).rows[0].birth_date).not.toBeNull();
+    }
+    freePasswords();
+    await both(async (t) => {
+      const r = await call(t, 'athlete', 'POST', '/v1/me/deletion', { body: { password: PASSWORD }, headers: idem() });
+      expect(r.status, r.text).toBe(202);
+      t.deletionId = r.body.deletionId;
+      expect((await api(app, 'GET', '/v1/me', { token: t.tok.athlete })).status).toBe(401); // as sessões caem na hora (L-42)
+    });
+    expect(await boss.drain('privacy.erase')).toMatchObject({ processed: 2, failed: 0 });
+    // varredura (a) de erase.spec.ts: nenhuma coluna de texto do esquema public guarda o nome, o e-mail ou a sentinela da refeição
+    const cols = (await admin.query(
+      `SELECT table_name, column_name FROM information_schema.columns c JOIN information_schema.tables t USING (table_schema, table_name)
+        WHERE c.table_schema = 'public' AND t.table_type = 'BASE TABLE' AND c.data_type IN ('text', 'character varying', 'jsonb')`,
+    )).rows as Array<{ table_name: string; column_name: string }>;
+    expect(cols.length).toBeGreaterThan(50);
+    const found: string[] = [];
+    for (const { table_name, column_name } of cols) {
+      for (const v of [A.athleteName, B.athleteName, A.athleteEmail, B.athleteEmail, MEAL_SENTINEL]) {
+        if ((await count(`SELECT count(*) AS n FROM "${table_name}" WHERE "${column_name}"::text ILIKE $1`, [`%${v}%`])) > 0) found.push(`${table_name}.${column_name}:${v}`);
+      }
+    }
+    expect(found).toEqual([]);
+    // varredura (d): a fila não tem trabalho cujo objectId é id apagado
+    const gone = [A, B].flatMap((t) => [t.mealPhotoId, t.albumPhotoId, t.versionId, t.exportId]);
+    expect(await count(`SELECT count(*) AS n FROM pgboss.job WHERE data ->> 'objectId' = ANY($1)`, [gone]), 'trabalhos com id apagado').toBe(0);
+    for (const t of [A, B]) {
+      // varredura (b): nenhuma tabela com coluna de aluno tem linha dele, exceto as que ficam; a semana publicada e o PDF somem
+      const left: string[] = [];
+      for (const [tb, c] of USER_COLS) if (!KEEPS.has(tb) && (await count(`SELECT count(*) AS n FROM ${tb} WHERE ${c} = $1`, [t.athleteId])) > 0) left.push(`${tb}.${c}`);
+      expect(left, `${t.key}: linhas do aluno`).toEqual([]);
+      expect(await count('SELECT count(*) AS n FROM week_versions WHERE id = $1', [t.versionId])).toBe(0);
+      expect(await count('SELECT count(*) AS n FROM pdf_artifacts WHERE week_version_id = $1', [t.versionId])).toBe(0);
+      expect(await count('SELECT count(*) AS n FROM invites WHERE email = $1', [t.athleteEmail])).toBe(0);
+      // varredura (c): o armazenamento não tem foto, exportação nem o PDF da semana
+      expect(await store.exists(t.pdfKey), `${t.key}: PDF`).toBe(false);
+      expect(await store.exists(`${t.seed.tenantId}/exports/${t.exportId}.bin`), `${t.key}: exportação`).toBe(false);
+      const files = storedFiles().join('\n');
+      for (const id of [t.mealPhotoId, t.albumPhotoId, t.exportId]) expect(files, `${t.key}: arquivo ${id}`).not.toContain(id);
+      // (e) marcador do usuário, com birth_date nulo; o pedido termina done
+      const u = (await admin.query('SELECT status, name, email, password_hash, birth_date, last_login_at FROM users WHERE id = $1', [t.athleteId])).rows[0];
+      expect(u).toEqual({ status: 'erased', name: 'Usuário apagado', email: `erased-${t.athleteId}@invalid`, password_hash: null, birth_date: null, last_login_at: null });
+      expect((await admin.query('SELECT status FROM deletion_requests WHERE id = $1', [t.deletionId])).rows[0].status).toBe('done');
+      // o login antigo falha como credencial inválida
+      const login = await api<any>(app, 'POST', '/v1/auth/login', { body: { email: t.athleteEmail, password: PASSWORD, client: 'mobile' } });
+      expect([login.status, login.body.error.code]).toEqual([401, 'AUTH_INVALID_CREDENTIALS']);
+    }
+    // o treinador segue trabalhando; o aluno apagado sai da lista dele
+    await both(async (t) => {
+      const r = await call(t, 'coach', 'GET', '/v1/athletes');
+      expect(r.status).toBe(200);
+      expect(JSON.stringify(r.body)).not.toContain(t.athleteId);
+    });
+  });
 
   it('(a) nenhuma resposta autenticada de uma equipe traz id de linha da outra', async () => {
     // No lugar do interceptor do repositório, o teste guarda o corpo de toda resposta autenticada de cada equipe e procura nele os ids
     // de todas as linhas da outra equipe (toda tabela com `tenant_id` e coluna `id`). Um id da outra equipe numa resposta é uma linha cruzada.
-    const tables = (await admin.query(
-      `SELECT c.table_name FROM information_schema.columns c
-        JOIN information_schema.columns i ON i.table_schema = c.table_schema AND i.table_name = c.table_name AND i.column_name = 'id'
-       WHERE c.table_schema = 'public' AND c.column_name = 'tenant_id' ORDER BY 1`,
-    )).rows.map((r) => r.table_name as string);
-    expect(tables.length).toBeGreaterThan(20);
-    const idsOf = async (tenantId: string): Promise<Set<string>> => {
-      const ids = new Set<string>([tenantId]);
-      for (const tb of tables) for (const r of (await admin.query(`SELECT id::text AS id FROM ${tb} WHERE tenant_id = $1`, [tenantId])).rows) ids.add(r.id);
-      return ids;
-    };
-    const [idsA, idsB] = [await idsOf(A.seed.tenantId), await idsOf(B.seed.tenantId)];
+    expect((await tenantTables()).length).toBeGreaterThan(20);
+    // ids de agora mais os lidos antes do apagamento do passo 8 (as linhas que o apagamento removeu também contam)
+    expect(idsBeforeErase.A.size).toBeGreaterThan(50);
+    const idsA = new Set([...await idsOf(A.seed.tenantId), ...idsBeforeErase.A]);
+    const idsB = new Set([...await idsOf(B.seed.tenantId), ...idsBeforeErase.B]);
     const uuids = (texts: string[]) => new Set(texts.join('\n').toLowerCase().match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g) ?? []);
     const seenA = uuids(A.responses);
     const seenB = uuids(B.responses);
@@ -430,22 +576,5 @@ describe('ciclo completo com as equipes A e B em paralelo', { timeout: 120_000 }
       expect([...views].sort(), `${t.key}: aberturas de foto`).toEqual(['album', 'meal']);
       expect(rows.some((r) => r.actor_kind === 'system'), `${t.key}: leitura da IA registrada`).toBe(true);
     }
-  });
-});
-
-// Arquivos do disco local: o objeto guardado da foto é cifrado (não começa com os bytes do JPEG).
-describe('armazenamento local depois do ciclo', () => {
-  it('as fotos gravadas no disco não são JPEG em claro', () => {
-    const files: string[] = [];
-    const walk = (d: string) => {
-      for (const n of readdirSync(d, { withFileTypes: true })) {
-        if (n.isDirectory()) walk(join(d, n.name));
-        else files.push(join(d, n.name));
-      }
-    };
-    walk(storageDir);
-    const photos = files.filter((f) => f.includes('/photos/'));
-    expect(photos.length).toBeGreaterThanOrEqual(4);
-    for (const f of photos) expect([...readFileSync(f).subarray(0, 3)]).not.toEqual([0xff, 0xd8, 0xff]);
   });
 });

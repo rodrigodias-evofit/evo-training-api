@@ -115,8 +115,22 @@ async function evolution(c, t) {
   }
 }
 
+// HIST-ET-027 (direitos do titular), só depois da migração 202701010027: um pedido de exportação já vencido e um pedido de apagamento
+// que falhou (estados finais; nenhum arquivo no armazenamento). A descida para a v0.6.0 apaga as duas tabelas (docs/rollback.md, seção 3).
+async function privacy(c, t) {
+  if (!(await hasTable(c, 'deletion_requests'))) return;
+  await c.query(
+    `INSERT INTO export_requests (id, tenant_id, user_id, status, expires_at, created_at, updated_at) VALUES ($1, $2, $3, 'expired', '2027-03-03', '2027-03-01', '2027-03-03')`,
+    [randomUUID(), t.tenantId, t.athlete],
+  );
+  await c.query(
+    `INSERT INTO deletion_requests (id, tenant_id, user_id, status, failure_code, created_at, updated_at) VALUES ($1, $2, $3, 'failed', 'rest', '2027-03-01', '2027-03-01')`,
+    [randomUUID(), t.tenantId, t.athlete],
+  );
+}
+
 /** Cada história acrescenta um passo aqui, no fim. */
-export const steps = [identity, profile, ai, week, pdf, training, audit, evolution];
+export const steps = [identity, profile, ai, week, pdf, training, audit, evolution, privacy];
 
 const team = (name, suffix) => ({ name, suffix, tenantId: randomUUID(), admin: randomUUID(), coach: randomUUID(), athlete: randomUUID() });
 

@@ -211,6 +211,7 @@ async function startApi(appUrl, port, dirs, hmacKey, extraEnv = {}) {
       STORAGE_DRIVER: 'disk', STORAGE_DIR: dirs.storage, MAIL_DRIVER: 'file', MAIL_DIR: dirs.mail, COOKIE_SECURE: 'false',
       // chaves de mídia só na memória: o MediaModule não sobe sem elas (L-123)
       PHOTO_MASTER_KEY: randomBytes(32).toString('base64'), PHOTO_LINK_SECRET: randomBytes(32).toString('base64url'),
+      PRIVACY_CONTACT_EMAIL: 'privacidade@exemplo.test', // o módulo de privacidade (HIST-ET-027) não sobe sem o contato
       ...extraEnv,
     },
   });

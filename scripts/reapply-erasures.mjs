@@ -76,9 +76,12 @@ async function situation(c, it) {
 }
 
 /**
- * Confere cada item do livro. Sem `confirm` só conta. Com `confirm`, para cada usuário que voltou, numa transação da equipe:
- * recoloca a linha do pedido (`queued`), passa o usuário a `erasing`, encerra as sessões dele e enfileira `privacy.erase`.
- * O orquestrador da HIST-ET-027 é idempotente e apaga de novo.
+ * Confere cada item do livro. Sem `confirm` só conta. Com `confirm`, para cada usuário que voltou, numa transação da equipe, faz o mesmo
+ * que a rota 101 da HIST-ET-027 (`EraseService.request` e `beginErase`), sem pedir senha:
+ * recoloca a linha do pedido com o mesmo id (`queued`, sem marca da passada anterior), passa o usuário a `erasing`
+ * (o `markErased` do orquestrador só termina a partir de `erasing`), revoga as sessões dele com o motivo `account_erase`
+ * e enfileira `privacy.erase` com o id do pedido como `objectId`. Se um passo falha, a transação desfaz tudo.
+ * O orquestrador (`EraseOrchestrator`) é idempotente e apaga de novo.
  */
 export async function applyLedger(c, ledger, { confirm = false, boss = null, requestId = `reapply-${randomUUID()}` } = {}) {
   const out = { ledger: ledger.length, reapplied: 0, alreadyClean: 0, inProgress: 0, dryRun: !confirm, returned: [] };
@@ -88,12 +91,13 @@ export async function applyLedger(c, ledger, { confirm = false, boss = null, req
       if (st !== 'returned' || !confirm) return st;
       await c.query(
         `INSERT INTO deletion_requests (id, tenant_id, user_id, status) VALUES ($1, $2, $3, 'queued')
-         ON CONFLICT (id) DO UPDATE SET status = 'queued', completed_at = NULL, updated_at = now()`,
+         ON CONFLICT (id) DO UPDATE SET status = 'queued', completed_at = NULL, health_purged_at = NULL, failure_code = NULL, updated_at = now()`,
         [it.id, it.tenant_id, it.user_id],
       );
-      await c.query(`UPDATE users SET status = 'erasing' WHERE id = $1 AND status <> 'erased'`, [it.user_id]);
-      await c.query('UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [it.user_id]);
-      const id = await boss.send('privacy.erase', { tenantId: it.tenant_id, objectId: it.id, requestId }, {
+      const u = await c.query(`UPDATE users SET status = 'erasing' WHERE id = $1 AND status IN ('active', 'disabled', 'erasing')`, [it.user_id]);
+      if (u.rowCount !== 1) throw new Error('o usuário mudou durante a conferência');
+      await c.query(`UPDATE sessions SET revoked_at = now(), revoked_reason = 'account_erase' WHERE user_id = $1 AND revoked_at IS NULL`, [it.user_id]);
+      const id = await boss.send('privacy.erase', { tenantId: it.tenant_id, objectId: it.id, requestId: requestId.slice(0, 64) }, {
         db: { executeSql: async (text, values = []) => ({ rows: (await c.query(text, values)).rows }) },
       });
       if (id === null) throw new Error('a fila recusou o trabalho privacy.erase');

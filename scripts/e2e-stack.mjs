@@ -162,6 +162,10 @@ async function up() {
     AI_PROVIDER: 'fake', PDF_DRIVER: 'http', PDF_BASE_URL: `http://127.0.0.1:${PORTS.spy}`, PDF_SHARED_SECRET: secret,
     STORAGE_DRIVER: 'disk', STORAGE_DIR: storageDir, MAIL_DRIVER: 'file', MAIL_DIR: mailDir,
     COOKIE_SECURE: 'false', TRUST_PROXY: 'false', CORS_ORIGINS: 'http://127.0.0.1:4313', WEB_BASE_URL: 'http://127.0.0.1:4311',
+    // HIST-ET-028: o módulo de mídia (L-123) e o de privacidade (HIST-ET-027) não sobem sem estas variáveis.
+    // As chaves de mídia nascem na memória a cada subida e não vão para o estado da pilha nem para o registro.
+    PHOTO_MASTER_KEY: randomBytes(32).toString('base64'), PHOTO_LINK_SECRET: randomBytes(32).toString('base64url'),
+    PRIVACY_CONTACT_EMAIL: 'privacidade@exemplo.test',
   };
   state.pids.api = spawnDetached([join(root, 'dist', 'main.js')], apiEnv, join(tmp, 'api.log'));
   save();

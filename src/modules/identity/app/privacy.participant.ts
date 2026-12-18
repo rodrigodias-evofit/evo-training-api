@@ -4,7 +4,8 @@ import type { ErasePhase, ExportEntry, PersonalDataParticipant } from '../../../
 
 /**
  * Participante de dados pessoais do módulo `identity` (HIST-ET-027). Exporta a conta (sem hash de senha) e os aceites de termos.
- * Fase `rest`: sessões, reinícios de senha, convites do e-mail do aluno ou feitos por ele e chaves de idempotência (a resposta guardada pode ter dado).
+ * Fase `rest`: sessões, reinícios de senha, convites do e-mail do aluno ou feitos por ele e chaves de idempotência dele ou cuja resposta guardada
+ * cita o id ou o e-mail dele (a resposta guardada pode ter dado).
  * Ficam (L-8): `users` (vira marcador por ACCOUNT_LIFECYCLE.markErased, chamado pelo orquestrador), `terms_acceptances` e `audit_log` (só ids e datas).
  */
 @Injectable()
@@ -45,6 +46,13 @@ export class IdentityPrivacyParticipant implements PersonalDataParticipant {
       DELETE FROM invites
       WHERE created_by = ${athleteId}::uuid
          OR lower(email) = (SELECT lower(email) FROM users WHERE id = ${athleteId}::uuid)`;
-    await c.$executeRaw`DELETE FROM idempotency_keys WHERE user_id = ${athleteId}::uuid`;
+    // A resposta guardada de OUTRO usuário também pode trazer o aluno: o convite que o administrador criou guarda o e-mail dele (HIST-ET-028,
+    // achado do ciclo completo). Sai toda chave da equipe cuja resposta cita o id ou o e-mail do aluno (comparação exata, sem curinga).
+    // O nome do aluno vem sempre junto do id dele nas respostas. Perder a resposta guardada só faz uma repetição em 24 h rodar de novo.
+    await c.$executeRaw`
+      DELETE FROM idempotency_keys
+      WHERE user_id = ${athleteId}::uuid
+         OR strpos(response_body::text, ${athleteId}) > 0
+         OR strpos(lower(response_body::text), (SELECT lower(email) FROM users WHERE id = ${athleteId}::uuid)) > 0`;
   }
 }
