@@ -303,7 +303,7 @@ export const routeCases: RouteCase[] = [
 
 /**
  * Rotas autenticadas do contrato que ainda respondem 501. Vazia desde a HIST-ET-007 (rota 25 implementada).
- * Uma rota nova que nasça com 501 entra aqui; o spec reprova se ela passar a responder outra coisa sem sair da lista.
+ * O erro 501 saiu do código na auditoria final: uma rota nova entra direto na matriz (routeCases), não nesta lista.
  */
 export const pendingUntil007: Array<{ n: number; contract: string; method: string; path: string; as: Persona }> = [];
 
