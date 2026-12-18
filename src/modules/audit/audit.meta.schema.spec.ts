@@ -29,11 +29,12 @@ const valid: Record<AuditAction, Record<string, unknown>> = {
   'ai.call': { kind: 'week', status: 'ok', costMicro: 10, model: 'm' },
   'team.update': { fields: ['name'] },
   'audit.export': { from: '2027-01-01', to: '2027-01-31', actorId: ID, action: 'access.health_read' },
+  'audit.purge': { olderThanDays: 1825, deleted: 10 },
 };
 
 describe('esquemas de meta da auditoria', () => {
-  it('são 24 ações e todas têm esquema e um caso válido', () => {
-    expect(AUDIT_ACTIONS).toHaveLength(24);
+  it('são 25 ações e todas têm esquema e um caso válido', () => {
+    expect(AUDIT_ACTIONS).toHaveLength(25);
     expect(Object.keys(auditMetaSchemas).sort()).toEqual([...AUDIT_ACTIONS].sort());
     expect(Object.keys(valid).sort()).toEqual([...AUDIT_ACTIONS].sort());
   });
@@ -44,5 +45,11 @@ describe('esquemas de meta da auditoria', () => {
   it('auth.login grava só client e sessionId', () => {
     expect(auditMetaSchemas['auth.login'].safeParse({ client: 'web', sessionId: ID, ip: '1.2.3.4' }).success).toBe(false);
     expect(auditMetaSchemas['auth.login'].safeParse({ client: 'web' }).success).toBe(false);
+  });
+  it('audit.purge aceita só dias de corte (1825 a 36500) e quantidade inteira', () => {
+    const p = auditMetaSchemas['audit.purge'];
+    expect(p.safeParse({ olderThanDays: 1824, deleted: 1 }).success).toBe(false);
+    expect(p.safeParse({ olderThanDays: 1825, deleted: -1 }).success).toBe(false);
+    expect(p.safeParse({ olderThanDays: 1825 }).success).toBe(false);
   });
 });

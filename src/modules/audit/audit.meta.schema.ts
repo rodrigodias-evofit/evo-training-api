@@ -31,4 +31,6 @@ export const auditMetaSchemas: Record<AuditAction, z.ZodType> = {
   'team.update': z.object({ fields: z.array(z.string().max(30)).max(10) }).strict(),
   // HIST-ET-028, rota 26: só os filtros da exportação (datas, ids e a ação), nunca o conteúdo exportado
   'audit.export': z.object({ from: z.iso.date(), to: z.iso.date(), actorId: id.optional(), subjectId: id.optional(), action: z.enum(AUDIT_ACTIONS).optional() }).strict(),
+  // comando audit:purge --confirm: só os dias de corte e a quantidade apagada, nunca o conteúdo das linhas
+  'audit.purge': z.object({ olderThanDays: z.number().int().min(1825).max(36500), deleted: z.number().int().min(0) }).strict(),
 };

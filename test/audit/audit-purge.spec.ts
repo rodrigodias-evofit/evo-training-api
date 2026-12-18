@@ -1,8 +1,12 @@
 // HIST-ET-007: audit:purge. Mínimo de 5 anos no comando e no gatilho; só evo_migrator apaga.
+// Auditoria final: sem --confirm o comando só conta; com --confirm apaga e grava `audit.purge` (operador, tenant_id nulo).
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { auditPurge } from '../../src/cli/audit-purge.js';
 import { commands } from '../../src/cli/commands.js';
+import { AuditService } from '../../src/modules/audit/index.js';
+import { AuditRepository } from '../../src/modules/audit/infra/audit.repository.js';
+import { SideTransaction } from '../../src/platform/db/index.js';
 import { connect, createGlobalRoleClient, createTestDatabase, type TestDatabase } from '../support/db.js';
 import { seedFull, type TeamSeed } from '../support/seed-full.js';
 import { makeDb } from '../support/tenant-db.js';
@@ -10,13 +14,15 @@ import { makeDb } from '../support/tenant-db.js';
 let td: TestDatabase;
 let admin: pg.Client;
 let ctx: ReturnType<typeof makeDb>;
+let audit: AuditService;
 let A: TeamSeed;
 
 beforeAll(async () => {
   td = await createTestDatabase('auditpurge');
   admin = await connect(td.adminUrl);
   ({ teamA: A } = await seedFull(td.adminUrl));
-  ctx = makeDb(td.adminUrl, 3); // o comando roda como evo_migrator
+  ctx = makeDb(td.adminUrl, 3, td.opsUrl); // o comando roda como evo_migrator; a linha de auditoria sai pelo evo_ops
+  audit = new AuditService(ctx.db, new AuditRepository(ctx.db), new SideTransaction(ctx.db));
 });
 afterAll(async () => {
   await ctx?.prisma.onModuleDestroy();
@@ -32,15 +38,17 @@ async function insert(daysAgo: number, n: number, label: string): Promise<void> 
   );
   void label;
 }
-const total = async () => (await admin.query('SELECT count(*)::int AS n FROM audit_log')).rows[0].n as number;
+const total = async () => (await admin.query(`SELECT count(*)::int AS n FROM audit_log WHERE action <> 'audit.purge'`)).rows[0].n as number;
+const purgeRows = async () =>
+  (await admin.query(`SELECT tenant_id, actor_kind, actor_user_id, subject_user_id, meta FROM audit_log WHERE action = 'audit.purge' ORDER BY occurred_at, id`)).rows;
 
-async function run(args: string[]): Promise<{ code: number; out: string[]; err: string[] }> {
+async function run(args: string[], db = ctx.db): Promise<{ code: number; out: string[]; err: string[] }> {
   const out: string[] = [];
   const err: string[] = [];
   const log = vi.spyOn(console, 'log').mockImplementation((m: string) => void out.push(m));
   const bad = vi.spyOn(console, 'error').mockImplementation((m: string) => void err.push(m));
   try {
-    const code = await commands.find((c) => c.name === 'audit:purge')!.run(args, { get: () => ctx.db } as never);
+    const code = await commands.find((c) => c.name === 'audit:purge')!.run(args, { get: (t: unknown) => (t === AuditService ? audit : db) } as never);
     return { code, out, err };
   } finally {
     log.mockRestore();
@@ -54,18 +62,41 @@ describe('audit:purge', () => {
     expect(commands.map((c) => c.name)).toContain('audit:purge');
   });
 
-  it('10 linhas de 2.000 dias, 5 de 1.000 e 5 de hoje: dry-run conta 10 e não muda; sem dry-run apaga 10', async () => {
+  it('10 linhas de 2.000 dias, 5 de 1.000 e 5 de hoje: sem --confirm (e com --dry-run) só conta; com --confirm apaga 10 e registra', async () => {
     await insert(2000, 10, 'velhas');
     await insert(1000, 5, 'meio');
     await insert(0, 5, 'hoje');
     const before = await total();
-    const dry = await run(['--older-than-days', '1825', '--dry-run']);
-    expect([dry.code, dry.out]).toEqual([0, ['Apagaria 10 linhas.']]);
+    const msg = 'Apagaria 10 linhas. Nada foi apagado. Para apagar, repita com --confirm.';
+    for (const args of [['--older-than-days', '1825'], ['--older-than-days', '1825', '--dry-run'], ['--older-than-days', '1825', '--confirm', '--dry-run']]) {
+      const dry = await run(args);
+      expect([args, dry.code, dry.out]).toEqual([args, 0, [msg]]);
+    }
     expect(await total()).toBe(before);
-    const real = await run(['--older-than-days', '1825']);
+    expect(await purgeRows()).toEqual([]); // contar não grava nada
+    const real = await run(['--older-than-days', '1825', '--confirm']);
     expect([real.code, real.out]).toEqual([0, ['Apagou 10 linhas.']]);
     expect(await total()).toBe(before - 10);
     expect((await admin.query(`SELECT count(*)::int AS n FROM audit_log WHERE occurred_at < now() - interval '1500 days'`)).rows[0].n).toBe(0);
+    // linha de operador, sem equipe e sem pessoa: só os dias de corte e a quantidade
+    expect(await purgeRows()).toEqual([
+      { tenant_id: null, actor_kind: 'operator', actor_user_id: null, subject_user_id: null, meta: { olderThanDays: 1825, deleted: 10 } },
+    ]);
+  });
+
+  it('sem o papel evo_ops (OPS_DATABASE_URL) --confirm para antes de apagar', async () => {
+    await insert(2000, 2, 'velhas');
+    const before = await total();
+    const purgesBefore = (await purgeRows()).length;
+    const noOps = makeDb(td.adminUrl, 2);
+    try {
+      await expect(run(['--older-than-days', '1825', '--confirm'], noOps.db)).rejects.toMatchObject({ code: 'GLOBAL_CONTEXT_UNAVAILABLE' });
+    } finally {
+      await noOps.prisma.onModuleDestroy();
+    }
+    expect(await total()).toBe(before);
+    expect((await purgeRows()).length).toBe(purgesBefore);
+    await run(['--older-than-days', '1825', '--confirm']);
   });
 
   it('valor abaixo de 1825 sai com 2, sem tocar no banco; entrada inválida também sai com 2', async () => {
@@ -78,7 +109,7 @@ describe('audit:purge', () => {
       expect([args, (await run(args)).code]).toEqual([args, 2]);
     }
     expect(await total()).toBe(before);
-    await run(['--older-than-days', '1825']);
+    await run(['--older-than-days', '1825', '--confirm']);
   });
 
   it('as linhas entre 1.825 dias e o corte de 5 anos do gatilho ficam, sem erro (ano bissexto)', async () => {
@@ -90,15 +121,16 @@ describe('audit:purge', () => {
       [A.tenantId],
     );
     const before = await total();
-    const r = await run(['--older-than-days', '1825']);
+    const r = await run(['--older-than-days', '1825', '--confirm']);
     expect([r.code, r.out]).toEqual([0, ['Apagou 0 linhas.']]);
     expect(await total()).toBe(before);
   });
 
   it('apaga em mais de um lote', async () => {
     await insert(2500, 5200, 'lotes');
-    const r = await run(['--older-than-days', '1825']);
+    const r = await run(['--older-than-days', '1825', '--confirm']);
     expect(r.out).toEqual(['Apagou 5200 linhas.']);
+    expect((await purgeRows()).at(-1).meta).toEqual({ olderThanDays: 1825, deleted: 5200 });
   });
 });
 

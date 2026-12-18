@@ -1,6 +1,7 @@
 import type { INestApplicationContext } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { parseArgs } from 'node:util';
+import { AuditService } from '../modules/audit/index.js';
 import { Db } from '../platform/db/index.js';
 import type { CliCommand } from './command.js';
 
@@ -23,8 +24,11 @@ export async function countOlder(db: Db, days: number): Promise<number> {
   return Number(r[0]!.n);
 }
 
-/** Apaga em lotes de 5.000, uma transação por lote. Só o papel evo_migrator passa pelo gatilho. */
-export async function purgeOlder(db: Db, days: number): Promise<number> {
+/**
+ * Apaga em lotes de 5.000, uma transação por lote. Só o papel evo_migrator passa pelo gatilho.
+ * `progress.deleted` acompanha o total já gravado: se um lote falha, quem chamou ainda sabe quantas linhas saíram.
+ */
+export async function purgeOlder(db: Db, days: number, progress: { deleted: number } = { deleted: 0 }): Promise<number> {
   let total = 0;
   for (;;) {
     const n = await asOperator(db, () =>
@@ -35,25 +39,38 @@ export async function purgeOlder(db: Db, days: number): Promise<number> {
           ORDER BY occurred_at LIMIT ${BATCH}::int)`,
     );
     total += n;
+    progress.deleted = total;
     if (n < BATCH) return total;
   }
 }
 
+const USAGE = 'Uso: audit:purge --older-than-days <1825 a 36500> [--confirm]';
+
+/**
+ * Sem `--confirm` (ou com `--dry-run`), só conta e imprime. Com `--confirm`, apaga e grava a ação `audit.purge`
+ * (operador, `tenant_id` nulo, papel evo_ops por `Db.globalTransaction`) com os dias de corte e a quantidade apagada.
+ * Antes de apagar, confere que a transação do operador abre: sem OPS_DATABASE_URL, nada é apagado.
+ */
 export const auditPurge: CliCommand = {
   name: 'audit:purge',
-  description: 'Apaga linhas de audit_log mais antigas que N dias (--older-than-days, mínimo 1825). Use --dry-run para só contar.',
+  description: 'Conta as linhas de audit_log mais antigas que N dias (--older-than-days, mínimo 1825). Com --confirm, apaga e registra a ação audit.purge.',
   role: 'migrator',
   async run(args: string[], app: INestApplicationContext): Promise<number> {
     let days: number;
-    let dry: boolean;
+    let confirm: boolean;
     try {
-      const { values } = parseArgs({ args, options: { 'older-than-days': { type: 'string' }, 'dry-run': { type: 'boolean' } }, allowPositionals: false, strict: true });
+      const { values } = parseArgs({
+        args,
+        options: { 'older-than-days': { type: 'string' }, confirm: { type: 'boolean' }, 'dry-run': { type: 'boolean' } },
+        allowPositionals: false,
+        strict: true,
+      });
       const raw = values['older-than-days'];
       if (raw === undefined || !/^\d+$/.test(raw)) throw new Error('uso');
       days = Number(raw);
-      dry = values['dry-run'] === true;
+      confirm = values.confirm === true && values['dry-run'] !== true;
     } catch {
-      console.error('Uso: audit:purge --older-than-days <1825 a 36500> [--dry-run]');
+      console.error(USAGE);
       return 2;
     }
     if (days < MIN_DAYS) {
@@ -65,11 +82,22 @@ export const auditPurge: CliCommand = {
       return 2;
     }
     const db = app.get(Db);
-    if (dry) {
-      console.log(`Apagaria ${await countOlder(db, days)} linhas.`);
+    if (!confirm) {
+      console.log(`Apagaria ${await countOlder(db, days)} linhas. Nada foi apagado. Para apagar, repita com --confirm.`);
       return 0;
     }
-    console.log(`Apagou ${await purgeOlder(db, days)} linhas.`);
+    const audit = app.get(AuditService);
+    await db.globalTransaction(async () => undefined); // sem o papel evo_ops não há como registrar: para antes de apagar
+    const progress = { deleted: 0 };
+    try {
+      await purgeOlder(db, days, progress);
+    } finally {
+      // grava também quando um lote falha no meio: os lotes anteriores já saíram
+      await db.globalTransaction(() =>
+        audit.record('audit.purge', { actor: { kind: 'operator' }, meta: { olderThanDays: days, deleted: progress.deleted } }),
+      );
+    }
+    console.log(`Apagou ${progress.deleted} linhas.`);
     return 0;
   },
 };
