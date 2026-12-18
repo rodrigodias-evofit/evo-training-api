@@ -8,7 +8,7 @@ Com `NODE_ENV=production`, a API confere as variáveis na partida (`src/platform
 |---|---|
 | `TRUST_PROXY` | Precisa estar escrita: `true` ou `false`. Use `true` quando a API fica atrás de um proxy reverso que grava `X-Forwarded-For`. Use `false` quando o pedido chega direto. Sem o valor escrito, a API não sobe. |
 | `WEB_SHARED_SECRET` | 32 bytes ou mais, igual na web e na API (L-81). |
-| `PHOTO_MASTER_KEY` | Base64 de exatamente 32 bytes. É a chave mestra atual das fotos e das exportações. |
+| `PHOTO_MASTER_KEY` | Base64 de exatamente 32 bytes. É a chave mestra atual das fotos, das exportações e do texto livre de saúde (migração 031). |
 | `PHOTO_LINK_SECRET` | 32 caracteres ou mais. A API deriva dele uma chave por finalidade (foto, exportação). |
 | `WEB_BASE_URL` | Precisa começar com `https://`. |
 | `PRIVACY_CONTACT_EMAIL` | E-mail do encarregado de dados. Sem ele, o módulo de privacidade não sobe. |
@@ -50,8 +50,16 @@ Passos para trocar a chave:
 2. Mova a chave atual para `PHOTO_MASTER_KEYS_OLD` com a versão dela, por exemplo `1:<chave antiga>`.
 3. Ponha a chave nova em `PHOTO_MASTER_KEY` e a versão seguinte em `PHOTO_MASTER_KEY_VERSION`, por exemplo `2`.
 4. Reinicie a API e o trabalhador. As fotos e exportações novas saem na versão nova; as antigas continuam abrindo.
-5. Rode `npm run cli -- keys:rewrap`. O comando embrulha de novo só as chaves de dado das fotos e das exportações. O conteúdo guardado não é lido nem decifrado.
+5. Rode `npm run cli -- keys:rewrap`. O comando embrulha de novo as chaves de dado das fotos e das exportações. O arquivo guardado não é lido nem decifrado. O texto livre de saúde não tem chave de dado: o comando abre cada valor com a versão gravada e cifra de novo com a versão atual, na memória da API.
 6. O comando mostra quantas linhas mudaram e sai com 1 se alguma chave não abriu. Nesse caso, confira se falta alguma versão em `PHOTO_MASTER_KEYS_OLD` e rode de novo.
 7. Só tire a chave antiga de `PHOTO_MASTER_KEYS_OLD` depois de uma rodada com 0 falha.
 
-Limite: o comando percorre só as equipes ativas. Equipe desativada fica com a versão antiga até voltar a ser ativa. Enquanto houver equipe desativada com fotos, mantenha a chave antiga no anel.
+Limite: para fotos e exportações, o comando percorre só as equipes ativas. Equipe desativada fica com a versão antiga até voltar a ser ativa. Enquanto houver equipe desativada com fotos, mantenha a chave antiga no anel. O texto de saúde é cifrado de novo em todas as equipes, ativas e desativadas.
+
+## Texto livre de saúde cifrado (migrações 031 e 032)
+
+Nenhuma variável nova. A API deriva, de cada versão de `PHOTO_MASTER_KEY` e de `PHOTO_MASTER_KEYS_OLD`, uma chave própria para o texto de saúde (HKDF-SHA256). A chave do texto nunca é a mesma das fotos. Trocar `PHOTO_MASTER_KEY` troca também a chave do texto, e `keys:rewrap` cobre o texto.
+
+Campos cifrados: `injuries.note`, `pain_alerts.note`, `workout_sessions.note`, `meals.description` e `meal_analyses.foods`. Cada valor leva a versão da chave e fica preso à tabela, à coluna, à equipe e ao id da linha: copiado para outra linha, ele não abre e a leitura falha com erro 500.
+
+Ordem num banco com dado: `prisma migrate deploy` (a 031 entra e a 032 para), `prisma migrate resolve --rolled-back 202701010032_s6_health_text_drop`, `npm run cli -- health:encrypt-backfill` (precisa sair com 0), `prisma migrate deploy` de novo. Num banco vazio, um `prisma migrate deploy` basta. O passo a passo e a volta estão em `docs/rollback.md`, seção 11.
