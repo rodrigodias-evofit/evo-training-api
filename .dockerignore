@@ -5,3 +5,9 @@ dist
 test
 scripts/__tests__
 src/generated
+.env
+.env.*
+*.pem
+*.key
+graphify-out
+coverage
