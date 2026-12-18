@@ -20,6 +20,8 @@ const prodOk = {
   PDF_SHARED_SECRET: 'x'.repeat(32),
   MAIL_DRIVER: 'smtp',
   WEB_BASE_URL: 'https://app.exemplo.test/',
+  PHOTO_MASTER_KEY: Buffer.alloc(32, 7).toString('base64'), // valor de teste montado em tempo de execução
+  PHOTO_LINK_SECRET: 'l'.repeat(32),
 };
 
 describe('config', () => {
@@ -77,6 +79,27 @@ describe('config', () => {
     expect(parseEnv(dev).VIDEO_SEARCH_BASE_URL).toBe('https://www.youtube.com/results?search_query=');
     expect(parseEnv({ ...dev, VIDEO_SEARCH_BASE_URL: '' }).VIDEO_SEARCH_BASE_URL).toBe('https://www.youtube.com/results?search_query=');
     expect(() => parseEnv({ ...dev, VIDEO_SEARCH_BASE_URL: 'http://video.exemplo.test/?q=' })).toThrow();
+  });
+  it('HIST-ET-023: chave mestra de 32 bytes em base64 e segredo do link de 32 caracteres; produção exige os dois', () => {
+    for (const k of ['PHOTO_MASTER_KEY', 'PHOTO_LINK_SECRET']) {
+      const rest: Record<string, string> = { ...prodOk };
+      delete rest[k];
+      expect(() => parseEnv(rest), k).toThrow();
+    }
+    const dev = { DATABASE_URL: 'x', AUTH_HMAC_KEY: prodOk.AUTH_HMAC_KEY };
+    expect(() => parseEnv({ ...dev, PHOTO_MASTER_KEY: Buffer.alloc(31, 1).toString('base64') })).toThrow();
+    expect(() => parseEnv({ ...dev, PHOTO_MASTER_KEY: Buffer.alloc(33, 1).toString('base64') })).toThrow();
+    expect(() => parseEnv({ ...dev, PHOTO_MASTER_KEY: 'não é base64!' })).toThrow();
+    expect(() => parseEnv({ ...dev, PHOTO_LINK_SECRET: 'curto' })).toThrow();
+    const env = parseEnv({ ...dev, PHOTO_MASTER_KEY: prodOk.PHOTO_MASTER_KEY, PHOTO_LINK_SECRET: prodOk.PHOTO_LINK_SECRET });
+    expect(Buffer.from(env.PHOTO_MASTER_KEY!, 'base64')).toHaveLength(32);
+  });
+  it('a mensagem de erro da chave mestra não traz o valor', () => {
+    const bad = Buffer.alloc(31, 9).toString('base64');
+    let text = '';
+    try { parseEnv({ DATABASE_URL: 'x', AUTH_HMAC_KEY: prodOk.AUTH_HMAC_KEY, PHOTO_MASTER_KEY: bad }); } catch (e) { text = String((e as Error).message); }
+    expect(text).toContain('PHOTO_MASTER_KEY');
+    expect(text).not.toContain(bad);
   });
   it('desenvolvimento aceita padrões', () => {
     const env = parseEnv({ DATABASE_URL: 'x', AUTH_HMAC_KEY: prodOk.AUTH_HMAC_KEY });

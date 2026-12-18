@@ -67,7 +67,8 @@ export interface ConsentWorld {
   close(): Promise<void>;
 }
 /** `as: 'athlete'` chama com o token do aluno principal (rotas só do aluno, como 86 a 88); sem `as`, com o do treinador vinculado. */
-export interface RequestSpec { method: string; path: string; body?: unknown; headers?: Record<string, string>; as?: 'athlete' | 'coach' }
+/** `kinds` (HIST-ET-023): os tipos de autorização que valem para esta chamada, quando não são os da marca da rota (rota servida por política de finalidade). */
+export interface RequestSpec { method: string; path: string; body?: unknown; headers?: Record<string, string>; as?: 'athlete' | 'coach'; kinds?: string[] }
 
 export async function createConsentWorld(label: string, poolMax = 12): Promise<ConsentWorld> {
   const td = await createTestDatabase(label);

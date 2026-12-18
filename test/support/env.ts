@@ -1,5 +1,7 @@
 // Mesmo comportamento de scripts/lib/env.mjs, para os testes. Nunca imprime valor.
+import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const root = new URL('../..', import.meta.url).pathname;
@@ -46,3 +48,9 @@ export function withDatabase(url: string, db: string): string {
 export const TEST_AUTH_HMAC_KEY = 'chave-hmac-so-para-testes-0123456789abcdef';
 process.env.AUTH_HMAC_KEY ??= TEST_AUTH_HMAC_KEY;
 export const TEST_WEB_SHARED_SECRET = 'segredo-da-web-so-para-testes-0123456789abcdef';
+
+// HIST-ET-023: chave mestra das fotos e segredo do link, aleatórios a cada execução (nunca impressos nem gravados em arquivo).
+// O armazenamento de teste vai para uma pasta temporária do processo, e não para .dev/storage.
+process.env.PHOTO_MASTER_KEY ??= randomBytes(32).toString('base64');
+process.env.PHOTO_LINK_SECRET ??= randomBytes(32).toString('hex');
+process.env.STORAGE_DIR ??= join(tmpdir(), `evo-test-storage-${process.pid}`);

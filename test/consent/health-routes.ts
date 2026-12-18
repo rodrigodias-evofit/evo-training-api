@@ -1,5 +1,6 @@
 // Uma entrada para cada rota marcada com @HealthRoute: como chamá-la (como treinador vinculado) para provar que a revogação a bloqueia.
 // Cada história com rota de saúde acrescenta a sua entrada no fim.
+import { signLink } from '../../src/platform/http/signed-link.js';
 import type { ConsentWorld, RequestSpec } from './world.js';
 
 export const healthRoutes: Record<string /* 'GET /v1/...' */, (w: ConsentWorld) => RequestSpec> = {
@@ -11,6 +12,18 @@ export const healthRoutes: Record<string /* 'GET /v1/...' */, (w: ConsentWorld) 
   'PATCH /v1/athletes/:athleteId/injuries/:injuryId': (w) => ({ method: 'PATCH', path: `/v1/athletes/${w.athleteId}/injuries/${w.athleteId}`, body: { status: 'closed' } }),
   // HIST-ET-018: alertas de dor. O alerta é o da fixture da equipe A (sem autorização concedida no seed). A rota 67 é uma lista: ver `omittingHealthRoutes`.
   'POST /v1/pain-alerts/:alertId/seen': (w) => ({ method: 'POST', path: `/v1/pain-alerts/${w.A.ids.painAlertId}/seen` }),
+  // HIST-ET-023: refeições (84, 85), envio de foto (88, sem arquivo: 400 com a autorização, 403 sem ela) e foto de refeição (89, 90).
+  // A foto é a de refeição do seed. Nas rotas 89 e 90 a política da finalidade decide: para foto de refeição valem (a) e (f), não `album` (`kinds`).
+  'GET /v1/athletes/:athleteId/meals': (w) => ({ method: 'GET', path: `/v1/athletes/${w.athleteId}/meals` }),
+  'GET /v1/athletes/:athleteId/meals/summary': (w) => ({ method: 'GET', path: `/v1/athletes/${w.athleteId}/meals/summary?date=2027-01-04` }),
+  'POST /v1/athletes/me/photos': () => ({ method: 'POST', path: '/v1/athletes/me/photos', as: 'athlete', body: { purpose: 'meal' } }),
+  'GET /v1/photos/:photoId/link': (w) => ({ method: 'GET', path: `/v1/photos/${w.A.ids.photoId}/link`, kinds: ['health', 'health_diary'] }),
+  'GET /v1/photos/:photoId/content': (w) => {
+    const exp = Math.floor(Date.now() / 1000) + 300;
+    const sig = signLink(process.env.PHOTO_LINK_SECRET!, ['photo', w.A.ids.photoId!, w.A.tenantId, w.A.coachId], exp);
+    // O objeto da foto do seed não existe: com tudo concedido a rota responde 404 (depois da checagem de acesso); sem autorização, 403.
+    return { method: 'GET', path: `/v1/photos/${w.A.ids.photoId}/content?exp=${exp}&u=${w.A.tenantId}.${w.A.coachId}&sig=${sig}`, kinds: ['health', 'health_diary'] };
+  },
 };
 
 /**
@@ -18,12 +31,6 @@ export const healthRoutes: Record<string /* 'GET /v1/...' */, (w: ConsentWorld) 
  * entrar em `healthRoutes`. Lista curta: as histórias 018, 023, 025 e 026 a esvaziam.
  */
 export const pendingHealthRoutes: Record<string, (w: ConsentWorld) => RequestSpec> = {
-  // Contrato do sprint 5. HIST-ET-023: refeições (84, 85) e fotos (88, 89, 90). A 023 move estas linhas para `healthRoutes` e acrescenta a operação `meal`.
-  'GET /v1/athletes/:athleteId/meals': (w) => ({ method: 'GET', path: `/v1/athletes/${w.athleteId}/meals` }),
-  'GET /v1/athletes/:athleteId/meals/summary': (w) => ({ method: 'GET', path: `/v1/athletes/${w.athleteId}/meals/summary?date=2027-01-04` }),
-  'POST /v1/athletes/me/photos': () => ({ method: 'POST', path: '/v1/athletes/me/photos', as: 'athlete' }),
-  'GET /v1/photos/:photoId/link': (w) => ({ method: 'GET', path: `/v1/photos/${w.athleteId}/link` }),
-  'GET /v1/photos/:photoId/content': (w) => ({ method: 'GET', path: `/v1/photos/${w.athleteId}/content?exp=1&u=${w.A.tenantId}.${w.athleteId}&sig=${'0'.repeat(64)}` }),
   // HIST-ET-024: análise de refeição (86, 87). Só o aluno chama.
   'POST /v1/athletes/me/meals/:mealId/analysis': (w) => ({
     method: 'POST', path: `/v1/athletes/me/meals/${w.athleteId}/analysis`, as: 'athlete', headers: { 'idempotency-key': '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f6086' },

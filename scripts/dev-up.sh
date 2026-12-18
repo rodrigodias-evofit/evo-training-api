@@ -15,6 +15,9 @@ fi
 for k in AUTH_HMAC_KEY WEB_SHARED_SECRET; do
   grep -q "^$k=" .dev/secrets.env || { umask 077; echo "$k=$(openssl rand -hex 32)" >> .dev/secrets.env; }
 done
+# HIST-ET-023: chave mestra das fotos (base64 de 32 bytes) e segredo do link assinado
+grep -q "^PHOTO_MASTER_KEY=" .dev/secrets.env || { umask 077; echo "PHOTO_MASTER_KEY=$(openssl rand -base64 32)" >> .dev/secrets.env; }
+grep -q "^PHOTO_LINK_SECRET=" .dev/secrets.env || { umask 077; echo "PHOTO_LINK_SECRET=$(openssl rand -hex 32)" >> .dev/secrets.env; }
 set -a; . .dev/secrets.env; set +a
 heavy docker compose -f compose.dev.yaml up -d db
 until docker compose -f compose.dev.yaml exec -T db pg_isready -U postgres -d evo_dev >/dev/null 2>&1; do sleep 1; done

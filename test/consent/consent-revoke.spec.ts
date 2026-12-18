@@ -174,7 +174,7 @@ describe('critério 9: a revogação vale já', () => {
       }
       const spec = healthRoutes[r.key]!(w);
       const call = () => api<any>(w.app, spec.method, spec.path, { token: spec.as === 'athlete' ? w.athleteToken : w.coachToken, body: spec.body, headers: spec.headers });
-      const kinds = r.kinds!;
+      const kinds = spec.kinds ?? r.kinds!;
       await w.decideAll(kinds);
       for (const kind of kinds) {
         expect((await call()).status, `${r.key} com tudo concedido`).not.toBe(403);
@@ -237,5 +237,25 @@ describe('critério 10: tratadores de revogação', () => {
     expect((await q(`SELECT count(*)::int AS n FROM audit_log WHERE subject_user_id = $1`, [s.id]))[0].n).toBe(auditBefore);
     const st = (await api<any>(w.app, 'GET', '/v1/athletes/me/consents', { token: s.token })).body.consents.find((c: any) => c.kind === 'album_coach');
     expect(st.state).toBe('granted');
+  });
+});
+
+// ---- HIST-ET-023: a operação `meal` da sincronização (rota 64 é @NoHealth; quem decide é o tratador) ----
+describe('HIST-ET-023: operação meal depois da revogação de health_diary', () => {
+  it('com (f): applied; revogada: rejected CONSENT_REQUIRED e nada gravado; apagar continua; concedida de novo: applied', async () => {
+    const { randomUUID } = await import('node:crypto');
+    const data = { eatenAt: '2027-01-04T12:00:00.000Z', kind: 'lunch', description: 'Refeição de exemplo', kcal: 500, proteinG: 20, carbsG: 60, fatG: 15, photoId: null };
+    const send = (id: string, over: Record<string, unknown> = {}) =>
+      api<any>(w.app, 'POST', '/v1/sync/batch', { token: w.athleteToken, body: { ops: [{ seq: 1, entity: 'meal', id, rev: 1, deleted: false, data, ...over }] } });
+    await w.decide('health_diary', 'granted');
+    const kept = randomUUID();
+    expect((await send(kept)).body.results[0]).toMatchObject({ result: 'applied' });
+    await w.decide('health_diary', 'revoked');
+    const id = randomUUID();
+    expect((await send(id)).body.results[0]).toMatchObject({ result: 'rejected', code: 'CONSENT_REQUIRED' });
+    expect(await q('SELECT 1 FROM meals WHERE id = $1', [id])).toHaveLength(0);
+    expect((await send(kept, { rev: 2, deleted: true, data: {} })).body.results[0]).toMatchObject({ result: 'applied', serverRev: 2 });
+    await w.decide('health_diary', 'granted');
+    expect((await send(id)).body.results[0]).toMatchObject({ result: 'applied' });
   });
 });

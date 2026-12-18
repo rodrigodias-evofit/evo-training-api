@@ -45,6 +45,9 @@ model User {
   cohortMemberships   CohortMember[]     @relation("CohortMemberAthlete")
   wodsAuthored        Wod[]              @relation("WodAuthor")
   wodResults          WodResult[]        @relation("WodResultAthlete")
+  // HIST-ET-023: foto e refeição do aluno.
+  photos              Photo[]            @relation("PhotoAthlete")
+  meals               Meal[]             @relation("MealAthlete")
 
   @@unique([tenantId, id], map: "users_tenant_id_id_uq")
   @@index([tenantId, status], map: "users_tenant_status_idx")

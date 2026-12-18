@@ -16,7 +16,7 @@ export const QUEUES = {
   'pdf.render': { concurrency: 1, retryLimit: 2, retryDelay: 15, retryBackoff: true },
   'privacy.export': { concurrency: 1, retryLimit: 1 },
   'privacy.erase': { concurrency: 1, retryLimit: 1 },
-  'media.purge': { concurrency: 1, retryLimit: 1 },
+  'media.purge': { concurrency: 1, retryLimit: 2, retryDelay: 5, retryBackoff: true }, // HIST-ET-023: 3 tentativas com espera crescente
   'ops.sweep': { concurrency: 1, retryLimit: 0, expireInSeconds: 600 },
 } as const satisfies Record<string, QueueSpec>;
 

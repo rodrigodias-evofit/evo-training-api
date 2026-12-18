@@ -50,6 +50,10 @@ export const EnvSchema = z
     MAIL_DRIVER: z.enum(['file', 'smtp']).default('file'),
     MAIL_DIR: z.string().min(1).optional(), // pasta dos .eml do driver file (padrão ./.dev/mail)
     WEB_BASE_URL: z.url().default('http://localhost:4311').transform((u) => u.replace(/\/+$/, '')), // base dos links dos e-mails
+    // HIST-ET-023: chave mestra das fotos (base64 de exatamente 32 bytes) e segredo do link assinado (pelo menos 32 caracteres).
+    // O módulo de mídia recusa a partida sem elas; produção as exige já aqui. O valor nunca aparece em registro, resposta nem erro.
+    PHOTO_MASTER_KEY: blank(z.string().refine((v) => /^[A-Za-z0-9+/]+={0,2}$/.test(v) && Buffer.from(v, 'base64').length === 32, 'PHOTO_MASTER_KEY precisa ser base64 de 32 bytes').optional()),
+    PHOTO_LINK_SECRET: blank(z.string().min(32, 'PHOTO_LINK_SECRET precisa de pelo menos 32 caracteres').optional()),
   })
   .superRefine((env, ctx) => {
     if (env.AI_PROVIDER === 'openrouter') {
@@ -64,6 +68,9 @@ export const EnvSchema = z
     if (env.PDF_DRIVER === 'http' && !env.PDF_SHARED_SECRET) ctx.addIssue({ code: 'custom', message: 'PDF_SHARED_SECRET é obrigatória com PDF_DRIVER=http', path: ['PDF_SHARED_SECRET'] });
     if (env.NODE_ENV !== 'production') return;
     if (!env.WEB_SHARED_SECRET) ctx.addIssue({ code: 'custom', message: 'WEB_SHARED_SECRET é obrigatório em produção', path: ['WEB_SHARED_SECRET'] });
+    for (const name of ['PHOTO_MASTER_KEY', 'PHOTO_LINK_SECRET'] as const) {
+      if (!env[name]) ctx.addIssue({ code: 'custom', message: `${name} é obrigatória em produção`, path: [name] });
+    }
     const bad: Array<[string, boolean]> = [
       ['COOKIE_SECURE=false', env.COOKIE_SECURE === 'false'],
       ['AI_PROVIDER=fake', env.AI_PROVIDER === 'fake'],

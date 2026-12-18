@@ -1,0 +1,26 @@
+// HIST-ET-023. Refeição do aluno (dado de saúde, L-3). O id vem do aparelho pela operação `meal` da sincronização.
+model Meal {
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  clientRev   Int       @default(1) @map("client_rev")
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(3)
+  receivedAt  DateTime  @default(now()) @map("received_at") @db.Timestamptz(3)
+  athleteId   String    @map("athlete_id") @db.Uuid
+  eatenAt     DateTime  @map("eaten_at") @db.Timestamptz(3)
+  kind        String
+  description String    @db.VarChar(500)
+  kcal        Int?
+  proteinG    Decimal?  @map("protein_g") @db.Decimal(5, 1)
+  carbsG      Decimal?  @map("carbs_g") @db.Decimal(5, 1)
+  fatG        Decimal?  @map("fat_g") @db.Decimal(5, 1)
+  confirmed   Boolean   @default(true)
+  source      String    @default("manual")
+  photoId     String?   @map("photo_id") @db.Uuid
+  athlete     User      @relation("MealAthlete", fields: [tenantId, athleteId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  photo       Photo?    @relation(fields: [tenantId, photoId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenantId, id])
+  @@index([athleteId, eatenAt(sort: Desc)], map: "meals_athlete_eaten")
+  @@map("meals")
+}
