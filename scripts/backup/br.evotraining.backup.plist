@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Modelo do agendamento diário da cópia de segurança (launchd do macOS). Este arquivo não tem segredo.
+  Não instale este modelo direto: troque __REPO__ e __HOME__ como diz docs/backup.md (passo 3).
+  As senhas ficam no Chaveiro do macOS. Nunca escreva senha ou endereço de banco neste arquivo.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>br.evotraining.backup</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>__REPO__/scripts/backup/backup.sh</string>
+  </array>
+  <!-- Todo dia às 03:00. Se o Mac estiver dormindo nessa hora, o macOS roda a cópia quando ele acordar. -->
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>3</integer>
+    <key>Minute</key>
+    <integer>0</integer>
+  </dict>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>__HOME__/.local/bin:__HOME__/.docker/bin:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>__HOME__/Library/Logs/evo-training-backup.log</string>
+  <key>StandardErrorPath</key>
+  <string>__HOME__/Library/Logs/evo-training-backup.log</string>
+  <key>RunAtLoad</key>
+  <false/>
+  <key>ProcessType</key>
+  <string>Background</string>
+</dict>
+</plist>

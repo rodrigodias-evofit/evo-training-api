@@ -26,7 +26,7 @@ A API envia chave, senha ou corpo assinado para estes endereços. Em produção,
 |---|---|
 | `AI_BASE_URL` | Precisa ser `https` com o host `openrouter.ai`, sem usuário nem senha no endereço. A chave da IA vai no cabeçalho de todo pedido para esse destino. O padrão `https://openrouter.ai/api/v1` já cumpre a regra. |
 | `S3_ENDPOINT` | Opcional. Quando definida, precisa ser `https`. Sem ela, a API usa o endereço padrão do S3 da região. |
-| `PDF_BASE_URL` | Precisa ser `https`. A API aceita `http` só em dois casos: nome de serviço interno sem ponto (por exemplo `http://pdf:4312`, na rede interna dos contêineres) ou o próprio computador (`localhost`, `127.0.0.1`, `[::1]`). Endereço `http` com ponto no nome ou IP de outra máquina derruba a partida. |
+| `PDF_BASE_URL` | Precisa ser `https`. A API aceita `http` só em dois casos: nome de serviço interno sem ponto (por exemplo `http://pdf:4312`, na rede interna dos contêineres) ou o próprio computador (`localhost`, `127.0.0.1`, `[::1]`). Endereço `http` com ponto no nome ou IP de outra máquina derruba a partida. Em produção, use `http://pdf:4312` pela rede interna sem saída para a internet (`docs/rede-pdf.md` e `deploy/compose.prod.example.yaml`). |
 
 | `DATABASE_URL`, `OPS_DATABASE_URL` | Precisam de `sslmode=require`, `sslmode=verify-ca` ou `sslmode=verify-full`. A API aceita a URL sem TLS só quando o host é interno: nome de serviço sem ponto (por exemplo `db`) ou o próprio computador (`localhost`, `127.0.0.1`, `[::1]`). `OPS_DATABASE_URL` só é conferida quando definida. O comando `migrator` copia `MIGRATION_DATABASE_URL` em `DATABASE_URL`, então a mesma regra vale para ela. |
 

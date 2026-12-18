@@ -1,0 +1,54 @@
+# Exemplo de produção: só a ligação entre a API, o trabalhador e o serviço de PDF. Guia: docs/rede-pdf.md.
+# Este arquivo não sobe o sistema inteiro. Faltam o banco, o proxy reverso e as outras variáveis da API
+# (docs/producao-variaveis.md). Elas entram pelo painel do servidor ou por um arquivo de variáveis fora do repositório.
+# Nenhum segredo fica aqui: os valores vêm do ambiente de quem roda o `docker compose`.
+name: evo-training
+
+services:
+  api:
+    image: ${EVO_API_IMAGE:?defina EVO_API_IMAGE (imagem da API presa pelo digest)}
+    environment:
+      NODE_ENV: production
+      EVO_ROLE: api
+      PDF_DRIVER: http
+      # http só vale aqui porque `pdf` é nome de serviço interno, sem ponto (regra de src/platform/config/config.schema.ts).
+      PDF_BASE_URL: http://pdf:4312
+      PDF_SHARED_SECRET: ${PDF_SHARED_SECRET:?defina PDF_SHARED_SECRET (32 bytes ou mais, igual no pdf)}
+    # Com EVO_ROLE=api a API só enfileira o trabalho `pdf.render`; quem chama o PDF é o trabalhador.
+    # Por isso a API fica fora de `pdf-interna`. Com EVO_ROLE=all, ponha a API também em `pdf-interna`.
+    # A configuração de produção exige PDF_DRIVER=http e PDF_SHARED_SECRET mesmo assim.
+    networks: [saida]
+
+  worker:
+    image: ${EVO_API_IMAGE:?defina EVO_API_IMAGE (imagem da API presa pelo digest)}
+    environment:
+      NODE_ENV: production
+      EVO_ROLE: worker
+      PDF_DRIVER: http
+      PDF_BASE_URL: http://pdf:4312
+      PDF_SHARED_SECRET: ${PDF_SHARED_SECRET:?defina PDF_SHARED_SECRET (32 bytes ou mais, igual no pdf)}
+    # `saida` leva ao banco, ao armazenamento e à IA. `pdf-interna` leva só ao serviço de PDF.
+    networks: [saida, pdf-interna]
+
+  pdf:
+    image: ${EVO_PDF_IMAGE:?defina EVO_PDF_IMAGE (imagem do serviço de PDF presa pelo digest)}
+    environment:
+      PDF_SHARED_SECRET: ${PDF_SHARED_SECRET:?defina PDF_SHARED_SECRET (32 bytes ou mais, igual na api)}
+    # Só a rede interna: o PDF não sai para a internet e ninguém de fora chega nele. Sem `ports:` de propósito.
+    networks: [pdf-interna]
+    read_only: true
+    # Única pasta gravável: o cache de fontes (XDG_CACHE_HOME=/tmp/.cache na imagem).
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    mem_limit: 768m
+    memswap_limit: 768m
+    pids_limit: 128
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+networks:
+  # internal: true tira a rota para fora. Os contêineres desta rede só falam entre si.
+  pdf-interna:
+    internal: true
+  saida: {}
