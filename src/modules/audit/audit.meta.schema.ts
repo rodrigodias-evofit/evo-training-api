@@ -13,7 +13,8 @@ export const auditMetaSchemas: Record<AuditAction, z.ZodType> = {
   'user.role_change': z.object({ isAdmin: z.boolean(), isCoach: z.boolean(), prevIsAdmin: z.boolean(), prevIsCoach: z.boolean() }).strict(),
   'user.disable': z.object({ to: z.enum(['disabled', 'active']) }).strict(), // reativar também usa esta ação
   'link.change': z.object({ fromCoachId: id.nullable(), toCoachId: id }).strict(),
-  'invite.create': z.object({ roles, resend: z.boolean() }).strict(),
+  // adultConfirmed: só no convite de aluno com a confirmação de 18 anos ou mais (quem = actor_id, quando = occurred_at).
+  'invite.create': z.object({ roles, resend: z.boolean(), adultConfirmed: z.literal(true).optional() }).strict(),
   'invite.accept': z.object({ roles }).strict(),
   'week.approve': z.object({ versionNo: z.number().int() }).strict(),
   'week.change_decision': z.object({ decision: z.enum(['confirmed', 'reverted']), count: z.number().int() }).strict(),

@@ -10,6 +10,8 @@ export interface InviteRow {
   is_athlete: boolean;
   coach_id: string | null;
   created_by: string | null;
+  adult_confirmed_by: string | null; // convite de aluno: quem confirmou 18 anos ou mais
+  adult_confirmed_at: Date | null;
   created_at: Date;
   expires_at: Date;
   used_at: Date | null;
@@ -71,12 +73,24 @@ export class InviteRepository {
     return Math.max(0, r[0]?.wait ?? 0);
   }
 
-  async insert(i: { email: string; roles: InviteRoles; coachId: string | null; tokenHash: Buffer; createdBy: string | null }): Promise<InviteRow> {
+  /** `adultConfirmation.at` nulo: grava now(). */
+  async insert(i: {
+    email: string;
+    roles: InviteRoles;
+    coachId: string | null;
+    tokenHash: Buffer;
+    createdBy: string | null;
+    adultConfirmation?: { by: string; at: Date | null } | null;
+  }): Promise<InviteRow> {
+    const adultBy = i.adultConfirmation?.by ?? null;
+    const adultAt = i.adultConfirmation?.at ?? null;
     const r = await this.db.client().$queryRaw<InviteRow[]>`
-      INSERT INTO invites (tenant_id, email, is_admin, is_coach, is_athlete, coach_id, token_hash, expires_at, created_by)
+      INSERT INTO invites (tenant_id, email, is_admin, is_coach, is_athlete, coach_id, token_hash, expires_at, created_by,
+                           adult_confirmed_by, adult_confirmed_at)
       VALUES (app_tenant_id(), ${i.email}, ${i.roles.admin}, ${i.roles.coach}, ${i.roles.athlete}, ${i.coachId}::uuid, ${i.tokenHash},
-              now() + make_interval(hours => 72), ${i.createdBy}::uuid)
-      RETURNING id, email, is_admin, is_coach, is_athlete, coach_id, created_by, created_at, expires_at, used_at, revoked_at,
+              now() + make_interval(hours => 72), ${i.createdBy}::uuid,
+              ${adultBy}::uuid, CASE WHEN ${adultBy}::uuid IS NULL THEN NULL ELSE COALESCE(${adultAt}::timestamptz, now()) END)
+      RETURNING id, email, is_admin, is_coach, is_athlete, coach_id, created_by, adult_confirmed_by, adult_confirmed_at, created_at, expires_at, used_at, revoked_at,
               CASE WHEN used_at IS NOT NULL THEN 'used' WHEN revoked_at IS NOT NULL THEN 'revoked'
               WHEN expires_at <= now() THEN 'expired' ELSE 'open' END AS state`;
     return r[0]!;
@@ -98,12 +112,12 @@ export class InviteRepository {
   async byId(id: string, forUpdate = false): Promise<InviteRow | null> {
     const r = forUpdate
       ? await this.db.client().$queryRaw<InviteRow[]>`
-          SELECT id, email, is_admin, is_coach, is_athlete, coach_id, created_by, created_at, expires_at, used_at, revoked_at,
+          SELECT id, email, is_admin, is_coach, is_athlete, coach_id, created_by, adult_confirmed_by, adult_confirmed_at, created_at, expires_at, used_at, revoked_at,
               CASE WHEN used_at IS NOT NULL THEN 'used' WHEN revoked_at IS NOT NULL THEN 'revoked'
               WHEN expires_at <= now() THEN 'expired' ELSE 'open' END AS state
           FROM invites WHERE id = ${id}::uuid FOR UPDATE`
       : await this.db.client().$queryRaw<InviteRow[]>`
-          SELECT id, email, is_admin, is_coach, is_athlete, coach_id, created_by, created_at, expires_at, used_at, revoked_at,
+          SELECT id, email, is_admin, is_coach, is_athlete, coach_id, created_by, adult_confirmed_by, adult_confirmed_at, created_at, expires_at, used_at, revoked_at,
               CASE WHEN used_at IS NOT NULL THEN 'used' WHEN revoked_at IS NOT NULL THEN 'revoked'
               WHEN expires_at <= now() THEN 'expired' ELSE 'open' END AS state
           FROM invites WHERE id = ${id}::uuid`;
@@ -114,12 +128,12 @@ export class InviteRepository {
   async byTokenHash(hash: Buffer, forUpdate = false): Promise<InviteRow | null> {
     const r = forUpdate
       ? await this.db.client().$queryRaw<InviteRow[]>`
-          SELECT id, email, is_admin, is_coach, is_athlete, coach_id, created_by, created_at, expires_at, used_at, revoked_at,
+          SELECT id, email, is_admin, is_coach, is_athlete, coach_id, created_by, adult_confirmed_by, adult_confirmed_at, created_at, expires_at, used_at, revoked_at,
               CASE WHEN used_at IS NOT NULL THEN 'used' WHEN revoked_at IS NOT NULL THEN 'revoked'
               WHEN expires_at <= now() THEN 'expired' ELSE 'open' END AS state
           FROM invites WHERE token_hash = ${hash} FOR UPDATE`
       : await this.db.client().$queryRaw<InviteRow[]>`
-          SELECT id, email, is_admin, is_coach, is_athlete, coach_id, created_by, created_at, expires_at, used_at, revoked_at,
+          SELECT id, email, is_admin, is_coach, is_athlete, coach_id, created_by, adult_confirmed_by, adult_confirmed_at, created_at, expires_at, used_at, revoked_at,
               CASE WHEN used_at IS NOT NULL THEN 'used' WHEN revoked_at IS NOT NULL THEN 'revoked'
               WHEN expires_at <= now() THEN 'expired' ELSE 'open' END AS state
           FROM invites WHERE token_hash = ${hash}`;
@@ -137,7 +151,7 @@ export class InviteRepository {
   async list(state: InviteState | undefined, cursor: { at: string; id: string } | null, limit: number): Promise<InviteRow[]> {
     return this.db.client().$queryRaw<InviteRow[]>`
       SELECT * FROM (
-        SELECT id, email, is_admin, is_coach, is_athlete, coach_id, created_by, created_at, expires_at, used_at, revoked_at,
+        SELECT id, email, is_admin, is_coach, is_athlete, coach_id, created_by, adult_confirmed_by, adult_confirmed_at, created_at, expires_at, used_at, revoked_at,
               CASE WHEN used_at IS NOT NULL THEN 'used' WHEN revoked_at IS NOT NULL THEN 'revoked'
               WHEN expires_at <= now() THEN 'expired' ELSE 'open' END AS state
         FROM invites) i

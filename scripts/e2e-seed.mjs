@@ -116,6 +116,7 @@ async function ensureUser(admin, who, roles, coachId, birthDate) {
   if (!pending) {
     const body = { email: who.email, roles };
     if (coachId) body.coachId = coachId;
+    if (roles.athlete) body.adultConfirmed = true; // quem convida confirma que o aluno tem 18 anos ou mais
     must(await call('POST', '/v1/team/invites', body, { token: admin, idem: true }), 201, `convidar ${who.email}`);
   }
   return (await accept(who.email, who.name, birthDate)).user;

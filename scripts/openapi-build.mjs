@@ -608,7 +608,9 @@ const doc = {
       post: {
         operationId: 'createInvite',
         summary: 'Convidar administrador, treinador ou aluno (envia o e-mail; a resposta nunca traz o token)',
-        description: 'Criar e reenviar somam no teto de 50 convites por equipe em 24 horas (429 INVITE_LIMIT_REACHED).',
+        description:
+          'Criar e reenviar somam no teto de 50 convites por equipe em 24 horas (429 INVITE_LIMIT_REACHED). ' +
+          'Convite de aluno exige adultConfirmed: true (quem convida confirma que a pessoa tem 18 anos ou mais); a API grava quem confirmou e quando.',
         security: bearer,
         ...admin,
         parameters: [idempotencyKey],
@@ -619,7 +621,9 @@ const doc = {
           ...authed,
           ...forbidden,
           409: errorResponse('EMAIL_IN_USE (o e-mail já existe em alguma equipe), CONFLICT (já existe convite aberto para o e-mail; use reenviar) ou IDEMPOTENCY_IN_PROGRESS (a mesma chave ainda está em execução)'),
-          422: idempotent422('ROLE_INVALID (combinação de papéis ou coachId inválido), '),
+          422: idempotent422(
+            'ROLE_INVALID (combinação de papéis ou coachId inválido), VALIDATION_FAILED com details [{ path: "adultConfirmed", code: "adult_confirmation_required" }] (convite de aluno sem adultConfirmed: true), ',
+          ),
           502: errorResponse('MAIL_FAILED (o convite ficou gravado; reenvie)'),
           ...common,
           429: errorResponse('INVITE_LIMIT_REACHED (a equipe criou ou reenviou 50 convites nas últimas 24 horas; nada foi gravado) ou RATE_LIMITED; retryAfterSec e Retry-After dizem quando tentar de novo', true),
@@ -640,7 +644,8 @@ const doc = {
         summary: 'Reenviar convite: revoga o aberto e cria outro',
         description:
           'O primeiro reenvio sai na hora (por exemplo, depois de MAIL_FAILED). Reenviar de novo o convite do mesmo e-mail exige 60 segundos desde o último reenvio (429 INVITE_RESEND_TOO_SOON). ' +
-          'Criar e reenviar somam no teto de 50 convites por equipe em 24 horas (429 INVITE_LIMIT_REACHED).',
+          'Criar e reenviar somam no teto de 50 convites por equipe em 24 horas (429 INVITE_LIMIT_REACHED). ' +
+          'O reenvio não pede de novo a confirmação de 18 anos ou mais: o novo convite copia quem confirmou e quando.',
         security: bearer,
         ...admin,
         parameters: [pathParam('inviteId'), idempotencyKey],
@@ -651,7 +656,9 @@ const doc = {
           ...forbidden,
           ...notFound('convite'),
           409: errorResponse('CONFLICT (convite já usado) ou IDEMPOTENCY_IN_PROGRESS (a mesma chave ainda está em execução)'),
-          422: idempotent422(''),
+          422: idempotent422(
+            'VALIDATION_FAILED com details [{ path: "adultConfirmed", code: "adult_confirmation_required" }] (convite de aluno criado antes da confirmação de idade; revogue e crie outro), ',
+          ),
           502: errorResponse('MAIL_FAILED (o novo convite ficou gravado; reenvie)'),
           ...common,
           429: errorResponse('INVITE_RESEND_TOO_SOON (menos de 60 segundos desde o último reenvio do convite deste e-mail), INVITE_LIMIT_REACHED (50 convites da equipe nas últimas 24 horas) ou RATE_LIMITED; nada foi gravado; retryAfterSec e Retry-After dizem quando tentar de novo', true),
@@ -2516,6 +2523,7 @@ const doc = {
         email: { type: 'string', minLength: 1, maxLength: 254 },
         roles: ref('Roles'),
         coachId: uuid,
+        adultConfirmed: desc({ type: 'boolean' }, 'Só no convite de aluno, e obrigatório: true confirma que a pessoa tem 18 anos ou mais. Sem ele, 422 VALIDATION_FAILED (adult_confirmation_required).'),
       }),
       InviteItem: obj(['id', 'email', 'roles', 'coachId', 'state', 'createdAt', 'expiresAt', 'usedAt', 'revokedAt'], {
         id: uuid,
