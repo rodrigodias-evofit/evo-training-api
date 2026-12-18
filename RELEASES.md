@@ -1,5 +1,26 @@
 # Versões
 
+## v0.7.1 | 18/12/2026 | Correções da auditoria de segurança
+
+**Entrou**
+- Apagamento da conta: as escritas do aluno, no aplicativo e em lote, travam o usuário ativo, e a passada final repete as fases de saúde e do resto. Um lote atrasado não grava mais dado de saúde depois do apagamento.
+- PDF: o PDF usa o treinador do vínculo ativo de hoje. A aprovação recusa aluno desativado. A publicação do WOD confere a turma de novo. O PDF que sobra de um apagamento sai do armazenamento.
+- Limites: teto de fotos por aluno (álbum 200, refeição 2000), um CSV da auditoria por equipe de cada vez e 10 por hora por administrador, 60 s entre reenvios de convite e 50 convites por equipe em 24 h.
+- O aluno não recebe mais o id dos colegas no quadro do WOD. Revogar várias vezes a mesma autorização não grava linha nova.
+- IA: limites do rascunho iguais aos da semana, o nome do exercício segue uma regra única, cada tentativa de custo desconhecido cobra uma reserva e o provedor não troca de modelo sozinho.
+- Produção: a configuração exige https e `sslmode` seguro no banco, as respostas externas têm tamanho máximo, o `/readyz` guarda o resultado por 2 s e as negações iguais de autorização ficam agrupadas por 60 s.
+- Operação: o rollback exige o banco alvo e aprovação para host remoto, e `audit:purge` só apaga com `--confirm`, registrando `audit.purge`. O procedimento de incidente traz os comandos certos e a ordem de troca de segredos. Também há `SECURITY.md`, `docs/producao-papeis.md` e procura de segredos no histórico.
+- Cadeia de suprimentos: scripts de instalação desligados, imagens fixadas por digest, Dependabot e CODEOWNERS.
+- Migração `202701010028_s6_sweep_tenants`: as varreduras de privacidade rodam também em equipe suspensa. A migração não apaga dado.
+
+**Testes:** 1346 testes rápidos e a verificação com banco passaram. O ensaio de ida e volta das migrações também passou. A auditoria fechou com 113 achados: 84 corrigidos, 18 aceitos, 11 que dependem do dono e nenhum aberto. Não houve achado crítico. A linha de base está em `docs/audit/AUDIT_BASELINE.json`.
+
+**Sem teste ou com limite conhecido**
+- O texto livre de saúde não tem cifra na aplicação. Cifrar exige migrar dado de saúde, e essa migração depende da aprovação do dono.
+- Os limites novos são constantes no código.
+
+**Como voltar:** `node scripts/migrate-down.mjs v0.7.0 --target-db <banco>` tira só a função `gate_sweep_tenants()`. Depois, coloque a imagem da v0.7.0.
+
 ## v0.7.0 | 18/12/2026 | Sprint 6, evolução, direitos do titular e fechamento
 
 **Entrou**
