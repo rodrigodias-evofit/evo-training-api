@@ -53,7 +53,7 @@ const pageParams = [
   queryParam('limit', { type: 'integer', minimum: 1, maximum: 100, default: 50 }),
 ];
 
-const auditActions = ['auth.login', 'auth.login_failed', 'auth.logout', 'auth.password_reset', 'user.role_change', 'user.disable', 'link.change', 'invite.create', 'invite.accept', 'week.approve', 'week.change_decision', 'consent.grant', 'consent.decline', 'consent.revoke', 'access.health_read', 'access.photo_view', 'export.request', 'export.download', 'account.erase', 'flag.change', 'authz.denied', 'ai.call', 'team.update']; // src/modules/audit/audit.actions.ts; o teste de contrato confere
+const auditActions = ['auth.login', 'auth.login_failed', 'auth.logout', 'auth.password_reset', 'user.role_change', 'user.disable', 'link.change', 'invite.create', 'invite.accept', 'week.approve', 'week.change_decision', 'consent.grant', 'consent.decline', 'consent.revoke', 'access.health_read', 'access.photo_view', 'export.request', 'export.download', 'account.erase', 'flag.change', 'authz.denied', 'ai.call', 'team.update', 'audit.export']; // src/modules/audit/audit.actions.ts; o teste de contrato confere
 const consentKinds = ['health', 'health_diary', 'meal_ai', 'album', 'album_coach', 'bodyfat'];
 
 // ---- HIST-ET-009, 010 e 011 ------------------------------------------------

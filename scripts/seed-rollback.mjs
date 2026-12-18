@@ -101,8 +101,22 @@ async function audit(c, t) {
   }
 }
 
+/** Existe a tabela? O banco pode estar numa etiqueta anterior à que a criou (rollback-check desce até a etiqueta atual antes da semente). */
+const hasTable = async (c, name) => (await c.query('SELECT to_regclass($1) IS NOT NULL AS ok', [`public.${name}`])).rows[0].ok;
+
+/** HIST-ET-025 (v0.7.0): 3 medidas por aluno. Some na descida para a v0.6.0. */
+async function evolution(c, t) {
+  if (!(await hasTable(c, 'body_measurements'))) return;
+  for (const [day, kg] of [['2027-03-01', 80.5], ['2027-03-08', 79.8], ['2027-03-15', 79.1]]) {
+    await c.query(
+      'INSERT INTO body_measurements (id, tenant_id, athlete_id, measured_on, weight_kg, waist_cm) VALUES ($1, $2, $3, $4, $5, 88.0)',
+      [randomUUID(), t.tenantId, t.athlete, day, kg],
+    );
+  }
+}
+
 /** Cada história acrescenta um passo aqui, no fim. */
-export const steps = [identity, profile, ai, week, pdf, training, audit];
+export const steps = [identity, profile, ai, week, pdf, training, audit, evolution];
 
 const team = (name, suffix) => ({ name, suffix, tenantId: randomUUID(), admin: randomUUID(), coach: randomUUID(), athlete: randomUUID() });
 

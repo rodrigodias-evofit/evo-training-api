@@ -8,7 +8,7 @@ Qualquer evento que exponha, perca, altere ou permita acesso indevido a dados pe
 
 ## 2. Primeiros passos (as primeiras horas)
 1. Quem percebe avisa a pessoa de plantão (contato no final) e anota hora, o que viu e como viu.
-2. Conter: revogar sessões (`node scripts/cli.mjs sessions:revoke --team <id>`), desligar a chave do recurso envolvido (`flag:set <chave> off`), trocar a chave exposta (segredos de ambiente), isolar o servidor se preciso.
+2. Conter: revogar as sessões da conta envolvida (o administrador marca o usuário como desativado na tela da equipe, rota 6, e isso revoga todas as sessões dele na requisição seguinte), desligar a chave do recurso envolvido (`npm run cli -- flag:set <chave> off`), trocar a chave exposta (segredos de ambiente), isolar o servidor se preciso.
 3. Preservar: copie os registros e a trilha de auditoria do período; não apague nada. Anote quem teve acesso.
 4. Avaliar: quais dados, de quantas pessoas, de que tipo (dado de saúde e foto são sensíveis), se há risco ou dano relevante.
 

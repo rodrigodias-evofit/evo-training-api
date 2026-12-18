@@ -1,0 +1,105 @@
+// HIST-ET-028, critérios 10, 12 e 15: documentos de saída da versão v0.7.0.
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const root = new URL('..', import.meta.url).pathname;
+const read = (rel: string) => readFileSync(join(root, rel), 'utf8');
+
+describe('docs/rollback.md (critério 10)', () => {
+  const doc = read('docs/rollback.md');
+  const sections = [...doc.matchAll(/^## (\d+)\. (.+)$/gm)].map((m) => [Number(m[1]), m[2]!] as const);
+
+  it('tem as 9 seções, na ordem da história', () => {
+    expect(sections.map(([n]) => n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(sections.map(([, t]) => t)).toEqual([
+      'Quando voltar', 'Cópia de segurança antes de qualquer descida', 'Descer o banco', 'O que NÃO volta', 'Voltar o código',
+      'Conferir', 'O que dizer ao aluno', 'Aprovação do dono', 'Reaplicar apagamentos depois de restaurar um backup',
+    ]);
+  });
+
+  const body = (n: number) => doc.split(/^## \d+\. .+$/m)[n] ?? '';
+  it('cada seção traz o comando ou a regra que a história pede', () => {
+    expect(body(2)).toMatch(/pg_dump/);
+    expect(body(2)).toMatch(/STORAGE_DIR/);
+    expect(body(3)).toContain('node scripts/migrate-down.mjs v0.6.0 --confirm-data-loss');
+    for (const t of ['body_measurements', 'export_requests', 'deletion_requests']) expect(body(3)).toContain(t);
+    expect(body(4)).toContain('<tenant>/exports/');
+    expect(body(4)).toMatch(/storage:prune/);
+    expect(body(5)).toContain('v0.6.0');
+    expect(body(6)).toContain('scripts/verificar --full');
+    expect(body(6)).toContain('GET /readyz');
+    expect(body(7)).toMatch(/Evolução/);
+    expect(body(7)).toMatch(/Privacidade/);
+    expect(body(8)).toMatch(/aprovação do dono/i);
+    expect(body(9)).toContain('node scripts/reapply-erasures.mjs --export-ledger apagamentos.json');
+    expect(body(9)).toContain('node scripts/reapply-erasures.mjs --ledger apagamentos.json');
+    expect(body(9)).toContain('--confirm');
+    expect(body(9)).toMatch(/Antes de restaurar/i);
+  });
+});
+
+describe('docs/a11y-checklist.md (critério 12)', () => {
+  const doc = read('docs/a11y-checklist.md');
+
+  it('tem a estrutura da história', () => {
+    expect(doc.startsWith('# Lista de verificação de acessibilidade (v0.7.0)\n')).toBe(true);
+    for (const h of ['## Verificações automáticas (prova: o teste indicado)', '## Quatro fluxos a testar com pessoa (leitor de tela e aparelho físico)', '## Problemas encontrados', '## Declaração']) {
+      expect(doc).toContain(h);
+    }
+    expect(doc).toContain('O sistema não declara conformidade total.');
+  });
+
+  it('os 4 fluxos ficam "pendente de pessoa" nas colunas de leitor de tela', () => {
+    const flows = doc.split('\n').filter((l) => /^\| [1-4]\. /.test(l));
+    expect(flows).toHaveLength(4);
+    for (const l of flows) {
+      const cells = l.split('|').slice(1, -1).map((c) => c.trim());
+      expect(cells[2], l).toBe('pendente de pessoa'); // iOS VoiceOver
+      expect(['pendente de pessoa', 'não se aplica']).toContain(cells[3]); // TalkBack (o fluxo 3 é só web)
+      expect(cells[2]).not.toMatch(/feito/);
+    }
+  });
+
+  it('nenhuma linha está marcada "feito" sem a prova do teste citado', () => {
+    for (const l of doc.split('\n').filter((x) => x.includes('feito pelo agente') && x.startsWith('| '))) {
+      const cells = l.split('|').slice(1, -1).map((c) => c.trim());
+      expect(cells[1], l).toMatch(/\.spec\.|script/);
+    }
+  });
+});
+
+describe('nenhum documento afirma acessibilidade total (critério 12)', () => {
+  it('"totalmente acessível" e "conforme" sem a lista não aparecem em docs/', () => {
+    const files: string[] = [];
+    const walk = (d: string) => {
+      for (const n of readdirSync(d)) {
+        const p = join(d, n);
+        if (statSync(p).isDirectory()) walk(p);
+        else if (/\.md$/.test(n)) files.push(p);
+      }
+    };
+    walk(join(root, 'docs'));
+    files.push(join(root, 'README.md'));
+    for (const f of files) {
+      const t = readFileSync(f, 'utf8').toLowerCase();
+      expect(t, f).not.toContain('totalmente acessível');
+      expect(t, f).not.toMatch(/conforme (a|à|com a) (wcag|norma de acessibilidade)/);
+    }
+  });
+});
+
+describe('docs/incidente.md (porta de saída G-7)', () => {
+  const doc = read('docs/incidente.md');
+  it('traz o prazo de 3 dias úteis, a guarda de 5 anos e manda conferir no Diário Oficial', () => {
+    expect(doc).toContain('3 dias úteis');
+    expect(doc).toContain('5 anos');
+    expect(doc).toContain('Conferir o prazo');
+    expect(doc).toContain('Diário Oficial');
+    expect([...doc.matchAll(/^## \d\. /gm)]).toHaveLength(8);
+  });
+});
+
+describe('docs/release-v0.7.0.md (critérios 14 e 15)', () => {
+  it.todo('tem as seções "Não feito" e "Decisões do dono" e "produção e lojas: só com aprovação do dono" (a líder escreve no fechamento)');
+});

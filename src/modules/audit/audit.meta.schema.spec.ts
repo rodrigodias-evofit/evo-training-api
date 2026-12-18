@@ -28,11 +28,12 @@ const valid: Record<AuditAction, Record<string, unknown>> = {
   'authz.denied': { rule: 'roles', method: 'GET', route: '/v1/x' },
   'ai.call': { kind: 'week', status: 'ok', costMicro: 10, model: 'm' },
   'team.update': { fields: ['name'] },
+  'audit.export': { from: '2027-01-01', to: '2027-01-31', actorId: ID, action: 'access.health_read' },
 };
 
 describe('esquemas de meta da auditoria', () => {
-  it('são 23 ações e todas têm esquema e um caso válido', () => {
-    expect(AUDIT_ACTIONS).toHaveLength(23);
+  it('são 24 ações e todas têm esquema e um caso válido', () => {
+    expect(AUDIT_ACTIONS).toHaveLength(24);
     expect(Object.keys(auditMetaSchemas).sort()).toEqual([...AUDIT_ACTIONS].sort());
     expect(Object.keys(valid).sort()).toEqual([...AUDIT_ACTIONS].sort());
   });
