@@ -152,7 +152,7 @@ describe('critério 9: a revogação vale já', () => {
       const pending = r.key in pendingHealthRoutes;
       if (pending) {
         const spec = pendingHealthRoutes[r.key]!(w);
-        const res = await api<any>(w.app, spec.method, spec.path, { token: w.coachToken, body: spec.body });
+        const res = await api<any>(w.app, spec.method, spec.path, { token: spec.as === 'athlete' ? w.athleteToken : w.coachToken, body: spec.body, headers: spec.headers });
         expect([res.status, res.body.error.code], `${r.key} deixou de responder 501: mova a entrada para healthRoutes`).toEqual([501, 'NOT_IMPLEMENTED']);
         continue;
       }
@@ -173,7 +173,7 @@ describe('critério 9: a revogação vale já', () => {
         continue;
       }
       const spec = healthRoutes[r.key]!(w);
-      const call = () => api<any>(w.app, spec.method, spec.path, { token: w.coachToken, body: spec.body, headers: spec.headers });
+      const call = () => api<any>(w.app, spec.method, spec.path, { token: spec.as === 'athlete' ? w.athleteToken : w.coachToken, body: spec.body, headers: spec.headers });
       const kinds = r.kinds!;
       await w.decideAll(kinds);
       for (const kind of kinds) {

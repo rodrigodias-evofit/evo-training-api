@@ -199,6 +199,85 @@ const wodViolation = withDetails(
 );
 const intField = (min, max) => nullable({ type: 'integer', minimum: min, maximum: max });
 const cohortResponses = (extra = {}) => ({ ...invalid, ...authed, ...forbidden, ...extra, ...common });
+// Saída do WOD (rotas 75 a 79). O WOD do aluno (rota 83) é esta mesma forma sem autor e sem turma por id.
+const wodOutProps = {
+  id: uuid,
+  title: { type: 'string' },
+  format: { type: 'string', enum: wodFormats },
+  formatParams: obj(['minutes', 'rounds', 'step', 'everyMin', 'times'], {
+    minutes: nullable({ type: 'integer' }), rounds: nullable({ type: 'integer' }), step: nullable({ type: 'integer' }),
+    everyMin: nullable({ type: 'integer' }), times: nullable({ type: 'integer' }),
+  }),
+  timeCapSec: nullable({ type: 'integer' }),
+  modality: { type: 'string', enum: wodModalities },
+  pairSplit: nullable({ type: 'string', enum: ['alternate', 'free'] }),
+  state: { type: 'string', enum: wodStates },
+  cohortId: nullable(uuid),
+  cohortName: nullable({ type: 'string' }),
+  notes: nullable({ type: 'string' }),
+  publishedAt: nullable(dateTime),
+  authorId: uuid,
+  createdAt: dateTime,
+  updatedAt: dateTime,
+  footerSplit: nullable({ type: 'string' }),
+  blocks: {
+    type: 'array',
+    items: obj(['id', 'position', 'title', 'description', 'movements'], {
+      id: uuid,
+      position: { type: 'integer' },
+      title: nullable({ type: 'string' }),
+      description: nullable({ type: 'string' }),
+      movements: {
+        type: 'array',
+        items: obj(
+          ['id', 'position', 'exerciseId', 'exerciseName', 'videoQuery', 'reps', 'durationSec', 'distanceM', 'calories', 'rxText', 'scaledExerciseId', 'scaledExerciseName', 'scaledText'],
+          {
+            id: uuid,
+            position: { type: 'integer' },
+            exerciseId: uuid,
+            exerciseName: { type: 'string' },
+            videoQuery: { type: 'string' },
+            reps: nullable({ type: 'integer' }),
+            durationSec: nullable({ type: 'integer' }),
+            distanceM: nullable({ type: 'integer' }),
+            calories: nullable({ type: 'integer' }),
+            rxText: nullable({ type: 'string' }),
+            scaledExerciseId: nullable(uuid),
+            scaledExerciseName: nullable({ type: 'string' }),
+            scaledText: nullable({ type: 'string' }),
+          },
+        ),
+      },
+    }),
+  },
+};
+const omitKeys = (props, keys) => Object.fromEntries(Object.entries(props).filter(([k]) => !keys.includes(k)));
+
+// ---- HIST-ET-022, 023 e 024: PDF e resultado do WOD, foto, refeição e análise de refeição (rotas 81 a 91) ----
+// Cópias só do documento: src/modules/wods/api/athlete-wod.contract.spec.ts, src/modules/media/api/photo.contract.spec.ts e
+// src/modules/nutrition/api/meal.contract.spec.ts conferem cada uma contra os DTOs Zod.
+const athletePdfStatuses = ['none', 'pending', 'rendering', 'ready', 'failed']; // o aluno nunca vê qa_failed: para ele vira failed
+const wodScales = ['rx', 'scaled'];
+const wodResultKinds = ['time', 'rounds_reps', 'load'];
+const mealKinds = ['breakfast', 'lunch', 'dinner', 'snack', 'other'];
+const mealSources = ['manual', 'ai'];
+const mealAnalysisStatuses = ['pending', 'ready', 'failed', 'confirmed', 'discarded'];
+const photoPurposes = ['meal', 'album'];
+const photoAngles = ['front', 'side', 'back'];
+const pathMealId = pathParam('mealId');
+const pathPhotoId = pathParam('photoId');
+const kcalSchema = { type: 'integer', minimum: 0, maximum: 10000 };
+const gramsSchema = { type: 'number', minimum: 0, maximum: 1000 };
+const photoLinkPattern = '^\\/v1\\/photos\\/[0-9a-f-]{36}\\/content\\?exp=[0-9]{1,12}&u=[0-9a-f-]{36}\\.[0-9a-f-]{36}&sig=[0-9a-f]{64}$';
+// 403 das rotas de saúde do sprint 5: a autorização que falta vai em details (kinds); papel errado continua FORBIDDEN.
+const consentFor = (rule) =>
+  withDetails(
+    errorResponse(`CONSENT_REQUIRED (${rule}; vale só a autorização concedida na versão vigente do texto; details traz kinds com as que faltam) ou FORBIDDEN (papel ou vínculo não permitem)`),
+    obj(['kinds'], { kinds: { type: 'array', items: { type: 'string', enum: consentKinds } } }),
+  );
+const mealReadRule = 'o próprio aluno lê com health_diary em vigor; o treinador vinculado, com health e health_diary em vigor';
+const mealNotFound = { 404: errorResponse('NOT_FOUND (aluno inexistente, de outra equipe ou id mal escrito)') };
+const athleteMealNotFound = { 404: errorResponse('NOT_FOUND (refeição inexistente, apagada, de outro aluno ou de outra equipe)') };
 
 const doc = {
   openapi: '3.1.0',
@@ -1637,6 +1716,289 @@ const doc = {
         },
       },
     },
+    // ---- HIST-ET-022: PDF do WOD e WOD do aluno (rotas 81 a 83). Dado de treino (L-10): sem x-health ----
+    '/v1/wods/{wodId}/pdf': {
+      post: {
+        operationId: 'requestWodPdf',
+        summary: 'Pedir o PDF de um WOD publicado (também para gerar de novo)',
+        description:
+          'Só de WOD published da equipe. Cria o artefato em pending e enfileira o trabalho pdf.render na mesma transação; responde 202. A tela consulta a rota 81 com meta=1 a cada 3 segundos enquanto o estado for pending ou rendering. ' +
+          'Se o último artefato do WOD já está em pending ou rendering, a rota devolve esse mesmo artefato e não cria outro (status diz qual dos dois). Nos outros casos (ready, qa_failed, failed ou sem artefato) cria um artefato novo, e o último por created_at passa a valer. A mesma Idempotency-Key não cria outro artefato. ' +
+          'O PDF do WOD tem 1 página. Ele não leva as observações do WOD (notes), nome de aluno, resultado nem dado de saúde.',
+        security: bearer,
+        ...coachOnly,
+        parameters: [pathWodId, idempotencyKey],
+        requestBody: { required: false, content: json(ref('EmptyBody')) },
+        responses: {
+          202: { description: 'pedido aceito; o trabalho de geração está na fila ou já estava', content: json(ref('RequestWodPdfResponse')) },
+          400: errorResponse('VALIDATION_FAILED (wodId que não é uuid ou corpo com campo)'),
+          ...authed,
+          ...forbidden,
+          404: errorResponse('NOT_FOUND (WOD inexistente ou de outra equipe)'),
+          409: errorResponse('CONFLICT (o WOD não está publicado) ou IDEMPOTENCY_IN_PROGRESS (a mesma chave ainda está em execução)'),
+          422: idempotent422(''),
+          ...common,
+        },
+      },
+      get: {
+        operationId: 'getWodPdf',
+        summary: 'Baixar o PDF do WOD, ou consultar o estado dele com meta=1',
+        description:
+          'Vale o último artefato do WOD (por created_at). Sem meta: devolve o arquivo (application/pdf) só com o artefato em ready, com Content-Disposition attachment e o nome do artefato, Cache-Control private, no-store e ETag igual ao SHA-256 dos bytes, entre aspas. ' +
+          'Sem arquivo para entregar, a rota responde 409: PDF_NOT_READY quando não há artefato, ele está em pending, rendering ou failed, ou o objeto sumiu do armazenamento (para o aluno também em qa_failed); PDF_QA_FAILED só para o treinador, com os problemas e as sugestões em details. ' +
+          'Com meta=1: responde sempre 200 com o estado em JSON, também sem artefato (status none, artifactId nulo), para a tela decidir o que mostrar sem tratar erro. Para o aluno, qa_failed aparece como failed, problems é sempre lista vazia e failureCode é sempre nulo. ' +
+          'O treinador acessa qualquer WOD published da equipe. O aluno acessa só WOD published visível a ele (da equipe inteira ou de uma turma dele). Rascunho, WOD arquivado, de outra turma ou de outra equipe: 404.',
+        security: bearer,
+        ...coachOrAthlete,
+        parameters: [pathWodId, queryParam('meta', { type: 'string', const: '1' }, 'Passe 1 para receber o estado em JSON em vez do arquivo. Outro valor devolve 400.')],
+        responses: {
+          200: {
+            description: 'sem meta, o arquivo PDF; com meta=1, o estado em JSON',
+            headers: {
+              'Content-Disposition': { description: 'Só no arquivo. attachment; filename="<nome do artefato>".', schema: { type: 'string' } },
+              'Cache-Control': { description: 'Só no arquivo. private, no-store.', schema: { type: 'string' } },
+              ETag: { description: 'Só no arquivo. SHA-256 dos bytes em hexadecimal, entre aspas.', schema: { type: 'string' } },
+            },
+            content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } }, 'application/json': { schema: ref('WodPdfMeta') } },
+          },
+          400: errorResponse('VALIDATION_FAILED (wodId que não é uuid, ou meta com valor diferente de 1)'),
+          ...authed,
+          ...forbidden,
+          404: errorResponse('NOT_FOUND (WOD inexistente, de outra equipe, não publicado ou, para o aluno, de uma turma que não é dele; corpo igual em todos os casos)'),
+          409: withDetails(
+            errorResponse('PDF_NOT_READY (sem arquivo para entregar agora; tente de novo depois de consultar meta=1) ou PDF_QA_FAILED (o PDF não passou na checagem de qualidade; só o treinador recebe este código)'),
+            detailsOneOf({ PDF_QA_FAILED: obj(['problems'], { problems: { type: 'array', maxItems: 50, items: ref('PdfProblem') } }) }),
+          ),
+          ...common,
+        },
+      },
+    },
+    '/v1/athletes/me/wods': {
+      get: {
+        operationId: 'listAthleteWods',
+        summary: 'WOD publicados visíveis ao aluno, com o resultado dele e o estado do PDF',
+        description:
+          'O aluno é o do token. A lista traz os WOD published da equipe inteira e das turmas do aluno, publicados nos últimos sinceDays dias (padrão 14), por publishedAt, do mais novo para o mais antigo. ' +
+          'Cada item traz allowedResultKinds (os tipos de resultado que o formato aceita; lista vazia quando o formato não tem resultado), myResult (o resultado ativo do aluno, ou nulo) e pdf.status. ' +
+          'O item não leva autor, id de turma nem resultado de outro aluno. O pacote sem internet (rota 63) traz a mesma lista, com sinceDays 14, na chave wods.',
+        security: bearer,
+        'x-roles': ['athlete'],
+        parameters: [queryParam('sinceDays', { type: 'integer', minimum: 1, maximum: 60, default: 14 }, 'Janela em dias, contada para trás a partir de hoje no fuso da equipe. Padrão 14.')],
+        responses: {
+          200: { description: 'ok', content: json(ref('AthleteWodsResponse')) },
+          400: errorResponse('VALIDATION_FAILED (sinceDays fora de 1 a 60)'),
+          ...authed,
+          ...forbidden,
+          ...common,
+        },
+      },
+    },
+    // ---- HIST-ET-023: refeições (rotas 84 e 85) e fotos (rotas 88 a 91). Refeição e foto de refeição são dado de saúde (L-3) ----
+    '/v1/athletes/{athleteId}/meals': {
+      get: {
+        operationId: 'listAthleteMeals',
+        summary: 'Refeições do aluno (dado de saúde), da mais recente para a mais antiga',
+        description:
+          'athleteId aceita me (só o aluno). O próprio aluno lê só com a autorização health_diary em vigor. O treinador com vínculo ativo lê só com health e health_diary em vigor. Vale só a autorização concedida na versão vigente do texto. Administrador sem papel de treinador nunca lê refeição. ' +
+          'from e to são dias do calendário no fuso da equipe, inclusive, aplicados ao dia de eatenAt. mealId devolve só essa refeição (lista com 0 ou 1 item). Ordem: eatenAt decrescente. Refeição apagada não aparece. ' +
+          'analysis só vem preenchido para o próprio aluno. Para o treinador é sempre nulo, porque estimativa não confirmada não é dado do acompanhamento.',
+        security: bearer,
+        'x-roles': ['athlete', 'coach'],
+        'x-health': ['health', 'health_diary'],
+        parameters: [
+          athleteRefParam,
+          queryParam('from', date, 'Primeiro dia (AAAA-MM-DD), no fuso da equipe.'),
+          queryParam('to', date, 'Último dia (AAAA-MM-DD), no fuso da equipe, inclusive.'),
+          queryParam('mealId', uuid, 'Devolve só esta refeição.'),
+          ...pageParams,
+        ],
+        responses: {
+          200: { description: 'ok', content: json(ref('MealsPage')) },
+          400: errorResponse('VALIDATION_FAILED (from, to, mealId ou cursor mal escritos, ou limit fora de 1 a 100)'),
+          ...authed,
+          403: consentFor(mealReadRule),
+          ...mealNotFound,
+          422: errorResponse('VALIDATION_FAILED (from depois de to)'),
+          ...common,
+        },
+      },
+    },
+    '/v1/athletes/{athleteId}/meals/summary': {
+      get: {
+        operationId: 'getAthleteMealSummary',
+        summary: 'Resumo de um dia de refeições do aluno (dado de saúde)',
+        description:
+          'Mesma regra de acesso da rota 84. date é o dia no fuso da equipe; a refeição entra no dia de eatenAt nesse fuso. ' +
+          'totals soma só as refeições confirmadas; valor nulo não soma. withoutValueCount conta as refeições confirmadas com kcal, proteinG, carbsG e fatG todos nulos. items traz todas as refeições do dia, por eatenAt crescente. Dia sem refeição: totais 0 e lista vazia.',
+        security: bearer,
+        'x-roles': ['athlete', 'coach'],
+        'x-health': ['health', 'health_diary'],
+        parameters: [athleteRefParam, { name: 'date', in: 'query', required: true, description: 'Dia (AAAA-MM-DD) no fuso da equipe.', schema: date }],
+        responses: {
+          200: { description: 'ok', content: json(ref('MealSummaryDto')) },
+          400: errorResponse('VALIDATION_FAILED (date ausente ou mal escrita)'),
+          ...authed,
+          403: consentFor(mealReadRule),
+          ...mealNotFound,
+          ...common,
+        },
+      },
+    },
+    // ---- HIST-ET-024: análise de refeição por foto com IA (rotas 86 e 87) ----
+    '/v1/athletes/me/meals/{mealId}/analysis': {
+      post: {
+        operationId: 'requestMealAnalysis',
+        summary: 'Pedir a estimativa da refeição pela foto (IA)',
+        description:
+          'Só o aluno, para a própria refeição. A ordem das verificações é esta, e a primeira que falha responde: chave geral real_photo_ai ligada (FEATURE_DISABLED); autorização meal_ai e depois health_diary em vigor (CONSENT_REQUIRED com o tipo que falta); refeição do aluno, não apagada, com foto de refeição ativa (NOT_FOUND ou VALIDATION_FAILED); nenhuma análise pending aberta (CONFLICT); orçamento de IA da equipe e limite de 20 análises por dia por aluno. ' +
+          'Análises ready e failed anteriores da refeição viram discarded. A rota cria a análise em pending e enfileira o trabalho na mesma transação; responde 202. A tela acompanha pelo campo analysis da rota 84 (com mealId). ' +
+          'Só a foto vai ao fornecedor de IA: nunca o texto da refeição, nome, e-mail ou data de nascimento. A estimativa nunca muda a refeição sozinha; só a confirmação (rota 87) grava valores.',
+        security: bearer,
+        'x-roles': ['athlete'],
+        'x-health': ['meal_ai', 'health_diary'],
+        parameters: [pathMealId, idempotencyKey],
+        requestBody: { required: false, content: json(ref('EmptyBody')) },
+        responses: {
+          202: { description: 'análise criada em pending e enfileirada', content: json(ref('RequestMealAnalysisResponse')) },
+          400: errorResponse('VALIDATION_FAILED (mealId que não é uuid ou corpo com campo)'),
+          ...authed,
+          402: errorResponse('AI_BUDGET_EXCEEDED (limite mensal de IA da equipe atingido; nada é criado)'),
+          403: withDetails(
+            errorResponse('FEATURE_DISABLED (a chave geral real_photo_ai está desligada) ou CONSENT_REQUIRED (falta meal_ai ou health_diary em vigor na versão vigente do texto; details traz kinds com as que faltam) ou FORBIDDEN (só o aluno pede)'),
+            obj(['kinds'], { kinds: { type: 'array', items: { type: 'string', enum: consentKinds } } }),
+          ),
+          ...athleteMealNotFound,
+          409: errorResponse('CONFLICT (já existe uma análise em andamento para esta refeição) ou IDEMPOTENCY_IN_PROGRESS (a mesma chave ainda está em execução)'),
+          422: errorResponse('VALIDATION_FAILED (refeição sem foto, foto que não é de refeição, ou cabeçalho Idempotency-Key ausente ou fora do formato uuid) ou IDEMPOTENCY_KEY_REUSED (a chave já foi usada com outro corpo)'),
+          ...common,
+          429: errorResponse('AI_USER_LIMIT (mais de 20 análises hoje; Retry-After diz quando tentar de novo) ou RATE_LIMITED', true),
+        },
+      },
+    },
+    '/v1/athletes/me/meals/{mealId}/analysis/confirm': {
+      post: {
+        operationId: 'confirmMealAnalysis',
+        summary: 'Confirmar os valores da estimativa na refeição',
+        description:
+          'Só o aluno, com meal_ai e health_diary em vigor (texto vigente): sem elas a estimativa não vale mais. Exige que a última análise da refeição esteja ready. ' +
+          'Grava na refeição os valores enviados (que o aluno pode ter corrigido), a descrição quando vier, source ai e confirmed true, sobe a rev da refeição e marca a análise como confirmed, tudo numa transação. A resposta traz a refeição com a rev nova.',
+        security: bearer,
+        'x-roles': ['athlete'],
+        'x-health': ['meal_ai', 'health_diary'],
+        parameters: [pathMealId],
+        requestBody: { required: true, content: json(ref('ConfirmMealAnalysisRequest')) },
+        responses: {
+          200: { description: 'refeição atualizada', content: json(ref('MealDto')) },
+          400: errorResponse('VALIDATION_FAILED (mealId que não é uuid, valor fora do limite, campo a mais ou descrição vazia)'),
+          ...authed,
+          403: consentFor('o aluno precisa de meal_ai e health_diary em vigor'),
+          ...athleteMealNotFound,
+          409: errorResponse('CONFLICT (a refeição não tem análise ready)'),
+          ...common,
+        },
+      },
+    },
+    '/v1/athletes/me/photos': {
+      post: {
+        operationId: 'uploadPhoto',
+        summary: 'Enviar uma foto (refeição ou álbum)',
+        description:
+          'Só o aluno. Corpo multipart/form-data com file (até 10 MB e até 50 milhões de pixels; jpeg, png ou webp) e purpose. A foto de refeição exige health_diary em vigor. ' +
+          'O servidor reprocessa a imagem (sem metadados nem local, orientação aplicada, lado maior até 1600 px, sempre jpeg), cifra o arquivo e só então a foto passa a existir. ' +
+          'A foto de refeição não leva mealId: o aparelho envia a foto e depois liga a foto à refeição pela entidade meal da sincronização (campo photoId). Foto de refeição sem refeição por mais de 7 dias é apagada. ' +
+          'purpose album, angle e takenOn só valem quando as rotas do álbum existirem; até lá album responde 422. Limite: 10 fotos por minuto por usuário.',
+        security: bearer,
+        'x-roles': ['athlete'],
+        'x-health': ['health_diary'],
+        requestBody: { required: true, content: { 'multipart/form-data': { schema: ref('UploadPhotoRequest') } } },
+        responses: {
+          201: { description: 'foto guardada', content: json(ref('PhotoDto')) },
+          400: errorResponse('VALIDATION_FAILED (corpo fora do formato: sem file, purpose ausente ou fora da lista)'),
+          ...authed,
+          403: consentFor('a foto de refeição exige health_diary em vigor'),
+          413: errorResponse('FILE_TOO_LARGE (arquivo acima de 10 MB ou imagem acima de 50 milhões de pixels)'),
+          415: errorResponse('FILE_TYPE_INVALID (o arquivo não é imagem jpeg, png ou webp, ou está corrompido)'),
+          422: errorResponse('VALIDATION_FAILED (finalidade sem regra registrada, ou angle e takenOn ausentes ou inválidos na foto de álbum)'),
+          ...common,
+          429: errorResponse('RATE_LIMITED (mais de 10 fotos por minuto pelo mesmo usuário)', true),
+          503: errorResponse('STORAGE_UNAVAILABLE (o armazenamento falhou; nada foi guardado; tente de novo)'),
+        },
+      },
+    },
+    '/v1/photos/{photoId}/link': {
+      get: {
+        operationId: 'getPhotoLink',
+        summary: 'Link assinado de 300 segundos para abrir uma foto',
+        description:
+          'O link vale 300 segundos, só para quem o pediu, e cada abertura repete a checagem de acesso. A regra de acesso é a da finalidade da foto. Foto de refeição: o próprio aluno precisa de health_diary em vigor; o treinador vinculado, de health e health_diary em vigor. ' +
+          'Cada link e cada abertura do treinador entram no histórico de acesso do aluno. Foto em apagamento não existe para esta rota. A web abre a url pelo próprio servidor (/bff), porque a política de conteúdo só aceita imagem do mesmo endereço.',
+        security: bearer,
+        'x-roles': ['athlete', 'coach'],
+        'x-health': ['health_diary', 'album'],
+        parameters: [pathPhotoId],
+        responses: {
+          200: { description: 'ok', content: json(ref('PhotoLinkResponse')) },
+          400: errorResponse('VALIDATION_FAILED (photoId que não é uuid)'),
+          ...authed,
+          403: consentFor('a regra é a da finalidade da foto'),
+          404: errorResponse('NOT_FOUND (foto inexistente, em apagamento, de outra equipe ou de aluno sem vínculo ativo com o treinador; corpo igual em todos os casos)'),
+          ...common,
+        },
+      },
+    },
+    '/v1/photos/{photoId}/content': {
+      get: {
+        operationId: 'getPhotoContent',
+        summary: 'Bytes da foto, pelo link assinado (sem Authorization)',
+        description:
+          'Use só a url devolvida pela rota 89, sem o cabeçalho Authorization. A rota confere a assinatura antes de tudo: assinatura, u, exp ou photoId alterados, ausentes ou fora do formato respondem 404, como foto em apagamento e usuário inativo. ' +
+          'Só com a assinatura válida a rota diz que o link venceu (410). Depois ela repete a checagem de acesso da rota 89: autorização revogada ou com texto antigo responde 403 na hora, mesmo dentro dos 300 segundos. ' +
+          'A resposta é a imagem jpeg com Cache-Control private, no-store e X-Content-Type-Options nosniff.',
+        'x-health': ['health_diary', 'album'],
+        parameters: [
+          pathPhotoId,
+          { name: 'exp', in: 'query', required: true, description: 'Fim da validade, em segundos desde 1970 (UTC).', schema: { type: 'string', pattern: '^[0-9]{1,12}$' } },
+          { name: 'u', in: 'query', required: true, description: 'Equipe e usuário que pediram o link: "<tenantId>.<userId>".', schema: { type: 'string', pattern: '^[0-9a-f-]{36}\\.[0-9a-f-]{36}$' } },
+          { name: 'sig', in: 'query', required: true, description: 'Assinatura do link (HMAC-SHA256 em hexadecimal).', schema: { type: 'string', pattern: '^[0-9a-f]{64}$' } },
+        ],
+        responses: {
+          200: {
+            description: 'a imagem',
+            headers: {
+              'Cache-Control': { description: 'private, no-store.', schema: { type: 'string' } },
+              'X-Content-Type-Options': { description: 'nosniff.', schema: { type: 'string' } },
+            },
+            content: { 'image/jpeg': { schema: { type: 'string', format: 'binary' } } },
+          },
+          403: withDetails(
+            errorResponse('CONSENT_REQUIRED (a autorização deixou de valer depois que o link foi emitido; details traz kinds com as que faltam)'),
+            obj(['kinds'], { kinds: { type: 'array', items: { type: 'string', enum: consentKinds } } }),
+          ),
+          404: errorResponse('NOT_FOUND (assinatura inválida, link alterado, foto inexistente ou em apagamento, usuário inativo ou de outra equipe; corpo igual em todos os casos)'),
+          410: errorResponse('LINK_EXPIRED (o link venceu; peça outro pela rota 89)'),
+          ...common,
+        },
+      },
+    },
+    '/v1/photos/{photoId}': {
+      delete: {
+        operationId: 'deletePhoto',
+        summary: 'Apagar uma foto do próprio aluno',
+        description:
+          'Só o aluno dono da foto. Apagar não exige autorização: apagar protege o aluno. A foto deixa de existir para todas as rotas na mesma resposta; a refeição que a usava fica sem foto (photoId nulo), e o arquivo é removido do armazenamento pela fila em seguida.',
+        security: bearer,
+        'x-roles': ['athlete'],
+        parameters: [pathPhotoId],
+        responses: {
+          ...noContent,
+          400: errorResponse('VALIDATION_FAILED (photoId que não é uuid)'),
+          ...authed,
+          ...forbidden,
+          404: errorResponse('NOT_FOUND (foto inexistente, já apagada, de outro aluno ou de outra equipe)'),
+          ...common,
+        },
+      },
+    },
   },
   components: {
     securitySchemes: {
@@ -2404,7 +2766,7 @@ const doc = {
           deviceId: desc(uuid, 'Aparelho que envia. Só para registro; não muda o resultado de nenhuma operação.'),
           ops: desc({ type: 'array', minItems: 1, maxItems: 100, items: ref('SyncOp') }, 'De 1 a 100 operações, em até 524288 bytes de corpo. Lote vazio: 422. Mais de 100 ou corpo maior: 413. O servidor ordena por seq.'),
         }),
-        'x-entity-data': { session: ref('SyncSessionData'), set: ref('SyncSetData'), pain_alert: ref('SyncPainAlertData') },
+        'x-entity-data': { session: ref('SyncSessionData'), set: ref('SyncSetData'), pain_alert: ref('SyncPainAlertData'), wod_result: ref('SyncWodResultData'), meal: ref('SyncMealData') },
       },
       SyncApplied: obj(['seq', 'entity', 'id', 'result', 'action', 'serverRev'], {
         seq: { type: 'integer', minimum: 0 },
@@ -2511,7 +2873,10 @@ const doc = {
           recentSessions: desc({ type: 'array', maxItems: 5, items: ref('OfflinePackSession') }, 'As 5 últimas por receivedAt, sem apagadas e sem nota.'),
         }),
         additionalProperties: true,
-        description: 'Chaves além destas entram pelo registro de seções de cada módulo (por exemplo wods). As chaves acima são reservadas.',
+        description: 'Chaves além destas entram pelo registro de seções de cada módulo (por exemplo wods). As chaves acima são reservadas. x-sections diz a forma de cada seção conhecida.',
+        'x-sections': {
+          wods: desc({ type: 'array', items: ref('AthleteWodDto') }, 'WOD dos últimos 14 dias, como na rota 83.'),
+        },
       },
       // ---- HIST-ET-018: leitura de sessões e alertas de dor (rotas 65 a 68) ----
       SessionListItem: obj(['id', 'weekVersionId', 'dayIndex', 'startedAt', 'finishedAt', 'effortRpe', 'setsDone', 'madeOnSupersededVersion', 'receivedAt'], {
@@ -2619,60 +2984,7 @@ const doc = {
         },
       }),
       PublishWodRequest: obj([], { cohortId: nullable(uuid) }),
-      Wod: obj(
-        ['id', 'title', 'format', 'formatParams', 'timeCapSec', 'modality', 'pairSplit', 'state', 'cohortId', 'cohortName', 'notes', 'publishedAt', 'authorId', 'createdAt', 'updatedAt', 'footerSplit', 'blocks'],
-        {
-          id: uuid,
-          title: { type: 'string' },
-          format: { type: 'string', enum: wodFormats },
-          formatParams: obj(['minutes', 'rounds', 'step', 'everyMin', 'times'], {
-            minutes: nullable({ type: 'integer' }), rounds: nullable({ type: 'integer' }), step: nullable({ type: 'integer' }),
-            everyMin: nullable({ type: 'integer' }), times: nullable({ type: 'integer' }),
-          }),
-          timeCapSec: nullable({ type: 'integer' }),
-          modality: { type: 'string', enum: wodModalities },
-          pairSplit: nullable({ type: 'string', enum: ['alternate', 'free'] }),
-          state: { type: 'string', enum: wodStates },
-          cohortId: nullable(uuid),
-          cohortName: nullable({ type: 'string' }),
-          notes: nullable({ type: 'string' }),
-          publishedAt: nullable(dateTime),
-          authorId: uuid,
-          createdAt: dateTime,
-          updatedAt: dateTime,
-          footerSplit: nullable({ type: 'string' }),
-          blocks: {
-            type: 'array',
-            items: obj(['id', 'position', 'title', 'description', 'movements'], {
-              id: uuid,
-              position: { type: 'integer' },
-              title: nullable({ type: 'string' }),
-              description: nullable({ type: 'string' }),
-              movements: {
-                type: 'array',
-                items: obj(
-                  ['id', 'position', 'exerciseId', 'exerciseName', 'videoQuery', 'reps', 'durationSec', 'distanceM', 'calories', 'rxText', 'scaledExerciseId', 'scaledExerciseName', 'scaledText'],
-                  {
-                    id: uuid,
-                    position: { type: 'integer' },
-                    exerciseId: uuid,
-                    exerciseName: { type: 'string' },
-                    videoQuery: { type: 'string' },
-                    reps: nullable({ type: 'integer' }),
-                    durationSec: nullable({ type: 'integer' }),
-                    distanceM: nullable({ type: 'integer' }),
-                    calories: nullable({ type: 'integer' }),
-                    rxText: nullable({ type: 'string' }),
-                    scaledExerciseId: nullable(uuid),
-                    scaledExerciseName: nullable({ type: 'string' }),
-                    scaledText: nullable({ type: 'string' }),
-                  },
-                ),
-              },
-            }),
-          },
-        },
-      ),
+      Wod: obj(Object.keys(wodOutProps), wodOutProps),
       WodListItem: obj(['id', 'title', 'format', 'modality', 'state', 'cohortId', 'cohortName', 'publishedAt', 'updatedAt'], {
         id: uuid,
         title: { type: 'string' },
@@ -2717,6 +3029,141 @@ const doc = {
             },
           }),
         },
+      }),
+      // ---- HIST-ET-022: PDF do WOD e WOD do aluno (rotas 81 a 83) e entidade wod_result da sincronização ----
+      RequestWodPdfResponse: obj(['artifactId', 'status'], {
+        artifactId: desc(uuid, 'O artefato do PDF. A tela acompanha pela rota 81 com meta=1.'),
+        status: enumOf(requestedPdfStatuses, 'pending: acabou de entrar na fila. rendering: já estava sendo gerado e o pedido devolve o mesmo artefato.'),
+      }),
+      WodPdfMeta: obj(['artifactId', 'status', 'fileName', 'pages', 'bytes', 'generatedAt', 'failureCode', 'problems'], {
+        artifactId: desc(nullable(uuid), 'Último artefato do WOD. Nulo quando status é none.'),
+        status: enumOf(pdfStatuses, 'none: o WOD ainda não tem PDF pedido. pending e rendering: em geração. ready: pronto para baixar. qa_failed: não passou na checagem de qualidade (só o treinador vê; o aluno recebe failed). failed: a geração falhou.'),
+        fileName: desc(nullable({ type: 'string', pattern: '^[A-Za-z0-9_]{1,80}\\.pdf$' }), 'Nome do arquivo. Preenchido só em ready.'),
+        pages: nullable({ type: 'integer', minimum: 1, maximum: 20 }),
+        bytes: nullable({ type: 'integer', minimum: 1 }),
+        generatedAt: desc(nullable(dateTime), 'Hora do servidor em que o PDF ficou pronto.'),
+        failureCode: desc(nullable({ type: 'string', enum: pdfFailureCodes }), 'Só para o treinador, em qa_failed e failed. Para o aluno é sempre nulo.'),
+        problems: desc({ type: 'array', maxItems: 50, items: ref('PdfProblem') }, 'Só para o treinador, em qa_failed. Em todos os outros casos, e sempre para o aluno, é lista vazia.'),
+      }),
+      AthleteWodResult: obj(['id', 'scale', 'resultKind', 'timeMs', 'rounds', 'extraReps', 'loadKg', 'performedAt', 'rev'], {
+        id: desc(uuid, 'Id do resultado, criado no aparelho (entidade wod_result).'),
+        scale: { type: 'string', enum: wodScales },
+        resultKind: { type: 'string', enum: wodResultKinds },
+        timeMs: desc(nullable({ type: 'integer', minimum: 1, maximum: 36000000 }), 'Só em time.'),
+        rounds: desc(nullable({ type: 'integer', minimum: 0, maximum: 999 }), 'Só em rounds_reps.'),
+        extraReps: desc(nullable({ type: 'integer', minimum: 0, maximum: 999 }), 'Só em rounds_reps.'),
+        loadKg: desc(nullable(loadKgSchema), 'Só em load.'),
+        performedAt: desc(dateTime, 'Hora do aparelho (ajustada pelo servidor se estava mais de 24 horas no futuro).'),
+        rev: desc({ type: 'integer', minimum: 1 }, 'Revisão que o servidor tem. A edição no aparelho envia rev maior.'),
+      }),
+      AthleteWodDto: obj(
+        [...Object.keys(omitKeys(wodOutProps, ['authorId', 'cohortId'])), 'allowedResultKinds', 'myResult', 'pdf'],
+        {
+          ...omitKeys(wodOutProps, ['authorId', 'cohortId']),
+          allowedResultKinds: desc({ type: 'array', items: { type: 'string', enum: wodResultKinds } }, 'Tipos de resultado que o formato aceita. Lista vazia: o formato não registra resultado.'),
+          myResult: desc(nullableRef('AthleteWodResult'), 'O resultado ativo do aluno neste WOD, ou nulo.'),
+          pdf: obj(['status'], { status: enumOf(athletePdfStatuses, 'Estado do PDF do WOD para o aluno. qa_failed do treinador aparece aqui como failed.') }),
+        },
+      ),
+      AthleteWodsResponse: obj(['items'], { items: { type: 'array', items: ref('AthleteWodDto') } }),
+      SyncWodResultData: strictObj(['wodId', 'scale', 'resultKind', 'timeMs', 'rounds', 'extraReps', 'loadKg', 'performedAt'], {
+        wodId: desc(uuid, 'WOD published e visível ao aluno. Rascunho, de outra turma, de outra equipe ou inexistente: PERMISSION.'),
+        scale: { type: 'string', enum: wodScales },
+        resultKind: desc({ type: 'string', enum: wodResultKinds }, 'Fora de allowedResultKinds do WOD: VALIDATION.'),
+        timeMs: desc(nullable({ type: 'integer', minimum: 1, maximum: 36000000 }), 'Preenchido só em time.'),
+        rounds: desc(nullable({ type: 'integer', minimum: 0, maximum: 999 }), 'Preenchido só em rounds_reps.'),
+        extraReps: desc(nullable({ type: 'integer', minimum: 0, maximum: 999 }), 'Preenchido só em rounds_reps.'),
+        loadKg: desc(nullable(loadKgSchema), 'Preenchido só em load.'),
+        performedAt: desc(dateTime, 'Hora do aparelho. Mais de 24 horas à frente do servidor vira a hora do servidor (clamped).'),
+      }, 'data da entidade wod_result. Dado de treino: não exige autorização. Combinação de campos que não bate com resultKind: VALIDATION. Outro resultado ativo do aluno no mesmo WOD, com id diferente: DUPLICATE_RESULT.'),
+      // ---- HIST-ET-023: refeições (rotas 84 e 85), fotos (rotas 88 a 91) e entidade meal da sincronização ----
+      MealAnalysisFood: obj(['name', 'portion', 'kcal'], {
+        name: { type: 'string', minLength: 1, maxLength: 80 },
+        portion: { type: 'string', minLength: 1, maxLength: 60 },
+        kcal: { type: 'integer', minimum: 0, maximum: 5000 },
+      }),
+      MealAnalysisDto: obj(['id', 'status', 'foods', 'kcalEst', 'proteinEst', 'carbsEst', 'fatEst', 'marginPct', 'disclaimerCode', 'failureCode'], {
+        id: uuid,
+        status: enumOf(mealAnalysisStatuses, 'pending: na fila. ready: estimativa pronta para o aluno conferir. failed: a IA falhou (failureCode diz o motivo). confirmed: o aluno confirmou os valores. discarded: substituída por outra análise ou descartada pela revogação de meal_ai.'),
+        foods: desc(nullable({ type: 'array', items: ref('MealAnalysisFood') }), 'Só em ready e confirmed.'),
+        kcalEst: nullable(kcalSchema),
+        proteinEst: nullable(gramsSchema),
+        carbsEst: nullable(gramsSchema),
+        fatEst: nullable(gramsSchema),
+        marginPct: desc(nullable({ type: 'integer', minimum: 5, maximum: 100 }), 'Margem de erro da estimativa, em porcentagem.'),
+        disclaimerCode: desc(nullable({ type: 'string', enum: ['ESTIMATE_CHECK_BEFORE_SAVE'] }), 'A tela mostra o aviso de que é estimativa e deve ser conferida antes de salvar.'),
+        failureCode: desc(nullable({ type: 'string', maxLength: 40 }), 'Só em failed e discarded: código da falha da IA, FEATURE_DISABLED ou CONSENT_REVOKED.'),
+      }, 'Estimativa da IA. Só o próprio aluno a recebe.'),
+      MealDto: obj(['id', 'eatenAt', 'kind', 'description', 'kcal', 'proteinG', 'carbsG', 'fatG', 'confirmed', 'source', 'photoId', 'rev', 'analysis'], {
+        id: desc(uuid, 'Id da refeição, criado no aparelho (entidade meal).'),
+        eatenAt: desc(dateTime, 'Hora da refeição, do aparelho.'),
+        kind: { type: 'string', enum: mealKinds },
+        description: { type: 'string', maxLength: 500 },
+        kcal: nullable(kcalSchema),
+        proteinG: nullable(gramsSchema),
+        carbsG: nullable(gramsSchema),
+        fatG: nullable(gramsSchema),
+        confirmed: desc({ type: 'boolean' }, 'Só refeição confirmada entra no resumo do dia.'),
+        source: enumOf(mealSources, 'manual: valores digitados. ai: valores confirmados a partir da estimativa (rota 87).'),
+        photoId: desc(nullable(uuid), 'Foto de refeição ativa. Abra pela rota 89.'),
+        rev: { type: 'integer', minimum: 1 },
+        analysis: desc(nullableRef('MealAnalysisDto'), 'Última análise da refeição. Só para o próprio aluno; para o treinador é sempre nulo.'),
+      }),
+      MealsPage: pageOf('MealDto'),
+      MealSummaryDto: obj(['date', 'timezone', 'totals', 'confirmedCount', 'withoutValueCount', 'items'], {
+        date,
+        timezone: desc({ type: 'string' }, 'Fuso da equipe (nome IANA) usado para decidir o dia.'),
+        totals: obj(['kcal', 'proteinG', 'carbsG', 'fatG'], {
+          kcal: { type: 'integer', minimum: 0 },
+          proteinG: { type: 'number', minimum: 0 },
+          carbsG: { type: 'number', minimum: 0 },
+          fatG: { type: 'number', minimum: 0 },
+        }),
+        confirmedCount: { type: 'integer', minimum: 0 },
+        withoutValueCount: desc({ type: 'integer', minimum: 0 }, 'Refeições confirmadas com kcal, proteinG, carbsG e fatG todos nulos.'),
+        items: { type: 'array', items: ref('MealDto') },
+      }),
+      SyncMealData: strictObj(['eatenAt', 'kind', 'description', 'kcal', 'proteinG', 'carbsG', 'fatG', 'photoId'], {
+        eatenAt: desc(dateTime, 'Hora do aparelho. Mais de 24 horas à frente do servidor vira a hora do servidor (clamped).'),
+        kind: { type: 'string', enum: mealKinds },
+        description: { type: 'string', minLength: 1, maxLength: 500 },
+        kcal: nullable(kcalSchema),
+        proteinG: desc(nullable(gramsSchema), 'O servidor arredonda a 1 casa.'),
+        carbsG: desc(nullable(gramsSchema), 'O servidor arredonda a 1 casa.'),
+        fatG: desc(nullable(gramsSchema), 'O servidor arredonda a 1 casa.'),
+        photoId: desc(nullable(uuid), 'Foto enviada antes pela rota 88. Foto que não é de refeição, não é do aluno, não está ativa ou já foi apagada: a refeição é gravada sem foto e o item volta applied com photoDropped true.'),
+      }, 'data da entidade meal. Gravar exige health_diary em vigor (texto vigente); sem ela: CONSENT_REQUIRED e nada é gravado. Apagar (deleted true) não exige autorização: a refeição vira lápide sem conteúdo e a foto dela é apagada.'),
+      PhotoDto: obj(['id', 'purpose', 'angle', 'takenOn', 'width', 'height', 'bytes', 'createdAt'], {
+        id: uuid,
+        purpose: { type: 'string', enum: photoPurposes },
+        angle: desc(nullable({ type: 'string', enum: photoAngles }), 'Só em album.'),
+        takenOn: desc(nullable(date), 'Só em album.'),
+        width: { type: 'integer', minimum: 1, maximum: 1600 },
+        height: { type: 'integer', minimum: 1, maximum: 1600 },
+        bytes: desc({ type: 'integer', minimum: 1 }, 'Tamanho do jpeg reprocessado.'),
+        createdAt: dateTime,
+      }),
+      UploadPhotoRequest: obj(['file', 'purpose'], {
+        file: desc({ type: 'string', format: 'binary' }, 'A imagem: jpeg, png ou webp, até 10 MB e até 50 milhões de pixels.'),
+        purpose: { type: 'string', enum: photoPurposes },
+        angle: desc({ type: 'string', enum: photoAngles }, 'Só em album, e obrigatório nele.'),
+        takenOn: desc(date, 'Só em album, e obrigatório nele.'),
+      }),
+      PhotoLinkResponse: obj(['url', 'expiresAt'], {
+        url: desc({ type: 'string', pattern: photoLinkPattern }, 'Caminho relativo da rota 90, já assinado. O aplicativo junta o endereço da API; a web usa /bff na frente.'),
+        expiresAt: desc(dateTime, 'Fim da validade do link: 300 segundos depois do pedido.'),
+      }),
+      // ---- HIST-ET-024: análise de refeição por foto (rotas 86 e 87) ----
+      RequestMealAnalysisResponse: obj(['aiRequestId', 'analysisId'], {
+        aiRequestId: desc(uuid, 'Pedido de IA (orçamento e custo).'),
+        analysisId: desc(uuid, 'A análise criada em pending. Acompanhe pelo campo analysis da rota 84.'),
+      }),
+      ConfirmMealAnalysisRequest: strictObj(['kcal', 'proteinG', 'carbsG', 'fatG'], {
+        kcal: kcalSchema,
+        proteinG: gramsSchema,
+        carbsG: gramsSchema,
+        fatG: gramsSchema,
+        description: desc({ type: 'string', minLength: 1, maxLength: 500 }, 'Troca a descrição da refeição. Ausente: a descrição fica como está.'),
       }),
     },
   },

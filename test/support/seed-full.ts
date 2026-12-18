@@ -242,7 +242,17 @@ async function seedWods(c: pg.Client, t: TeamSeed): Promise<void> {
   t.ids.draftWodId = draft;
 }
 
-export const seedSteps: SeedStep[] = [seedIdentity, seedTeamsInvites, seedLinks, seedCatalogRows, seedConsents, seedProfile, seedAi, seedWeeks, seedPdf, seedTraining, seedWods]; // cada história acrescenta uma linha aqui, no fim
+/** HIST-ET-022: um PDF de WOD pronto por equipe, ligado ao WOD publicado do seedWods (fixture de isolamento da coluna `wod_id`). */
+async function seedWodPdf(c: pg.Client, t: TeamSeed): Promise<void> {
+  const id = (await c.query(
+    `INSERT INTO pdf_artifacts (tenant_id, kind, wod_id, status, storage_key, file_name, bytes, pages, generated_at)
+     VALUES ($1, 'wod', $2, 'ready', $3, 'WOD_Exemplo.pdf', 100, 1, now()) RETURNING id`,
+    [t.tenantId, t.ids.wodId, `${t.tenantId}/pdf/${randomUUID()}.pdf`],
+  )).rows[0].id as string;
+  Object.assign(t.ids, { wodPdfArtifactId: id });
+}
+
+export const seedSteps: SeedStep[] = [seedIdentity, seedTeamsInvites, seedLinks, seedCatalogRows, seedConsents, seedProfile, seedAi, seedWeeks, seedPdf, seedTraining, seedWods, seedWodPdf]; // cada história acrescenta uma linha aqui, no fim
 
 function emptyTeam(name: string, suffix: 'a' | 'b'): TeamSeed {
   return {

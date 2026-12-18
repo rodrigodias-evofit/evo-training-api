@@ -5,6 +5,7 @@ model PdfArtifact {
   updatedAt     DateTime     @default(now()) @map("updated_at") @db.Timestamptz(3)
   kind          String
   weekVersionId String?      @map("week_version_id") @db.Uuid
+  wodId         String?      @map("wod_id") @db.Uuid
   status        String
   attempt       Int          @default(0) @db.SmallInt
   storageKey    String?      @map("storage_key")
@@ -16,8 +17,10 @@ model PdfArtifact {
   failureCode   String?      @map("failure_code")
   generatedAt   DateTime?    @map("generated_at") @db.Timestamptz(3)
   weekVersion   WeekVersion? @relation(fields: [tenantId, weekVersionId], references: [tenantId, id], map: "pdf_artifacts_version_fkey", onDelete: Cascade, onUpdate: Cascade)
+  wod           Wod?         @relation(fields: [tenantId, wodId], references: [tenantId, id], map: "pdf_artifacts_wod_fkey", onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([tenantId, id], map: "pdf_artifacts_tenant_id_id_key")
   @@index([weekVersionId, createdAt(sort: Desc)], map: "pdf_artifacts_version_created_idx")
+  @@index([wodId, createdAt(sort: Desc)], map: "pdf_artifacts_wod")
   @@map("pdf_artifacts")
 }

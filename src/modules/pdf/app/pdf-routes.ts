@@ -69,8 +69,8 @@ export class PdfRoutes {
 const problemsOf = (a: ArtifactRow): PdfMeta['problems'] =>
   (a.qa?.problems ?? []).slice(0, 50).map((p) => ({ code: p.code.slice(0, 40), page: p.page !== null && p.page >= 1 && p.page <= 20 ? p.page : null, detail: p.detail.slice(0, 300), suggestion: suggestionFor(a.kind, p.code) }));
 
-/** O aluno nunca vê `qa_failed`, motivo nem problemas (L-109): para ele `qa_failed` é `failed`. */
-function toMeta(a: ArtifactRow | null, access: PdfSubjectAccess): PdfMeta {
+/** O aluno nunca vê `qa_failed`, motivo nem problemas (L-109): para ele `qa_failed` é `failed`. A rota 81 (WOD, HIST-ET-022) usa a mesma regra. */
+export function toMeta(a: ArtifactRow | null, access: PdfSubjectAccess): PdfMeta {
   const deliveredAt = access.deliveredAt?.toISOString() ?? null;
   if (!a) return { artifactId: null, status: 'none', fileName: null, pages: null, bytes: null, generatedAt: null, failureCode: null, problems: [], deliveredAt };
   const coach = access.viewer === 'coach';

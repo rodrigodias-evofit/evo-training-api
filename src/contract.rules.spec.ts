@@ -38,13 +38,31 @@ describe('os controladores da ficha estão registrados', () => {
 describe('dado de saúde nunca se mistura com dado comum', () => {
   const healthKeys = ops.filter((o) => o.op['x-health']);
   const painKeys = ['get /v1/pain-alerts', 'post /v1/pain-alerts/{alertId}/seen']; // rotas 67 e 68 (HIST-ET-018): só o treinador, só alerta de dor
-  const injuryHealthKeys = healthKeys.filter((o) => !painKeys.includes(o.key));
-  it('só as rotas de lesão (33, 34, 35) e de alerta de dor (67, 68) levam a marca x-health, e todas exigem a autorização health', () => {
+  // Sprint 5 (HIST-ET-023 e 024): refeição, foto e análise de refeição. Cada rota leva as autorizações que a história manda (L-25 e L-47).
+  const s5Health: Record<string, string[]> = {
+    'get /v1/athletes/{athleteId}/meals': ['health', 'health_diary'],
+    'get /v1/athletes/{athleteId}/meals/summary': ['health', 'health_diary'],
+    'post /v1/athletes/me/meals/{mealId}/analysis': ['meal_ai', 'health_diary'],
+    'post /v1/athletes/me/meals/{mealId}/analysis/confirm': ['meal_ai', 'health_diary'],
+    'post /v1/athletes/me/photos': ['health_diary'],
+    'get /v1/photos/{photoId}/link': ['health_diary', 'album'],
+    'get /v1/photos/{photoId}/content': ['health_diary', 'album'],
+  };
+  const injuryHealthKeys = healthKeys.filter((o) => !painKeys.includes(o.key) && !(o.key in s5Health));
+  it('só as rotas de lesão (33, 34, 35) e de alerta de dor (67, 68) levam a marca x-health health; as do sprint 5 levam as suas', () => {
     expect(healthKeys.map((o) => o.key).sort()).toEqual([
       'get /v1/athletes/{athleteId}/injuries', 'get /v1/pain-alerts', 'patch /v1/athletes/{athleteId}/injuries/{injuryId}', 'post /v1/athletes/{athleteId}/injuries',
-      'post /v1/pain-alerts/{alertId}/seen',
-    ]);
-    for (const o of healthKeys) expect(o.op['x-health']).toEqual(['health']);
+      'post /v1/pain-alerts/{alertId}/seen', ...Object.keys(s5Health),
+    ].sort());
+    for (const o of healthKeys) expect(o.op['x-health'], o.key).toEqual(s5Health[o.key] ?? ['health']);
+  });
+  it('rotas de saúde do sprint 5: nenhum administrador, e o 403 responde CONSENT_REQUIRED com kinds em details', () => {
+    for (const o of healthKeys.filter((x) => x.key in s5Health)) {
+      expect((o.op['x-roles'] as string[] | undefined) ?? [], o.key).not.toContain('admin');
+      const r403 = (o.op.responses as Json)['403'] as Json;
+      expect(String(r403.description), o.key).toContain('CONSENT_REQUIRED');
+      expect(r403['x-details-item'], o.key).toMatchObject({ required: ['kinds'] });
+    }
   });
   it('rota de lesão não admite administrador e responde CONSENT_REQUIRED', () => {
     for (const o of injuryHealthKeys) {
@@ -136,6 +154,15 @@ describe('coerência com o que já existe', () => {
       'post /v1/week-versions/{versionId}/pdf 409',
       'post /v1/sync/batch 413',
       'post /v1/pain-alerts/{alertId}/seen 403',
+      // Sprint 5: PDF do WOD (rota 81) e as rotas de saúde de refeição e foto (84 a 90), com a autorização que falta em details.
+      'get /v1/wods/{wodId}/pdf 409',
+      'get /v1/athletes/{athleteId}/meals 403',
+      'get /v1/athletes/{athleteId}/meals/summary 403',
+      'post /v1/athletes/me/meals/{mealId}/analysis 403',
+      'post /v1/athletes/me/meals/{mealId}/analysis/confirm 403',
+      'post /v1/athletes/me/photos 403',
+      'get /v1/photos/{photoId}/link 403',
+      'get /v1/photos/{photoId}/content 403',
     ].sort());
   });
 });

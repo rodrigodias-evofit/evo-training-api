@@ -12,6 +12,7 @@ export interface ArtifactRow {
   createdAt: Date;
   kind: PdfKind;
   weekVersionId: string | null;
+  wodId: string | null;
   status: PdfStatus;
   attempt: number;
   storageKey: string | null;
@@ -24,11 +25,11 @@ export interface ArtifactRow {
   generatedAt: Date | null;
 }
 interface Sql {
-  id: string; tenant_id: string; created_at: Date; kind: PdfKind; week_version_id: string | null; status: PdfStatus; attempt: number; storage_key: string | null;
+  id: string; tenant_id: string; created_at: Date; kind: PdfKind; week_version_id: string | null; wod_id: string | null; status: PdfStatus; attempt: number; storage_key: string | null;
   file_name: string | null; sha256: Buffer | null; bytes: number | null; pages: number | null; qa: PdfQa | null; failure_code: PdfFailureCode | null; generated_at: Date | null;
 }
 const toRow = (r: Sql): ArtifactRow => ({
-  id: r.id, tenantId: r.tenant_id, createdAt: r.created_at, kind: r.kind, weekVersionId: r.week_version_id, status: r.status, attempt: r.attempt, storageKey: r.storage_key,
+  id: r.id, tenantId: r.tenant_id, createdAt: r.created_at, kind: r.kind, weekVersionId: r.week_version_id, wodId: r.wod_id, status: r.status, attempt: r.attempt, storageKey: r.storage_key,
   fileName: r.file_name, sha256: r.sha256 ? Buffer.from(r.sha256) : null, // o Prisma devolve bytea como Uint8Array
    bytes: r.bytes, pages: r.pages, qa: r.qa, failureCode: r.failure_code, generatedAt: r.generated_at,
 });
@@ -53,18 +54,45 @@ export class PdfArtifactsRepository {
   /** O último artefato da versão por `created_at` (desempate pelo id, que é uuidv7). */
   async latestOfVersion(versionId: string): Promise<ArtifactRow | null> {
     const r = await this.db.client().$queryRaw<Sql[]>`
-      SELECT id, tenant_id, created_at, kind, week_version_id, status, attempt::int AS attempt, storage_key, file_name, sha256, bytes, pages::int AS pages, qa, failure_code, generated_at FROM pdf_artifacts WHERE week_version_id = ${versionId}::uuid ORDER BY created_at DESC, id DESC LIMIT 1`;
+      SELECT id, tenant_id, created_at, kind, week_version_id, wod_id, status, attempt::int AS attempt, storage_key, file_name, sha256, bytes, pages::int AS pages, qa, failure_code, generated_at FROM pdf_artifacts WHERE week_version_id = ${versionId}::uuid ORDER BY created_at DESC, id DESC LIMIT 1`;
     return r[0] ? toRow(r[0]) : null;
   }
 
+  /** HIST-ET-022: artefato `pending` de um WOD, na transação dada (a da publicação ou a da rota 82). */
+  async insertForWod(tx: TxClient, i: { tenantId: string; wodId: string }): Promise<string> {
+    const r = await tx.$queryRaw<{ id: string }[]>`
+      INSERT INTO pdf_artifacts (tenant_id, kind, wod_id, status) VALUES (${i.tenantId}::uuid, 'wod', ${i.wodId}::uuid, 'pending') RETURNING id`;
+    return r[0]!.id;
+  }
+
+  /** Serializa os pedidos do mesmo WOD até o fim da transação (a rota 82 não cria dois artefatos ao mesmo tempo). */
+  async lockWod(wodId: string): Promise<void> {
+    await this.db.client().$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${wodId}, 22))`;
+  }
+
+  /** O último artefato do WOD por `created_at` (desempate pelo id, que é uuidv7). */
+  async latestByWod(wodId: string): Promise<ArtifactRow | null> {
+    const r = await this.db.client().$queryRaw<Sql[]>`
+      SELECT id, tenant_id, created_at, kind, week_version_id, wod_id, status, attempt::int AS attempt, storage_key, file_name, sha256, bytes, pages::int AS pages, qa, failure_code, generated_at FROM pdf_artifacts WHERE wod_id = ${wodId}::uuid ORDER BY created_at DESC, id DESC LIMIT 1`;
+    return r[0] ? toRow(r[0]) : null;
+  }
+
+  /** Estado do último artefato de cada WOD da lista. WOD sem artefato não aparece no mapa. */
+  async latestStatusByWods(wodIds: readonly string[]): Promise<Map<string, PdfStatus>> {
+    if (wodIds.length === 0) return new Map();
+    const r = await this.db.client().$queryRaw<{ wod_id: string; status: PdfStatus }[]>`
+      SELECT DISTINCT ON (wod_id) wod_id, status FROM pdf_artifacts WHERE wod_id = ANY(${[...wodIds]}::uuid[]) ORDER BY wod_id, created_at DESC, id DESC`;
+    return new Map(r.map((x) => [x.wod_id, x.status]));
+  }
+
   async find(id: string): Promise<ArtifactRow | null> {
-    const r = await this.db.client().$queryRaw<Sql[]>`SELECT id, tenant_id, created_at, kind, week_version_id, status, attempt::int AS attempt, storage_key, file_name, sha256, bytes, pages::int AS pages, qa, failure_code, generated_at FROM pdf_artifacts WHERE id = ${id}::uuid`;
+    const r = await this.db.client().$queryRaw<Sql[]>`SELECT id, tenant_id, created_at, kind, week_version_id, wod_id, status, attempt::int AS attempt, storage_key, file_name, sha256, bytes, pages::int AS pages, qa, failure_code, generated_at FROM pdf_artifacts WHERE id = ${id}::uuid`;
     return r[0] ? toRow(r[0]) : null;
   }
 
   /** Trava a linha até o fim da transação: dois trabalhadores do mesmo artefato passam um de cada vez. */
   async lock(id: string): Promise<ArtifactRow | null> {
-    const r = await this.db.client().$queryRaw<Sql[]>`SELECT id, tenant_id, created_at, kind, week_version_id, status, attempt::int AS attempt, storage_key, file_name, sha256, bytes, pages::int AS pages, qa, failure_code, generated_at FROM pdf_artifacts WHERE id = ${id}::uuid FOR UPDATE`;
+    const r = await this.db.client().$queryRaw<Sql[]>`SELECT id, tenant_id, created_at, kind, week_version_id, wod_id, status, attempt::int AS attempt, storage_key, file_name, sha256, bytes, pages::int AS pages, qa, failure_code, generated_at FROM pdf_artifacts WHERE id = ${id}::uuid FOR UPDATE`;
     return r[0] ? toRow(r[0]) : null;
   }
 

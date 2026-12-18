@@ -64,6 +64,10 @@ export const messages: Record<ErrorCode, string> = {
   BATCH_TOO_LARGE: 'O lote de registros é grande demais. Envie menos registros por vez.',
   WOD_RULE_VIOLATION: 'O WOD não segue as regras do formato. Confira os movimentos.',
   WOD_NOT_EDITABLE: 'Este WOD já foi publicado. Duplique para editar.',
+  FILE_TOO_LARGE: 'A imagem é grande demais. O limite é 10 MB.',
+  FILE_TYPE_INVALID: 'Este arquivo não é uma imagem aceita. Envie uma foto JPEG, PNG ou WebP.',
+  LINK_EXPIRED: 'Este link expirou. Abra a foto de novo.',
+  STORAGE_UNAVAILABLE: 'Não foi possível guardar o arquivo agora. Tente de novo.',
 };
 
 // Textos do rodapé do WOD (HIST-ET-021): divisão por atleta em trio e em dupla.
@@ -72,4 +76,17 @@ export const wodTexts = {
   perAthleteNamed: (name: string, n: number) => `${name}: ${n} por atleta`,
   pairAlternate: 'Dupla: revezam',
   pairFree: 'Dupla: divisão livre',
+} as const;
+
+// Textos do PDF do WOD (HIST-ET-022). Nenhum traz dado de aluno.
+export const wodPdfTexts = {
+  scaledPrefix: 'Escalada:',
+  modality: { solo: 'Solo', pair: 'Dupla', trio: 'Trio' },
+  /** Nome do exercício quando o catálogo não tem nome (não acontece com exercício visível; protege o contrato, que exige texto). */
+  exerciseFallback: 'Exercício',
+  /** Prescrição quando o movimento não tem repetição, tempo, distância, caloria nem texto (o contrato exige texto). */
+  schemeFallback: 'Livre',
+  filePrefix: 'WOD',
+  teamFallback: 'Equipe',
+  titleFallback: 'WOD',
 } as const;

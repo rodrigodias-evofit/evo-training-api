@@ -66,7 +66,12 @@ export type ErrorCode =
   | 'BATCH_TOO_LARGE'
   // HIST-ET-021 (turmas e WOD)
   | 'WOD_RULE_VIOLATION'
-  | 'WOD_NOT_EDITABLE';
+  | 'WOD_NOT_EDITABLE'
+  // HIST-ET-023 (foto cifrada e link assinado): contrato do sprint 5.
+  | 'FILE_TOO_LARGE'
+  | 'FILE_TYPE_INVALID'
+  | 'LINK_EXPIRED'
+  | 'STORAGE_UNAVAILABLE';
 // as histórias seguintes acrescentam códigos a esta união e a messages.pt-BR.ts
 
 export class AppError extends Error {
