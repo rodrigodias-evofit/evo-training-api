@@ -20,8 +20,8 @@ export interface SettleFields {
   attempts: number;
   tokensIn: number | null;
   tokensOut: number | null;
-  costMicro: bigint | null; // nulo + chargeReserve: cobra a reserva da própria linha
-  chargeReserve: boolean;
+  costMicro: bigint; // custo informado
+  reserveCharges: number; // chamadas de custo desconhecido: cada uma cobra a reserva da própria linha (L-102)
   costEstimated: boolean;
   latencyMs: number | null;
 }
@@ -68,7 +68,7 @@ export class AiRequestsRepository {
   async settleRow(id: string, f: SettleFields): Promise<{ reserved_micro: bigint; cost_micro: bigint; period: string; tenant_id: string; kind: AiKind } | null> {
     const rows = await this.db.client().$queryRaw<{ reserved_micro: bigint; cost_micro: bigint; period: string; tenant_id: string; kind: AiKind }[]>`
       UPDATE ai_requests SET status = ${f.status}, failure_code = ${f.failureCode}, provider = ${f.provider}, model = ${f.model},
-        attempts = ${f.attempts}::smallint, tokens_in = ${f.tokensIn}::int, tokens_out = ${f.tokensOut}::int, cost_micro = COALESCE(${f.costMicro}::bigint, CASE WHEN ${f.chargeReserve} THEN reserved_micro ELSE 0 END),
+        attempts = ${f.attempts}::smallint, tokens_in = ${f.tokensIn}::int, tokens_out = ${f.tokensOut}::int, cost_micro = ${f.costMicro}::bigint + ${f.reserveCharges}::int * reserved_micro,
         cost_estimated = ${f.costEstimated}, latency_ms = ${f.latencyMs}::int, finished_at = now()
       WHERE id = ${id}::uuid AND status IN ('queued', 'running')
       RETURNING reserved_micro, cost_micro, period, tenant_id, kind`;

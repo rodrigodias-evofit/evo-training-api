@@ -166,7 +166,8 @@ describe('no máximo 2 chamadas por pedido, sem nova tentativa onde repetir só 
     const s = setup(st.gw);
     const r = await s.service.generate(s.input());
     expect(failure(r)).toEqual({ code: 'AI_PROVIDER_ERROR' });
-    expect(JSON.stringify(r)).not.toContain('pessoa@');
+    expect(JSON.stringify(r, (_k, v) => (typeof v === 'bigint' ? String(v) : v))).not.toContain('pessoa@');
+    expect(r.usage).toMatchObject({ costMicro: null, costEstimated: true, unknownCostCalls: 2 }); // não se sabe se saiu: cobra a reserva por tentativa (L-102)
     expect(st.calls()).toBe(2);
   });
   it('chamada externa com transação aberta é erro de programa e sobe', async () => {

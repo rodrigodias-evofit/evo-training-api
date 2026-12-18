@@ -1,6 +1,6 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
-import { BLOCK_KINDS, FORMAT_CODES } from '../../../method/index.js';
+import { BLOCK_KINDS, FORMAT_CODES, ITEM_LIMITS as L, loadProblems } from '../../../method/index.js';
 import {
   CHANGE_CATEGORIES, CHANGE_FIELDS, blockKindSchema, formatParamsSchema, loadKindSchema, ruleCodeSchema, ruleIdSchema, tuple, weekVersionSchema,
 } from './dto.js';
@@ -10,31 +10,25 @@ import {
 const dayIndexSchema = z.number().int().min(1).max(7);
 const partSchema = z.number().int().min(1).max(2);
 const dateSchema = z.iso.date();
-const twoDecimals = (v: number): boolean => Math.round(v * 100) / 100 === v;
-const halfStep = (v: number): boolean => Number.isInteger(v * 2);
 const LOAD_KINDS_INPUT = ['none', 'pct_1rm', 'rpe'] as const; // B10: kg novo não se grava; item antigo com kg continua legível
 
 export const itemInputSchema = z.object({
   id: z.uuid().optional(), // item existente, como veio da última leitura; ausente = item novo (origin coach)
   exerciseId: z.uuid(),
-  sets: z.number().int().min(1).max(20).nullable(),
-  reps: z.number().int().min(1).max(200).nullable(),
+  // Faixas de src/method/item-limits.ts: as mesmas que a resposta da IA cumpre no acceptWeekDraft.
+  sets: z.number().int().min(L.sets.min).max(L.sets.max).nullable(),
+  reps: z.number().int().min(L.reps.min).max(L.reps.max).nullable(),
   perSide: z.boolean(),
-  durationSec: z.number().int().min(1).max(7200).nullable(),
-  distanceM: z.number().int().min(1).max(100000).nullable(),
-  calories: z.number().int().min(1).max(1000).nullable(),
+  durationSec: z.number().int().min(L.durationSec.min).max(L.durationSec.max).nullable(),
+  distanceM: z.number().int().min(L.distanceM.min).max(L.distanceM.max).nullable(),
+  calories: z.number().int().min(L.calories.min).max(L.calories.max).nullable(),
   loadKind: z.enum(LOAD_KINDS_INPUT),
-  loadValue: z.number().min(0).max(999).nullable(),
-  rpe: z.number().min(1).max(10).nullable(), // passo de 0,5: conferido abaixo
+  loadValue: z.number().min(L.loadValue.min).max(L.loadValue.max).nullable(),
+  rpe: z.number().min(L.rpe.min).max(L.rpe.max).nullable(), // passo de 0,5: conferido abaixo
   note: z.string().max(120).nullable(),
   changeKeep: z.boolean().default(false), // true mantém a marca do item `id`; marca pending nunca some por omissão
 }).strict().superRefine((it, ctx) => {
-  const bad = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message });
-  if (it.loadValue !== null && !twoDecimals(it.loadValue)) bad('loadValue', 'até 2 casas decimais');
-  if (it.loadKind === 'none' && it.loadValue !== null) bad('loadValue', 'sem carga, o valor é nulo');
-  if (it.loadKind === 'pct_1rm' && it.loadValue !== null && (it.loadValue < 1 || it.loadValue > 130)) bad('loadValue', 'percentual de 1 a 130');
-  if (it.loadKind === 'rpe' && it.loadValue !== null && (it.loadValue < 1 || it.loadValue > 10 || !halfStep(it.loadValue))) bad('loadValue', 'RPE de 1 a 10, passo de 0,5');
-  if (it.rpe !== null && !halfStep(it.rpe)) bad('rpe', 'passo de 0,5');
+  for (const [path, message] of loadProblems(it.loadKind, it.loadValue, it.rpe)) ctx.addIssue({ code: 'custom', path: [path], message });
 });
 export const blockInputSchema = z.object({
   part: partSchema,

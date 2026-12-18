@@ -1,3 +1,4 @@
+import { exerciseNameForAi } from '../../../platform/text/index.js';
 import { ExerciseAliases } from '../contracts/exercise-aliases.js';
 import type { AllowedExercise, Intent, Phase, WeekAiRequest, WeekDraft } from '../contracts/week.js';
 import type { BaseItem } from './accept-week-draft.js';
@@ -47,7 +48,11 @@ export function buildWeekRequest(input: WeekAiInput): { request: WeekAiRequest; 
   const aliases = ExerciseAliases.from(input.allowed.map((a) => a.id));
   const allowed: AllowedExercise[] = input.allowed
     .filter((a, i, all) => all.findIndex((b) => b.id === a.id) === i)
-    .map((a) => ({ id: aliases.toShort(a.id)!, name: a.name, pattern: a.pattern, kind: a.kind, equipment: [...a.equipment] }));
+    .map((a) => {
+      const id = aliases.toShort(a.id)!;
+      // O nome é dado, nunca instrução: só os caracteres de EXERCISE_NAME_RE seguem (vale também para nome gravado antes da regra).
+      return { id, name: exerciseNameForAi(a.name, `exercicio ${id}`), pattern: a.pattern, kind: a.kind, equipment: [...a.equipment] };
+    });
   const oneRmFor = [...new Set(input.oneRmFor.map((id) => aliases.toShort(id)).filter((s): s is string => s !== null))];
   const baseWeek: WeekDraft | null = input.baseWeek
     ? {

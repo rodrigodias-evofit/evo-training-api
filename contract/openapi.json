@@ -15082,7 +15082,9 @@
           "namePt": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 80
+            "maxLength": 80,
+            "pattern": "^[A-Za-z\\u00c0-\\u00d6\\u00d8-\\u00f6\\u00f8-\\u00ff\\u0300-\\u036f0-9 .,;:!?()'/-]+$",
+            "description": "Letras (com acento), números, espaço e a pontuação . , ; : ! ? ( ) ' / -. Sem quebra de linha nem caractere de controle."
           },
           "patternCode": {
             "type": "string",
@@ -15146,7 +15148,9 @@
           "namePt": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 80
+            "maxLength": 80,
+            "pattern": "^[A-Za-z\\u00c0-\\u00d6\\u00d8-\\u00f6\\u00f8-\\u00ff\\u0300-\\u036f0-9 .,;:!?()'/-]+$",
+            "description": "Letras (com acento), números, espaço e a pontuação . , ; : ! ? ( ) ' / -. Sem quebra de linha nem caractere de controle."
           },
           "patternCode": {
             "type": "string",

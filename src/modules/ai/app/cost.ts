@@ -14,33 +14,50 @@ export function estimateByTokens(tokensIn: number | null, tokensOut: number | nu
   return micro;
 }
 
-/**
- * Custo que o acerto grava e soma em `spent`. Informado: o valor. Pedido que saiu com custo desconhecido (`costMicro` nulo e estimado):
- * cobra a reserva, que o banco lê da própria linha. Pedido que nunca saiu: 0.
- */
-export function settleCostOf(usage: Usage | undefined): { costMicro: bigint | null; chargeReserve: boolean; estimated: boolean } {
-  if (!usage) return { costMicro: 0n, chargeReserve: false, estimated: false };
-  if (usage.costMicro !== null) return { costMicro: usage.costMicro, chargeReserve: false, estimated: usage.costEstimated };
-  return usage.costEstimated ? { costMicro: null, chargeReserve: true, estimated: true } : { costMicro: 0n, chargeReserve: false, estimated: false };
+/** Chamadas de custo desconhecido dentro do uso: a soma guarda a contagem; uma chamada só conta 1 se saiu sem custo (`costMicro` nulo e estimado). */
+export function unknownCostCalls(u: Usage): number {
+  if (u.unknownCostCalls !== undefined) return u.unknownCostCalls;
+  return u.costMicro === null && u.costEstimated ? 1 : 0;
 }
 
-/** Soma o uso das chamadas de um pedido. Uma chamada de custo desconhecido torna o total desconhecido (o acerto cobra a reserva: nunca subestima). */
+/**
+ * Custo que o acerto grava e soma em `spent`: `costMicro` + `reserveCharges` × a reserva da linha (o banco lê a reserva da própria linha).
+ * Informado: o valor. Cada chamada que saiu com custo desconhecido cobra uma reserva inteira (L-102), somada ao custo informado das outras.
+ * Pedido que nunca saiu: 0.
+ */
+export function settleCostOf(usage: Usage | undefined): { costMicro: bigint; reserveCharges: number; estimated: boolean } {
+  if (!usage) return { costMicro: 0n, reserveCharges: 0, estimated: false };
+  const n = unknownCostCalls(usage);
+  if (n === 0) return { costMicro: usage.costMicro ?? 0n, reserveCharges: 0, estimated: usage.costEstimated };
+  return { costMicro: usage.knownCostMicro ?? 0n, reserveCharges: n, estimated: true };
+}
+
+/**
+ * Soma o uso das chamadas de um pedido. Uma chamada de custo desconhecido torna o total desconhecido (`costMicro` nulo); a soma guarda
+ * quantas chamadas foram assim e o custo informado das demais, para o acerto cobrar uma reserva por chamada (nunca subestima).
+ */
 export function sumUsage(parts: Usage[], fallback: { provider: string; model: string }): Usage {
   const last = parts[parts.length - 1];
   const known = <T>(f: (u: Usage) => T | null): T | null => {
     const vs = parts.map(f).filter((v): v is T => v !== null);
     return vs.length ? vs.reduce((a, b) => ((a as number) + (b as number)) as T) : null;
   };
-  const unknownCost = parts.some((u) => u.costMicro === null && u.costEstimated);
-  const costs = parts.map((u) => u.costMicro).filter((v): v is bigint => v !== null);
+  const unknown = parts.reduce((a, u) => a + unknownCostCalls(u), 0);
+  const knownMicro = parts.reduce((a, u) => a + (unknownCostCalls(u) > 0 ? (u.knownCostMicro ?? 0n) : (u.costMicro ?? 0n)), 0n);
   return {
     provider: last?.provider ?? fallback.provider,
     model: last?.model ?? fallback.model,
     tokensIn: known((u) => u.tokensIn),
     tokensOut: known((u) => u.tokensOut),
-    costMicro: unknownCost ? null : costs.reduce((a, b) => a + b, 0n),
-    costEstimated: unknownCost || parts.some((u) => u.costEstimated),
+    costMicro: unknown > 0 ? null : knownMicro,
+    costEstimated: unknown > 0 || parts.some((u) => u.costEstimated),
     latencyMs: parts.reduce((a, u) => a + u.latencyMs, 0),
     attempts: parts.reduce((a, u) => a + u.attempts, 0),
+    ...(unknown > 0 ? { unknownCostCalls: unknown, knownCostMicro: knownMicro } : {}),
   };
+}
+
+/** Uso de uma chamada cujo envio não se pode confirmar (exceção do gateway que não é PiiLeakError): custo desconhecido, cobra uma reserva. */
+export function unknownCostUsage(m: { provider: string; model: string }): Usage {
+  return { provider: m.provider, model: m.model, tokensIn: null, tokensOut: null, costMicro: null, costEstimated: true, latencyMs: 0, attempts: 1 };
 }

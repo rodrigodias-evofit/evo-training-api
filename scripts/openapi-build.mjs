@@ -63,6 +63,12 @@ const consentKinds = ['health', 'health_diary', 'meal_ai', 'album', 'album_coach
 const withDetails = (response, item) => ({ ...response, 'x-details-item': item });
 const date = { type: 'string', format: 'date' };
 const lookupCode = { type: 'string', pattern: '^[a-z_]{2,30}$' };
+// O nome do exercício vai à IA como dado: letras (com acento), números, espaço comum e . , ; : ! ? ( ) ' / -. Sem quebra de linha nem caractere de controle.
+const exerciseName = {
+  type: 'string', minLength: 1, maxLength: 80,
+  pattern: "^[A-Za-z\\u00c0-\\u00d6\\u00d8-\\u00f6\\u00f8-\\u00ff\\u0300-\\u036f0-9 .,;:!?()'/-]+$",
+  description: "Letras (com acento), números, espaço e a pontuação . , ; : ! ? ( ) ' / -. Sem quebra de linha nem caractere de controle.",
+};
 const uniqueArray = (items, extra = {}) => ({ type: 'array', items, uniqueItems: true, ...extra });
 const exerciseKinds = ['strength', 'gymnastics', 'cardio', 'accessory'];
 const exerciseRegions = ['neck', 'shoulder', 'elbow_wrist', 'upper_back', 'lower_back', 'hip', 'knee', 'ankle_foot'];
@@ -2669,7 +2675,7 @@ const doc = {
       ExerciseDetail: obj([...exerciseRequired, 'substitutes'], { ...exerciseProps, substitutes: { type: 'array', items: ref('ExerciseSubstitute') } }),
       ExercisesPage: pageOf('Exercise'),
       CreateExerciseRequest: obj(['namePt', 'patternCode', 'kind', 'stressRegions', 'equipment'], {
-        namePt: { type: 'string', minLength: 1, maxLength: 80 },
+        namePt: exerciseName,
         patternCode: lookupCode,
         kind: { type: 'string', enum: exerciseKinds },
         stressRegions: uniqueArray({ type: 'string', enum: exerciseRegions }, { minItems: 1, maxItems: 8 }),
@@ -2679,7 +2685,7 @@ const doc = {
         isTechnique: { type: 'boolean', default: false },
       }),
       UpdateExerciseRequest: obj([], {
-        namePt: { type: 'string', minLength: 1, maxLength: 80 },
+        namePt: exerciseName,
         patternCode: lookupCode,
         kind: { type: 'string', enum: exerciseKinds },
         stressRegions: uniqueArray({ type: 'string', enum: exerciseRegions }, { minItems: 1, maxItems: 8 }),
