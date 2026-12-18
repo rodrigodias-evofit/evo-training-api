@@ -82,8 +82,10 @@ describe('corpo da chamada', () => {
   });
   it('dado pessoal no pedido lança PiiLeakError e nada é enviado', async () => {
     srv.seen.length = 0;
-    const dirty = { ...request, allowed: [{ ...request.allowed[0]!, name: 'pessoa@exemplo.test' }] };
+    const dirty = { ...request, allowed: [{ ...request.allowed[0]!, pattern: 'pessoa@exemplo.test' }] };
     await expect(gateway().generateWeek(dirty, { ...ctx(), forbidden: [] })).rejects.toBeInstanceOf(PiiLeakError); // pelo e-mail, mesmo sem lista
+    const mailName = { ...request, allowed: [{ ...request.allowed[0]!, name: 'pessoa@exemplo.test' }] };
+    expect(await gateway().generateWeek(mailName, ctx())).toMatchObject({ ok: false, failure: { reasons: ['REQUEST_SHAPE'] } }); // nome só com letras, números e pontuação simples
     const shaped = { ...request, equipment: ['pessoa@exemplo.test'] };
     expect(await gateway().generateWeek(shaped, ctx())).toMatchObject({ ok: false, failure: { reasons: ['REQUEST_SHAPE'] } }); // a forma fechada barra primeiro
     const named = { ...request, allowed: [{ ...request.allowed[0]!, name: 'Pessoa Exemplo' }] };

@@ -1,6 +1,7 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { cursorSchema, pageLimitSchema } from '../../../../platform/http/index.js';
+import { EXERCISE_NAME_RE } from '../../../../platform/text/index.js';
 
 // Rotas 40 a 46 (HIST-ET-009).
 // Regiões que um exercício carrega (L-30). `other` só existe em lesão, nunca em exercício.
@@ -63,7 +64,7 @@ export const exerciseIdParamSchema = z.object({ id: z.uuid() });
 
 // Rota 43: POST /v1/catalog/exercises. Os padrões (false) vêm só aqui: o PATCH não pode reaplicá-los.
 const writableShape = {
-  namePt: z.string().min(1).max(80),
+  namePt: z.string().min(1).max(80).regex(EXERCISE_NAME_RE), // o nome vai à IA: letras, números, espaço e . , ; : ! ? ( ) ' / -
   patternCode: lookupCodeSchema,
   kind: exerciseKindSchema,
   stressRegions: uniqueList(exerciseRegionSchema, 8, 1),

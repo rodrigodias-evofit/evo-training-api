@@ -1,4 +1,4 @@
-import { formatBadge, type Format } from '../../../method/index.js';
+import { formatBadge, itemLimitViolations, type Format } from '../../../method/index.js';
 import type { ExerciseAliases } from '../contracts/exercise-aliases.js';
 import { WeekDraftSchema, type WeekDraft } from '../contracts/week.js';
 
@@ -28,7 +28,8 @@ const formatOk = (format: Format | null, params: Record<string, number | null>):
 
 /**
  * A resposta da IA é entrada não confiável. Uma única violação reprova a resposta inteira (RF-4.12).
- * Ordem: esquema fechado, dia e parte, parâmetros do formato, exercício dentro da lista, mudança marcada, e só então as regras duras do método.
+ * Ordem: esquema fechado, dia e parte, parâmetros do formato, exercício dentro da lista, faixas do item (as da edição manual), mudança marcada,
+ * e só então as regras duras do método.
  */
 export function acceptWeekDraft(
   raw: unknown,
@@ -46,6 +47,8 @@ export function acceptWeekDraft(
       if (!formatOk(b.format, b.formatParams)) reasons.push(`FORMAT_PARAMS:${d.dayIndex}:${b.format}`);
       for (const it of b.items) {
         if (ctx.aliases.toReal(it.exercise) === null) reasons.push(`FORBIDDEN_EXERCISE:${safe(it.exercise)}`); // código desconhecido (e99, slug, uuid): rejeita a resposta inteira (L-39)
+        // Mesmas faixas da edição manual (src/method/item-limits.ts): reps 5000, sets 99, pct_1rm 500 ou rpe 0 não chegam ao banco.
+        for (const f of itemLimitViolations({ ...it, loadKind: it.load.kind, loadValue: it.load.value })) reasons.push(`LIMIT:${d.dayIndex}:${safe(it.exercise)}:${f}`);
         const base = ctx.base.find((x) => x.dayIndex === d.dayIndex && x.blockKind === b.kind && x.exercise === it.exercise);
         if (!base) {
           if (it.change) reasons.push(`CHANGE_WITHOUT_BASE:${d.dayIndex}:${safe(it.exercise)}`);

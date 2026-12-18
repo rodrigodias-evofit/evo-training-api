@@ -15,6 +15,8 @@ export { trioCheck, trioFooter } from './trio.js';
 export { lbToKg, duToSu, LB_TO_KG_TABLE, RUN_EQUIVALENTS, RPE_PCT_TABLE } from './conversions.v1.js';
 export { isValidVideoQuery, normalizeVideoQuery, buildVideoSearchUrl, DEFAULT_VIDEO_SEARCH_BASE_URL, VIDEO_QUERY_RE } from './video-query.js';
 export { pdfSafeText } from './pdf-text.js';
+export { ITEM_LIMITS, itemLimitViolations, loadProblems } from './item-limits.js';
+export type { ItemCountField } from './item-limits.js';
 export { INTENTS, REGIONS, BLOCK_KINDS, LOAD_KINDS } from './types.js';
 export type {
   Phase, Intent, BlockKind, Format, LoadKind, Region, GroupMode, ExerciseKind, ExerciseRef, Load, WeekItem, WeekDay, WeekTree,

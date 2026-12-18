@@ -1,5 +1,5 @@
 import { isValidVideoQuery } from '../../../method/index.js';
-import { nameKey } from '../../../platform/text/index.js';
+import { EXERCISE_NAME_RE, nameKey } from '../../../platform/text/index.js';
 import { SLUG_RE } from './slug.js';
 
 export type ExerciseKind = 'strength' | 'gymnastics' | 'cardio' | 'accessory';
@@ -55,6 +55,7 @@ export function parseCatalogFile(raw: unknown): ParseResult {
     const need = (cond: boolean, msg: string) => { if (!cond) { bad(msg); shapeOk = false; } };
     need(typeof slug === 'string' && SLUG_RE.test(slug), 'slug fora do formato.');
     need(typeof namePt === 'string' && namePt.trim().length >= 1 && namePt.length <= 80, 'nome com 1 a 80 caracteres.');
+    need(typeof namePt !== 'string' || EXERCISE_NAME_RE.test(namePt), 'nome só com letras, números, espaço e . , ; : ! ? ( ) \' / -.');
     need(typeof pattern === 'string' && KNOWN_PATTERNS.includes(pattern), 'padrão de movimento desconhecido.');
     need(typeof kind === 'string' && (EXERCISE_KINDS as readonly string[]).includes(kind), 'tipo desconhecido.');
     need(typeof videoQuery === 'string' && isValidVideoQuery(videoQuery), 'consulta de vídeo fora da regra.');

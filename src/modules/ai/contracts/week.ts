@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { EXERCISE_NAME_RE } from '../../../platform/text/index.js';
 import { BLOCK_KINDS, FORMAT_CODES, INTENTS, type BlockKind, type Format, type Intent, type Phase } from '../../../method/index.js'; // L-36: vocabulário único, só de src/method (o módulo `ai` pode importar `method`, que é puro)
 
 const tuple = <T extends string>(xs: readonly T[]) => xs as unknown as [T, ...T[]];
@@ -75,7 +76,7 @@ export const WeekAiRequestSchema = z.strictObject({
     .array(
       z.strictObject({
         id: z.string().regex(/^e[0-9]{1,4}$/),
-        name: z.string().min(1).max(120),
+        name: z.string().min(1).max(120).regex(EXERCISE_NAME_RE), // sem quebra de linha nem caractere de controle (buildWeekRequest limpa antes)
         pattern: z.string().max(40),
         kind: z.enum(['strength', 'gymnastics', 'cardio', 'accessory']),
         equipment: z.array(code).max(20),
