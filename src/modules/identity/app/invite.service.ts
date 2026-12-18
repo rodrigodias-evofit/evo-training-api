@@ -12,7 +12,12 @@ export interface CreateInviteInput {
   roles: { isAdmin: boolean; isCoach: boolean; isAthlete: boolean };
   coachId?: string | null;
   createdBy: string | null; // nulo = criado pelo operador (comando team:create)
+  /** Convite de aluno: quem confirmou que a pessoa tem 18 anos ou mais, e quando. Nulo nos outros papéis. */
+  adultConfirmation?: { by: string; at: Date | null } | null;
 }
+
+/** Detalhe do 422 quando o convite de aluno chega sem `adultConfirmed: true`. */
+export const ADULT_CONFIRMATION_REQUIRED = { path: 'adultConfirmed', code: 'adult_confirmation_required' } as const;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function normalizeEmail(raw: string): string {
@@ -39,6 +44,9 @@ export class InviteService {
       if (!rolesAreValid(roles)) throw new AppError('ROLE_INVALID', 422);
       const coachId = input.coachId ?? null;
       if (coachId !== null && (!roles.athlete || !(await this.invites.isActiveCoach(coachId)))) throw new AppError('ROLE_INVALID', 422);
+      // Aluno só entra com a confirmação de 18 anos ou mais de quem convida. O reenvio traz a confirmação do convite antigo.
+      const adult = roles.athlete ? (input.adultConfirmation ?? null) : null;
+      if (roles.athlete && adult === null) throw new AppError('VALIDATION_FAILED', 422, [ADULT_CONFIRMATION_REQUIRED]);
       // O e-mail é único no sistema inteiro; a resposta nunca diz em qual equipe ele está.
       if (await this.gate.userByEmail(email)) throw new AppError('EMAIL_IN_USE', 409);
 
@@ -49,7 +57,7 @@ export class InviteService {
       const { token, hash } = newToken(tenantId);
       let row;
       try {
-        row = await this.invites.insert({ email, roles, coachId, tokenHash: hash, createdBy: input.createdBy });
+        row = await this.invites.insert({ email, roles, coachId, tokenHash: hash, createdBy: input.createdBy, adultConfirmation: adult });
       } catch (e) {
         if (isUniqueViolation(e, 'invites_open_email_uq')) throw new AppError('CONFLICT', 409); // "Já existe um convite aberto; use reenviar."
         throw e;
@@ -57,7 +65,7 @@ export class InviteService {
       await this.audit.record('invite.create', {
         objectType: 'invite',
         objectId: row.id,
-        meta: { roles: input.roles, resend: opts.resend === true },
+        meta: { roles: input.roles, resend: opts.resend === true, ...(adult ? { adultConfirmed: true as const } : {}) },
         ...(input.createdBy === null ? { actor: { kind: 'operator' as const } } : {}),
       });
       return { invite: toInviteDto(row), token };

@@ -33,13 +33,19 @@ export interface InviteBody {
   email: string;
   roles: { admin: boolean; coach: boolean; athlete: boolean };
   coachId?: string;
+  adultConfirmed?: boolean;
 }
 export const COACH_ROLES = { admin: false, coach: true, athlete: false };
 export const ATHLETE_ROLES = { admin: false, coach: false, athlete: true };
 export const ADMIN_ROLES = { admin: true, coach: false, athlete: false };
 
+/** Convite de aluno sem o campo `adultConfirmed` sai com `adultConfirmed: true` (quem convida confirma 18 anos ou mais). Para testar a falta, mande o campo. */
 export const createInvite = (app: INestApplication, token: string, body: InviteBody, key: string = randomUUID()): Promise<ApiResult<any>> =>
-  api(app, 'POST', '/v1/team/invites', { token, body, headers: { 'idempotency-key': key } });
+  api(app, 'POST', '/v1/team/invites', {
+    token,
+    body: body.roles.athlete && !('adultConfirmed' in body) ? { ...body, adultConfirmed: true } : body,
+    headers: { 'idempotency-key': key },
+  });
 
 export const acceptBody = (token: string, over: Record<string, unknown> = {}) => ({
   token,

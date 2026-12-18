@@ -26,7 +26,7 @@ export class InviteAdminService {
     private readonly mailer: InviteMailer,
   ) {}
 
-  async create(actor: Actor, body: { email: string; roles: Roles; coachId?: string }) {
+  async create(actor: Actor, body: { email: string; roles: Roles; coachId?: string; adultConfirmed?: boolean }) {
     const { invite, token, teamName } = await this.db.transaction(async () => {
       await this.assertDailyQuota();
       const r = await this.service.create({
@@ -34,6 +34,8 @@ export class InviteAdminService {
         roles: { isAdmin: body.roles.admin, isCoach: body.roles.coach, isAthlete: body.roles.athlete },
         coachId: body.coachId ?? null,
         createdBy: actor.userId,
+        // `at: null`: o banco grava now(), a mesma hora da transação.
+        adultConfirmation: body.adultConfirmed === true ? { by: actor.userId, at: null } : null,
       });
       return { ...r, teamName: (await this.invites.teamName()) ?? '' };
     });
@@ -52,7 +54,14 @@ export class InviteAdminService {
       // O treinador do aluno pode ter sido desativado desde o primeiro convite: o novo convite segue sem vínculo.
       const coachId = old.coach_id && (await this.invites.isActiveCoach(old.coach_id)) ? old.coach_id : null;
       const r = await this.service.create(
-        { email: old.email, roles: { isAdmin: old.is_admin, isCoach: old.is_coach, isAthlete: old.is_athlete }, coachId, createdBy: actor.userId },
+        {
+          email: old.email,
+          roles: { isAdmin: old.is_admin, isCoach: old.is_coach, isAthlete: old.is_athlete },
+          coachId,
+          createdBy: actor.userId,
+          // O reenvio não pede a confirmação de novo: copia quem confirmou e quando.
+          adultConfirmation: old.adult_confirmed_by ? { by: old.adult_confirmed_by, at: old.adult_confirmed_at } : null,
+        },
         { resend: true },
       );
       return { ...r, teamName: (await this.invites.teamName()) ?? '' };

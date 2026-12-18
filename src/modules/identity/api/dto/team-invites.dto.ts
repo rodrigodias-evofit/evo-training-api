@@ -11,6 +11,7 @@ export const createInviteRequestSchema = z.object({
   email: z.string().min(1).max(254),
   roles: rolesSchema,
   coachId: z.uuid().optional(), // só para aluno: ROLE_INVALID se não for treinador ativo da equipe
+  adultConfirmed: z.boolean().optional(), // aluno: obrigatório e true (quem convida confirma 18 anos ou mais); sem ele, 422
 });
 export const inviteItemSchema = z.object({
   id: z.uuid(),
