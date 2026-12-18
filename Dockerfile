@@ -23,6 +23,8 @@ RUN useradd --system --uid 10001 evo
 COPY --from=deps /app/package.json ./
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
+# HIST-ET-027: a rota 103 lê o aviso na inicialização; sem o arquivo a API não sobe.
+COPY docs/privacidade-aviso.md ./docs/privacidade-aviso.md
 USER evo
 EXPOSE 4310
 # A migração roda fora da API, com o papel evo_migrator: `prisma migrate deploy`.

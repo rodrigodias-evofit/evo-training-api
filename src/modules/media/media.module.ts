@@ -2,7 +2,6 @@ import { Module, type OnModuleInit } from '@nestjs/common';
 import { Clock, SystemClock } from '../../platform/clock/index.js';
 import { ENV, type Env } from '../../platform/config/index.js';
 import { ringFromEnv } from '../../platform/crypto/index.js';
-import { EXPORT_CONTEXT, NoExportContext } from '../../platform/ports/index.js';
 import { JobRegistry, mediaPurgeWorker, SweepRegistry } from '../../platform/queue/index.js';
 import { PhotoFileInterceptor, PhotoUploadLimiter, PhotoUploadRateInterceptor } from './api/photo-upload.interceptor.js';
 import { PhotosController } from './api/photos.controller.js';
@@ -12,6 +11,8 @@ import { MEDIA_KEYRING, PhotoService } from './app/photo.service.js';
 import { PhotoDeletingHooks } from './domain/photo-deleting-hook.js';
 import { PhotoPolicyRegistry } from './domain/photo-policy.js';
 import { PhotoRepository } from './infra/photo.repository.js';
+import { PersonalDataRegistry } from '../../platform/privacy/index.js';
+import { MediaPrivacyParticipant } from './app/privacy.participant.js';
 
 /**
  * Mídia (HIST-ET-023): foto reprocessada, cifrada e aberta só por link assinado. Sem a chave mestra ou o segredo do link, a partida cai.
@@ -20,6 +21,7 @@ import { PhotoRepository } from './infra/photo.repository.js';
 @Module({
   controllers: [PhotosController],
   providers: [
+    MediaPrivacyParticipant,
     { provide: Clock, useClass: SystemClock },
     {
       provide: MEDIA_KEYRING,
@@ -29,7 +31,6 @@ import { PhotoRepository } from './infra/photo.repository.js';
         return ringFromEnv(env);
       },
     },
-    { provide: EXPORT_CONTEXT, useClass: NoExportContext },
     PhotoRepository, PhotoService, PhotoLinkService, PhotoPolicyRegistry, PhotoDeletingHooks, PhotoSweep,
     PhotoUploadLimiter, PhotoUploadRateInterceptor, PhotoFileInterceptor,
   ],
@@ -37,6 +38,8 @@ import { PhotoRepository } from './infra/photo.repository.js';
 })
 export class MediaModule implements OnModuleInit {
   constructor(
+    private readonly personalData: PersonalDataRegistry,
+    private readonly privacyParticipant: MediaPrivacyParticipant,
     private readonly jobs: JobRegistry,
     private readonly sweeps: SweepRegistry,
     private readonly photos: PhotoService,
@@ -44,6 +47,7 @@ export class MediaModule implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
+    this.personalData.register(this.privacyParticipant); // HIST-ET-027: participante de dados pessoais
     this.jobs.register('media.purge', mediaPurgeWorker({ purge: (id) => this.photos.purgeDeleting(id) }));
     this.sweeps.register('media.photos', () => this.sweep.run().then(() => undefined));
   }

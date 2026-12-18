@@ -41,6 +41,8 @@ import { ExerciseLookup } from './infra/exercise-lookup.js';
 import { PdfSourceRepository } from './infra/pdf-source.repository.js';
 import { ReviewRepository } from './infra/review.repository.js';
 import { WeeksRepository } from './infra/weeks.repository.js';
+import { PersonalDataRegistry } from '../../platform/privacy/index.js';
+import { WeeksPrivacyParticipant } from './app/privacy.participant.js';
 
 /** Pedido de IA parado há mais que isto (e mais que o tempo máximo da chamada) é fechado pela varredura. */
 export const staleAfterSec = (env: Pick<Env, 'AI_TIMEOUT_MS_TOTAL'>): number => Math.max(300, Math.ceil(env.AI_TIMEOUT_MS_TOTAL / 1000) + 120);
@@ -49,6 +51,7 @@ export const staleAfterSec = (env: Pick<Env, 'AI_TIMEOUT_MS_TOTAL'>): number => 
   imports: [AccessModule, AiModule, AthletesModule, AuditModule, CatalogModule, PdfModule],
   controllers: [WeeksController, ContentController, ApproveController],
   providers: [
+    WeeksPrivacyParticipant,
     { provide: Clock, useClass: SystemClock },
     WeeksRepository, ExerciseLookup, TreeReader, TreeWriter, WeekMethodContext, WeekAccess, WeekViews, VersionGuard, HealthContext, WeekSubject,
     IntentOptions, CreateWeek, ListWeeks, GetWeek, SubmitDraft, DeleteDraft, AiWeekWorker,
@@ -63,6 +66,8 @@ export const staleAfterSec = (env: Pick<Env, 'AI_TIMEOUT_MS_TOTAL'>): number => 
 })
 export class WeeksModule implements OnModuleInit {
   constructor(
+    private readonly personalData: PersonalDataRegistry,
+    private readonly privacyParticipant: WeeksPrivacyParticipant,
     private readonly subjects: AiRequestSubjectRegistry,
     private readonly subject: WeekSubject,
     private readonly sweeps: SweepRegistry,
@@ -77,6 +82,7 @@ export class WeeksModule implements OnModuleInit {
 
   /** Registro por método (L-27): quem trata a fila, o varredor e o achado do pedido de IA são do módulo, mas as filas e o corredor são da plataforma. */
   onModuleInit(): void {
+    this.personalData.register(this.privacyParticipant); // HIST-ET-027: participante de dados pessoais
     this.subjects.register('week', (aiRequestId) => this.subject.versionIdByAiRequest(aiRequestId));
     this.jobs.register('ai.week', (p) => this.worker.handle(p));
     this.pdfRegistry.register('week', this.pdfProvider);

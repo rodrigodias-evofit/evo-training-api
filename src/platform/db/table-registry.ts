@@ -65,4 +65,8 @@ export const tableRegistry: readonly TableEntry[] = [
   { name: 'meal_analyses', scope: 'T', health: true, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: null, exporter: null, eraser: null },
   // HIST-ET-025: medida corporal (dado de saúde, L-3). Apagar remove a linha. O exportador e o apagador são da HIST-ET-027.
   { name: 'body_measurements', scope: 'T', health: true, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: 'athlete_id', exporter: null, eraser: null },
+  // HIST-ET-027: pedidos de exportação e de apagamento da conta. O destino de cada tabela (exportar e apagar, ficar ou não ser dado de pessoa)
+  // está nos participantes de `src/platform/privacy` e em NOT_PERSONAL; test/privacy/participants.spec.ts confere que toda linha daqui tem um.
+  { name: 'export_requests', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: 'user_id', exporter: null, eraser: null },
+  { name: 'deletion_requests', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: 'user_id', exporter: null, eraser: null },
 ];

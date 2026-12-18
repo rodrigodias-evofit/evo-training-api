@@ -291,3 +291,48 @@ describe('HIST-ET-025: medidas fora do registro', () => {
     expect(hits(metas)).toEqual([]);
   });
 });
+
+// ---- HIST-ET-027: exportação, apagamento e rota 8 fora do registro (critério 16) ----
+describe('HIST-ET-027: direitos do titular fora do registro', () => {
+  it('rota 8, exportação (pedido, trabalho, link, download) e apagamento não deixam e-mail, nome, texto, senha nem link em registro nem em meta', async () => {
+    const { randomUUID } = await import('node:crypto');
+    const { newToken } = await import('../../src/platform/crypto/token.js');
+    const { BossService } = await import('../../src/platform/queue/index.js');
+    const { testPasswordHash } = await import('../support/seed-full.js');
+    const { baseUrl } = await import('../support/app.js');
+    const S27 = { email: 'sentinela.titular@exemplo.test', name: 'Titular Sentinela', meal: 'refeicao-sentinela-27aa', pass: 'SENHA-sentinela-errada-27' };
+    const id = randomUUID();
+    await admin.query(
+      `INSERT INTO users (id, tenant_id, email, name, password_hash, is_athlete, birth_date) VALUES ($1, $2, $3, $4, $5, true, '1990-01-01')`,
+      [id, A.tenantId, S27.email, S27.name, await testPasswordHash()],
+    );
+    await admin.query(`INSERT INTO meals (tenant_id, athlete_id, eaten_at, kind, description, kcal) VALUES ($1, $2, now(), 'lunch', $3, 600)`, [A.tenantId, id, S27.meal]);
+    const { token, hash } = newToken(A.tenantId);
+    await admin.query(`INSERT INTO sessions (tenant_id, user_id, token_hash, client, expires_at) VALUES ($1, $2, $3, 'web', now() + interval '1 day')`, [A.tenantId, id, hash]);
+    remember(token);
+    const from = lines.length;
+    const call = (method: string, path: string, body?: unknown) => api<any>(app, method, path, { token, body, headers: { 'idempotency-key': randomUUID() } });
+    expect((await call('PATCH', '/v1/me', { email: 'sentinela.novo@exemplo.test', currentPassword: S27.pass })).status).toBe(422);
+    expect((await call('PATCH', '/v1/me', { name: `${S27.name} Dois` })).status).toBe(200);
+    const ex = await call('POST', '/v1/me/exports');
+    expect(ex.status).toBe(202);
+    await app.get(BossService).drain('privacy.export');
+    expect((await call('POST', `/v1/me/exports/${ex.body.exportId}/link`, { password: S27.pass })).status).toBe(422);
+    const l = await call('POST', `/v1/me/exports/${ex.body.exportId}/link`, { password: TEST_PASSWORD });
+    expect(l.status).toBe(200);
+    const sig = /sig=([0-9a-f]{64})/.exec(l.body.url)![1]!;
+    expect((await fetch(`${baseUrl(app)}${l.body.url}`)).status).toBe(200);
+    expect((await call('POST', '/v1/me/deletion', { password: S27.pass })).status).toBe(422);
+    expect((await call('POST', '/v1/me/deletion', { password: TEST_PASSWORD })).status).toBe(202);
+    await app.get(BossService).drain('privacy.erase');
+    expect((await admin.query('SELECT status FROM users WHERE id = $1', [id])).rows[0].status).toBe('erased');
+    const mine = lines.slice(from);
+    expect(mine.length).toBeGreaterThanOrEqual(8);
+    for (const s of [S27.email, 'sentinela.novo', S27.name, S27.meal, S27.pass, TEST_PASSWORD, sig, 'sig=', 'exp=', `${A.tenantId}/exports`, ex.body.exportId, token]) { // a rota sai só como padrão (`:exportId`)
+      expect(mine.filter((x) => x.includes(s)), s).toEqual([]);
+    }
+    const metas = (await admin.query('SELECT meta::text AS m FROM audit_log WHERE subject_user_id = $1 OR actor_user_id = $1', [id])).rows.map((r) => r.m as string);
+    expect(metas.length).toBeGreaterThanOrEqual(3);
+    for (const m of metas) for (const s of [S27.email, S27.name, S27.meal, S27.pass, sig]) expect(m).not.toContain(s);
+  }, 60_000);
+});

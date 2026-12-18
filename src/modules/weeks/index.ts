@@ -12,3 +12,4 @@ export { PDF_REQUESTER } from './domain/pdf-request.port.js';
 export type { PdfRequestPort, WeekApprovedEvent } from './domain/pdf-request.port.js';
 export { athleteWeekSchema } from './api/approve.dto.js';
 export { ApproveRepository } from './infra/approve.repository.js'; // consultas da semana publicada, usadas também pelo pacote sem internet (L-116)
+export { WeeksPrivacyParticipant } from './app/privacy.participant.js';

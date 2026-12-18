@@ -1,0 +1,44 @@
+// HIST-ET-027. Pedido de exportação dos dados do aluno (arquivo cifrado em envelope) e pedido de apagamento da conta.
+// Os índices parciais `export_requests_expiry`, `export_requests_open`, `deletion_requests_one_open` e `deletion_requests_open`
+// ficam só no SQL: o Prisma não declara índice parcial. Os CHECK de `status` também ficam só no SQL.
+model ExportRequest {
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
+  userId      String    @map("user_id") @db.Uuid
+  status      String
+  requeues    Int       @default(0) @db.SmallInt
+  storageKey  String?   @map("storage_key")
+  bytes       BigInt?
+  sha256      Bytes?
+  dekWrapped  Bytes?    @map("dek_wrapped")
+  nonce       Bytes?
+  keyVersion  Int?      @map("key_version") @db.SmallInt
+  failureCode String?   @map("failure_code")
+  expiresAt   DateTime? @map("expires_at") @db.Timestamptz(3)
+  user        User      @relation("ExportRequestUser", fields: [tenantId, userId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenantId, id])
+  @@index([userId, createdAt(sort: Desc)], map: "export_requests_user")
+  @@map("export_requests")
+}
+
+// `cleanup` guarda só ids e chaves de arquivo (L-42). A linha fica depois do apagamento (L-8): é a prova dele.
+model DeletionRequest {
+  id             String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId       String    @map("tenant_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
+  userId         String    @map("user_id") @db.Uuid
+  status         String
+  healthPurgedAt DateTime? @map("health_purged_at") @db.Timestamptz(3)
+  completedAt    DateTime? @map("completed_at") @db.Timestamptz(3)
+  failureCode    String?   @map("failure_code")
+  requeues       Int       @default(0) @db.SmallInt
+  cleanup        Json      @default("{}")
+  user           User      @relation("DeletionRequestUser", fields: [tenantId, userId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenantId, id])
+  @@map("deletion_requests")
+}

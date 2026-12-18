@@ -66,9 +66,11 @@ describe('banco: índice parcial e CHECK', () => {
       code: '23514', constraint: 'athlete_links_distinct_chk',
     });
   });
-  it('o papel app não apaga vínculo', async () => {
+  // HIST-ET-027 (L-64): a migração 0027 devolve DELETE ao papel `app` só para o apagamento de conta; nenhuma rota apaga vínculo
+  // (a troca de treinador encerra com `ended_at`, ver rota 23 abaixo). O `down.sql` da 0027 volta ao REVOKE da HIST-ET-006.
+  it('o papel app apaga vínculo só depois da migração 0027 (apagamento de conta)', async () => {
     const r = await q(`SELECT has_table_privilege('app', 'athlete_links', 'DELETE') AS d`);
-    expect(r[0].d).toBe(false);
+    expect(r[0].d).toBe(true);
   });
 });
 

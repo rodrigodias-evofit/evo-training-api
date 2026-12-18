@@ -1,5 +1,6 @@
 // Matriz de autorização: rota x persona. Uma rota autenticada nova no contrato sem linha aqui reprova o authz-matrix.spec.
 import { randomUUID } from 'node:crypto';
+import { TEST_PASSWORD } from '../support/seed-full.js';
 
 export type Persona = 'anon' | 'admin' | 'coach' | 'athlete' | 'adminCoach' | 'otherCoach' | 'otherTeamAdmin';
 export const PERSONAS: Persona[] = ['anon', 'admin', 'coach', 'athlete', 'adminCoach', 'otherCoach', 'otherTeamAdmin'];
@@ -288,6 +289,15 @@ export const routeCases: RouteCase[] = [
   { n: 94, contract: 'GET /v1/athletes/me/album/compare', method: 'GET', build: () => ({ path: `/v1/athletes/me/album/compare?a=${GHOST}&b=${randomUUID()}` }), expect: only(['athlete'], 403) },
   { n: 95, contract: 'DELETE /v1/athletes/me/album', method: 'DELETE', build: () => ({ path: `/v1/athletes/me/album?ids=${GHOST}` }), expect: only(['athlete'], 404) },
   { n: 96, contract: 'POST /v1/athletes/me/body-fat', method: 'POST', build: () => ({ path: '/v1/athletes/me/body-fat', body: {} }), expect: only(['athlete'], 403) },
+  // HIST-ET-027: direitos do titular. A rota 8 vale para todo papel (só o nome: sem senha). As outras são só do aluno, sobre os próprios dados.
+  // Rota 99 com a senha certa e exportação inexistente: 404. Rota 101 com senha errada (422): com a certa, a conta do aluno da matriz seria apagada.
+  // As rotas 100 (link assinado) e 103 (aviso) são públicas e ficam fora da matriz.
+  { n: 8, contract: 'PATCH /v1/me', method: 'PATCH', build: () => ({ path: '/v1/me', body: { name: 'Pessoa Exemplo' } }), expect: everyone(200) },
+  { n: 97, contract: 'POST /v1/me/exports', method: 'POST', build: () => ({ path: '/v1/me/exports', headers: idem() }), expect: only(['athlete'], 202) },
+  { n: 98, contract: 'GET /v1/me/exports', method: 'GET', build: () => ({ path: '/v1/me/exports' }), expect: only(['athlete'], 200) },
+  { n: 99, contract: 'POST /v1/me/exports/{exportId}/link', method: 'POST', build: () => ({ path: `/v1/me/exports/${GHOST}/link`, body: { password: TEST_PASSWORD } }), expect: only(['athlete'], 404) },
+  { n: 101, contract: 'POST /v1/me/deletion', method: 'POST', build: () => ({ path: '/v1/me/deletion', body: { password: 'senha-errada-da-matriz' }, headers: idem() }), expect: only(['athlete'], 422) },
+  { n: 102, contract: 'GET /v1/me/access-history', method: 'GET', build: () => ({ path: '/v1/me/access-history' }), expect: only(['athlete'], 200) },
 ];
 
 /**
@@ -331,11 +341,5 @@ export const pendingS5: Array<{ n: number; contract: string; method: string; pat
  * As chaves de idempotência são geradas a cada leitura de `headers`, para que duas chamadas não reaproveitem a resposta guardada.
  */
 export const pendingS6: Array<{ n: number; contract: string; method: string; path: string; as: Persona; body?: unknown; readonly headers?: Record<string, string> }> = [
-  { n: 8, contract: 'PATCH /v1/me', method: 'PATCH', path: '/v1/me', as: 'athlete', body: { name: 'Aluno Exemplo' } },
   { n: 26, contract: 'GET /v1/audit/export.csv', method: 'GET', path: '/v1/audit/export.csv?from=2027-01-01&to=2027-01-31', as: 'admin' },
-  { n: 97, contract: 'POST /v1/me/exports', method: 'POST', path: '/v1/me/exports', as: 'athlete', get headers() { return idem(); } },
-  { n: 98, contract: 'GET /v1/me/exports', method: 'GET', path: '/v1/me/exports', as: 'athlete' },
-  { n: 99, contract: 'POST /v1/me/exports/{exportId}/link', method: 'POST', path: `/v1/me/exports/${GHOST}/link`, as: 'athlete', body: { password: 'senha-de-teste' } },
-  { n: 101, contract: 'POST /v1/me/deletion', method: 'POST', path: '/v1/me/deletion', as: 'athlete', body: { password: 'senha-de-teste' }, get headers() { return idem(); } },
-  { n: 102, contract: 'GET /v1/me/access-history', method: 'GET', path: '/v1/me/access-history', as: 'athlete' },
 ];

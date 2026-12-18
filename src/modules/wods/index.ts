@@ -7,3 +7,4 @@ export { WodPdfRequester } from './app/wod-pdf-requester.js';
 export { WodResultHandler } from './app/wod-result.handler.js';
 export { allowedResultKinds } from './domain/result-kinds.js';
 export type { AthleteWodDto } from './app/athlete-wod.mapper.js';
+export { WodsPrivacyParticipant } from './app/privacy.participant.js';

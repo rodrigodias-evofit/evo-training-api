@@ -324,3 +324,22 @@ async function seedMeasurements(c: pg.Client, t: TeamSeed): Promise<void> {
   t.ids.measurementId = r.rows[0].id;
 }
 seedSteps.push(seedMeasurements);
+
+// ---- HIST-ET-027 ----
+/**
+ * Um pedido de exportação e um de apagamento por equipe (fixtures de isolamento). Ficam no treinador e em estado final
+ * (`deleted` e `done`, criados no passado): não contam no limite de pedidos nem bloqueiam o aluno do seed, e a limpeza não os toca.
+ */
+async function seedPrivacy(c: pg.Client, t: TeamSeed): Promise<void> {
+  const e = await c.query(
+    `INSERT INTO export_requests (tenant_id, user_id, status, created_at, updated_at) VALUES ($1, $2, 'deleted', '2026-12-01', '2026-12-03') RETURNING id`,
+    [t.tenantId, t.coachId],
+  );
+  t.ids.exportRequestId = e.rows[0].id;
+  const d = await c.query(
+    `INSERT INTO deletion_requests (tenant_id, user_id, status, created_at, updated_at, completed_at) VALUES ($1, $2, 'done', '2026-12-01', '2026-12-01', '2026-12-01') RETURNING id`,
+    [t.tenantId, t.coachId],
+  );
+  t.ids.deletionRequestId = d.rows[0].id;
+}
+seedSteps.push(seedPrivacy);

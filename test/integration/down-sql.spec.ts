@@ -63,6 +63,8 @@ const steps: { name: string; tables: string[]; funcs: string[] }[] = [
   { name: '202701010024_s5_meal_analyses', tables: ['meal_analyses'], funcs: [] },
   // HIST-ET-025
   { name: '202701010025_s6_body_measurements', tables: ['body_measurements'], funcs: [] },
+  // HIST-ET-027
+  { name: '202701010027_s6_privacy_rights', tables: ['deletion_requests', 'export_requests'], funcs: [] },
 ];
 /** Última migração de cada etiqueta, do mesmo arquivo que o script usa. */
 const releases = JSON.parse(readFileSync(`${root}scripts/release-map.json`, 'utf8')) as Record<string, string>;

@@ -50,6 +50,9 @@ model User {
   meals               Meal[]             @relation("MealAthlete")
   // HIST-ET-025: medidas corporais do aluno.
   measurements        BodyMeasurement[]  @relation("MeasurementAthlete")
+  // HIST-ET-027: pedidos de exportação e de apagamento da conta.
+  exportRequests      ExportRequest[]    @relation("ExportRequestUser")
+  deletionRequests    DeletionRequest[]  @relation("DeletionRequestUser")
 
   @@unique([tenantId, id], map: "users_tenant_id_id_uq")
   @@index([tenantId, status], map: "users_tenant_status_idx")

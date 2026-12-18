@@ -54,3 +54,7 @@ export const TEST_WEB_SHARED_SECRET = 'segredo-da-web-so-para-testes-0123456789a
 process.env.PHOTO_MASTER_KEY ??= randomBytes(32).toString('base64');
 process.env.PHOTO_LINK_SECRET ??= randomBytes(32).toString('hex');
 process.env.STORAGE_DIR ??= join(tmpdir(), `evo-test-storage-${process.pid}`);
+
+// HIST-ET-027: contato do aviso de privacidade (o módulo recusa a partida sem o e-mail). Valor fictício.
+process.env.PRIVACY_CONTACT_EMAIL ??= 'privacidade@exemplo.test';
+process.env.PRIVACY_CONTACT_NAME ??= 'Contato Exemplo';

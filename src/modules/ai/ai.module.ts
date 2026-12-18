@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, type OnModuleInit } from '@nestjs/common';
 import { Clock, SystemClock } from '../../platform/clock/index.js';
 import { ENV, type Env } from '../../platform/config/index.js';
 import { AuditModule } from '../audit/index.js';
@@ -16,6 +16,8 @@ import { AiBudgetRepository } from './infra/ai-budget.repository.js';
 import { AiRequestsRepository } from './infra/ai-requests.repository.js';
 import { FakeAiGateway } from './infra/fake-ai.gateway.js';
 import { OpenRouterGateway } from './infra/openrouter.gateway.js';
+import { PersonalDataRegistry } from '../../platform/privacy/index.js';
+import { AiPrivacyParticipant } from './app/privacy.participant.js';
 
 /** AI_PROVIDER escolhe a implementação; quem consome injeta só AI_GATEWAY. */
 export function createGateway(env: Env): AiGateway {
@@ -35,6 +37,7 @@ export function createGateway(env: Env): AiGateway {
   imports: [AuditModule],
   controllers: [AiUsageController, AiRequestController],
   providers: [
+    AiPrivacyParticipant,
     { provide: Clock, useClass: SystemClock },
     { provide: AI_GATEWAY, inject: [ENV], useFactory: createGateway },
     AiBudgetRepository,
@@ -50,4 +53,14 @@ export function createGateway(env: Env): AiGateway {
   ],
   exports: [AI_GATEWAY, AiRequestService, AiBudgetService, WeekGenerationService, AnalyzeMealUseCase, AiRequestSubjectRegistry],
 })
-export class AiModule {}
+export class AiModule implements OnModuleInit {
+  constructor(
+    private readonly personalData: PersonalDataRegistry,
+    private readonly privacyParticipant: AiPrivacyParticipant,
+  ) {}
+
+  /** HIST-ET-027 (L-27): o participante de dados pessoais do módulo. */
+  onModuleInit(): void {
+    this.personalData.register(this.privacyParticipant);
+  }
+}

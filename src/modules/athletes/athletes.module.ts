@@ -15,11 +15,14 @@ import { AthletesListRepository } from './infra/athletes-list.repository.js';
 import { InjuryRepository } from './infra/injury.repository.js';
 import { MarksRepository } from './infra/marks.repository.js';
 import { ProfileRepository } from './infra/profile.repository.js';
+import { PersonalDataRegistry } from '../../platform/privacy/index.js';
+import { AthletesPrivacyParticipant } from './app/privacy.participant.js';
 
 @Module({
   imports: [AccessModule, CatalogModule],
   controllers: [AthletesListController, ProfileController, MarksController, InjuriesController, PreferencesController],
   providers: [
+    AthletesPrivacyParticipant,
     AthletesListRepository, AthletesService, ProfileRepository, MarksRepository, InjuryRepository,
     ProfileService, MarksService, InjuryService, InjuryConsentRevokedHandler,
   ],
@@ -27,12 +30,15 @@ import { ProfileRepository } from './infra/profile.repository.js';
 })
 export class AthletesModule implements OnModuleInit {
   constructor(
+    private readonly personalData: PersonalDataRegistry,
+    private readonly privacyParticipant: AthletesPrivacyParticipant,
     private readonly revoked: ConsentRevokedRegistry,
     private readonly injuryHandler: InjuryConsentRevokedHandler,
   ) {}
 
   /** O módulo `access` não importa `athletes`: quem tem dado de aluno registra o próprio tratador (decisão L-43). */
   onModuleInit(): void {
+    this.personalData.register(this.privacyParticipant); // HIST-ET-027: participante de dados pessoais
     this.revoked.register(this.injuryHandler);
   }
 }

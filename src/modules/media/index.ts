@@ -4,3 +4,4 @@ export { PhotoPolicyRegistry, type PhotoPolicy, type PhotoPurpose } from './doma
 export { PhotoDeletingHooks, type PhotoDeletingHook } from './domain/photo-deleting-hook.js';
 // Contrato do sprint 6: o álbum (módulo body, HIST-ET-026) usa o mesmo ângulo e o mesmo link da foto.
 export { photoAngleSchema, photoLinkResponseSchema } from './api/photo.dto.js';
+export { MediaPrivacyParticipant } from './app/privacy.participant.js';

@@ -14,6 +14,8 @@ import { MeasurementConsentRevokedHandler } from './app/measurement-consent-revo
 import { MeasurementHandler } from './app/measurement.handler.js';
 import { MeasurementService } from './app/measurement.service.js';
 import { MeasurementRepository } from './infra/measurement.repository.js';
+import { PersonalDataRegistry } from '../../platform/privacy/index.js';
+import { BodyPrivacyParticipant } from './app/privacy.participant.js';
 
 /**
  * Medidas corporais (HIST-ET-025), álbum de evolução e estimativa de gordura desligada (HIST-ET-026).
@@ -23,6 +25,7 @@ import { MeasurementRepository } from './infra/measurement.repository.js';
   imports: [AccessModule, MediaModule],
   controllers: [MeasurementsController, AlbumController, BodyFatController],
   providers: [
+    BodyPrivacyParticipant,
     { provide: Clock, useClass: SystemClock },
     // HIST-ET-025
     MeasurementRepository, MeasurementService, MeasurementHandler, MeasurementConsentRevokedHandler,
@@ -32,6 +35,8 @@ import { MeasurementRepository } from './infra/measurement.repository.js';
 })
 export class BodyModule implements OnModuleInit {
   constructor(
+    private readonly personalData: PersonalDataRegistry,
+    private readonly privacyParticipant: BodyPrivacyParticipant,
     private readonly sync: SyncRegistry,
     private readonly photoPolicies: PhotoPolicyRegistry,
     private readonly revoked: ConsentRevokedRegistry,
@@ -46,6 +51,7 @@ export class BodyModule implements OnModuleInit {
    * HIST-ET-026: a política da foto de álbum (HIST-ET-023) e a revogação de (c) com apagamento (HIST-ET-010).
    */
   onModuleInit(): void {
+    this.personalData.register(this.privacyParticipant); // HIST-ET-027: participante de dados pessoais
     this.sync.register(this.measurementHandler);
     this.revoked.register(this.measurementRevoked);
     this.photoPolicies.register(this.albumPolicy);

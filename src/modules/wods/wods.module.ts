@@ -24,11 +24,14 @@ import { CohortRepository } from './infra/cohort.repository.js';
 import { ResultRepository } from './infra/result.repository.js';
 import { WodPdfSourceRepository } from './infra/wod-pdf-source.repository.js';
 import { WodRepository } from './infra/wod.repository.js';
+import { PersonalDataRegistry } from '../../platform/privacy/index.js';
+import { WodsPrivacyParticipant } from './app/privacy.participant.js';
 
 @Module({
   imports: [CatalogModule, PdfModule],
   controllers: [CohortsController, WodsController, WodPdfController, AthleteWodsController],
   providers: [
+    WodsPrivacyParticipant,
     CohortRepository, WodRepository, ResultRepository, WodPdfSourceRepository,
     CohortService, WodService, BoardService, ConversionService, WodQueryServiceImpl,
     { provide: WodQueryService, useExisting: WodQueryServiceImpl },
@@ -42,6 +45,8 @@ import { WodRepository } from './infra/wod.repository.js';
 })
 export class WodsModule implements OnModuleInit {
   constructor(
+    private readonly personalData: PersonalDataRegistry,
+    private readonly privacyParticipant: WodsPrivacyParticipant,
     private readonly pdfRegistry: PdfPayloadRegistry,
     private readonly pdfProvider: WodPdfProvider,
     private readonly sync: SyncRegistry,
@@ -52,6 +57,7 @@ export class WodsModule implements OnModuleInit {
 
   /** Registro por método (L-27): o módulo `pdf` e o pacote do módulo `training` não importam `wods`. */
   onModuleInit(): void {
+    this.personalData.register(this.privacyParticipant); // HIST-ET-027: participante de dados pessoais
     this.pdfRegistry.register('wod', this.pdfProvider);
     this.sync.register(this.resultHandler);
     this.packs.register(this.packSection);

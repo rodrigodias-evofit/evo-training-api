@@ -7,3 +7,4 @@ export { PdfArtifactsRepository, type ArtifactRow, type PdfStatus } from './infr
 export { toMeta as pdfMetaOf, type PdfMeta } from './app/pdf-routes.js';
 export { wodBodySchema, type WodBody } from './contracts/wod-body.js';
 export { PDF_FILE_HEADERS } from './api/dto.js';
+export { PdfPrivacyParticipant } from './app/privacy.participant.js';

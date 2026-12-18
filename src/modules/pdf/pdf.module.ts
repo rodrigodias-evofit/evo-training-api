@@ -13,6 +13,8 @@ import { PdfRoutes } from './app/pdf-routes.js';
 import { createPdfClient } from './infra/create-pdf-client.js';
 import { PDF_CLIENT } from './infra/pdf.client.js';
 import { PdfArtifactsRepository } from './infra/pdf-artifacts.repository.js';
+import { PersonalDataRegistry } from '../../platform/privacy/index.js';
+import { PdfPrivacyParticipant } from './app/privacy.participant.js';
 
 /** Artefato `pending` ou `rendering` há mais que isto não teve o trabalho tratado (trabalhador caiu ou a fila perdeu o trabalho). */
 export const STUCK_AFTER_SEC = 300;
@@ -20,6 +22,7 @@ export const STUCK_AFTER_SEC = 300;
 @Module({
   controllers: [PdfController],
   providers: [
+    PdfPrivacyParticipant,
     { provide: PDF_CLIENT, inject: [ENV], useFactory: createPdfClient },
     PdfArtifactsRepository, PdfPayloadRegistry, PdfArtifactsQuery, PdfRequester, PdfRenderJob, PdfRoutes,
   ],
@@ -27,6 +30,8 @@ export const STUCK_AFTER_SEC = 300;
 })
 export class PdfModule implements OnModuleInit {
   constructor(
+    private readonly personalData: PersonalDataRegistry,
+    private readonly privacyParticipant: PdfPrivacyParticipant,
     private readonly jobs: JobRegistry,
     private readonly sweeps: SweepRegistry,
     private readonly job: PdfRenderJob,
@@ -37,6 +42,7 @@ export class PdfModule implements OnModuleInit {
 
   /** Registro por método (L-27): o trabalhador e o varredor são do módulo; a fila e o corredor são da plataforma. */
   onModuleInit(): void {
+    this.personalData.register(this.privacyParticipant); // HIST-ET-027: participante de dados pessoais
     this.jobs.register('pdf.render', (p) => this.job.handle(p));
     this.sweeps.register('pdf.artifacts', (tenantId) => this.sweep(tenantId));
   }

@@ -9,7 +9,7 @@ import {
   requestExportResponseSchema, updateMeRequestSchema,
 } from './privacy.dto.js';
 
-// Rotas 8 e 97 a 103 (HIST-ET-027): contrato do sprint 6. Os controladores respondem 501 até a etapa 2.
+// Rotas 8 e 97 a 103 (HIST-ET-027): contrato do sprint 6. Os testes de comportamento ficam em test/privacy.
 const VF = ['VALIDATION_FAILED'];
 const IDEM_422 = ['VALIDATION_FAILED', 'IDEMPOTENCY_KEY_REUSED'];
 const PASSWORD_429 = ['RATE_LIMITED'];

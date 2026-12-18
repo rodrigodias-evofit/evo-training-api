@@ -16,3 +16,4 @@ export { AiBudgetService } from './app/ai-budget.service.js';
 // HIST-ET-024: análise de refeição por foto.
 export { AnalyzeMealUseCase, type AnalyzeMealInput, type MealAnalysisResult } from './app/analyze-meal.js';
 export { MealEstimate, type MealAiRequest } from './contracts/meal.js';
+export { AiPrivacyParticipant } from './app/privacy.participant.js';

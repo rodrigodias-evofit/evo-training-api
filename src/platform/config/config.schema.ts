@@ -54,6 +54,12 @@ export const EnvSchema = z
     // O módulo de mídia recusa a partida sem elas; produção as exige já aqui. O valor nunca aparece em registro, resposta nem erro.
     PHOTO_MASTER_KEY: blank(z.string().refine((v) => /^[A-Za-z0-9+/]+={0,2}$/.test(v) && Buffer.from(v, 'base64').length === 32, 'PHOTO_MASTER_KEY precisa ser base64 de 32 bytes').optional()),
     PHOTO_LINK_SECRET: blank(z.string().min(32, 'PHOTO_LINK_SECRET precisa de pelo menos 32 caracteres').optional()),
+    // HIST-ET-027: contato e versão do aviso de privacidade (rota 103) e limite do arquivo de exportação. Sem PRIVACY_CONTACT_EMAIL o módulo
+    // de privacidade recusa a partida. Nenhum é segredo. EXPORT_MAX_BYTES padrão: 300 MB.
+    PRIVACY_CONTACT_NAME: z.string().min(1).max(120).default('Encarregado de dados'),
+    PRIVACY_CONTACT_EMAIL: blank(z.email().max(254).optional()),
+    PRIVACY_NOTICE_VERSION: z.string().min(1).max(40).default('1'),
+    EXPORT_MAX_BYTES: blank(z.coerce.number().int().min(1024).max(1024 * 1024 * 1024).default(300 * 1024 * 1024)),
   })
   .superRefine((env, ctx) => {
     if (env.AI_PROVIDER === 'openrouter') {
