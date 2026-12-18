@@ -41,6 +41,10 @@ model User {
   workoutSets         WorkoutSet[]       @relation("SetAthlete")
   painAlerts          PainAlert[]        @relation("PainAthlete")
   painAlertsSeen      PainAlert[]        @relation("PainSeenBy")
+  cohortsCreated      Cohort[]           @relation("CohortCreator")
+  cohortMemberships   CohortMember[]     @relation("CohortMemberAthlete")
+  wodsAuthored        Wod[]              @relation("WodAuthor")
+  wodResults          WodResult[]        @relation("WodResultAthlete")
 
   @@unique([tenantId, id], map: "users_tenant_id_id_uq")
   @@index([tenantId, status], map: "users_tenant_status_idx")

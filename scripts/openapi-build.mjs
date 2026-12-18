@@ -187,6 +187,19 @@ const headerParam = (name, description) => ({ name, in: 'header', required: fals
 const painNotFound = { 404: errorResponse('NOT_FOUND (alerta inexistente, de outra equipe ou de aluno sem vínculo ativo com o treinador; corpo igual em todos os casos)') };
 const sessionNotFound = (what) => ({ 404: errorResponse(`NOT_FOUND (${what} inexistente, de outra equipe, de aluno sem vínculo ativo com o treinador ou, para o aluno, que não é dele; corpo igual em todos os casos)`) });
 
+// ---- HIST-ET-021: turmas, WOD e quadro (rotas 69 a 80) ----
+const wodFormats = ['amrap', 'emom', 'for_time', 'ladder_21_15_9', 'chipper', 'n_rounds', 'death_by', 'intervals', 'tabata', 'engine']; // FORMAT_CODES do motor (L-36)
+const wodStates = ['draft', 'published', 'archived'];
+const wodModalities = ['solo', 'pair', 'trio'];
+const pathCohortId = pathParam('cohortId');
+const pathWodId = pathParam('wodId');
+const wodViolation = withDetails(
+  errorResponse('WOD_RULE_VIOLATION (o WOD não segue as regras do formato; details lista uma violação por item e nada é gravado) ou VALIDATION_FAILED (campo com formato errado)'),
+  obj(['rule', 'path'], { rule: { type: 'string', enum: ['R07', 'R10', 'R11', 'FORMAT'] }, path: { type: 'string' } }),
+);
+const intField = (min, max) => nullable({ type: 'integer', minimum: min, maximum: max });
+const cohortResponses = (extra = {}) => ({ ...invalid, ...authed, ...forbidden, ...extra, ...common });
+
 const doc = {
   openapi: '3.1.0',
   info: { title: 'Evo-Training API', version },
@@ -1472,6 +1485,158 @@ const doc = {
         },
       },
     },
+    // ---- HIST-ET-021: turmas (69 a 73), WOD (74 a 79) e quadro (80) ----
+    '/v1/cohorts': {
+      get: {
+        operationId: 'listCohorts',
+        summary: 'Turmas da equipe, da mais nova para a mais antiga. O treinador vê em members só os alunos vinculados a ele; o administrador vê todos; memberCount é sempre o total',
+        security: bearer,
+        'x-roles': ['admin', 'coach'],
+        parameters: [queryParam('archived', { type: 'string', enum: ['true', 'false'] }, 'Padrão false: só turmas ativas.'), ...pageParams],
+        responses: { 200: { description: 'ok', content: json(ref('CohortsPage')) }, ...cohortResponses() },
+      },
+      post: {
+        operationId: 'createCohort',
+        summary: 'Criar turma com a lista de alunos (cada aluno ativo e vinculado ao treinador)',
+        security: bearer,
+        'x-roles': ['coach'],
+        requestBody: { required: true, content: json(ref('CreateCohortRequest')) },
+        responses: {
+          201: { description: 'turma criada', content: json(ref('Cohort')) },
+          ...cohortResponses({
+            404: errorResponse('NOT_FOUND (athleteIds com aluno inexistente, inativo, de outra equipe ou não vinculado ao treinador; nada é gravado)'),
+            409: errorResponse('CONFLICT (já existe turma ativa com este nome)'),
+          }),
+        },
+      },
+    },
+    '/v1/cohorts/{cohortId}': {
+      patch: {
+        operationId: 'updateCohort',
+        summary: 'Renomear turma ativa',
+        security: bearer,
+        'x-roles': ['coach'],
+        parameters: [pathCohortId],
+        requestBody: { required: true, content: json(ref('UpdateCohortRequest')) },
+        responses: {
+          200: { description: 'turma atualizada', content: json(ref('Cohort')) },
+          ...cohortResponses({ ...notFound('turma ativa'), 409: errorResponse('CONFLICT (já existe turma ativa com este nome)') }),
+        },
+      },
+      delete: {
+        operationId: 'archiveCohort',
+        summary: 'Arquivar turma (os WOD da turma continuam; repetir responde 404)',
+        security: bearer,
+        'x-roles': ['coach'],
+        parameters: [pathCohortId],
+        responses: { ...noContent, ...cohortResponses(notFound('turma ativa')) },
+      },
+    },
+    '/v1/cohorts/{cohortId}/members': {
+      put: {
+        operationId: 'setCohortMembers',
+        summary: 'Trocar a lista de alunos da turma. Só os alunos que o treinador enxerga entram na troca; os outros membros ficam',
+        security: bearer,
+        'x-roles': ['coach'],
+        parameters: [pathCohortId],
+        requestBody: { required: true, content: json(ref('SetCohortMembersRequest')) },
+        responses: {
+          200: { description: 'turma atualizada', content: json(ref('Cohort')) },
+          ...cohortResponses(notFound('turma ativa, ou aluno que não é ativo e vinculado ao treinador nem já membro')),
+        },
+      },
+    },
+    '/v1/wods': {
+      get: {
+        operationId: 'listWods',
+        summary: 'WOD da equipe, do mais novo para o mais antigo',
+        security: bearer,
+        'x-roles': ['coach'],
+        parameters: [queryParam('state', { type: 'string', enum: wodStates }), ...pageParams],
+        responses: { 200: { description: 'ok', content: json(ref('WodsPage')) }, ...cohortResponses() },
+      },
+      post: {
+        operationId: 'createWod',
+        summary: 'Criar WOD como rascunho',
+        security: bearer,
+        'x-roles': ['coach'],
+        requestBody: { required: true, content: json(ref('WodRequest')) },
+        responses: {
+          201: { description: 'rascunho criado', content: json(ref('Wod')) },
+          ...cohortResponses({ ...notFound('turma'), 422: wodViolation }),
+        },
+      },
+    },
+    '/v1/wods/{wodId}': {
+      get: {
+        operationId: 'getWod',
+        summary: 'WOD com as sugestões de conversão por equipamento ausente (sem nome de aluno)',
+        security: bearer,
+        'x-roles': ['coach'],
+        parameters: [pathWodId],
+        responses: { 200: { description: 'ok', content: json(ref('WodDetail')) }, ...cohortResponses(notFound('WOD')) },
+      },
+      put: {
+        operationId: 'updateWod',
+        summary: 'Trocar a estrutura inteira de um rascunho',
+        security: bearer,
+        'x-roles': ['coach'],
+        parameters: [pathWodId],
+        requestBody: { required: true, content: json(ref('WodRequest')) },
+        responses: {
+          200: { description: 'rascunho atualizado', content: json(ref('Wod')) },
+          ...cohortResponses({
+            404: errorResponse('NOT_FOUND (WOD ou turma inexistente ou de outra equipe)'),
+            409: errorResponse('WOD_NOT_EDITABLE (o WOD já foi publicado ou arquivado; duplique para editar)'),
+            422: wodViolation,
+          }),
+        },
+      },
+    },
+    '/v1/wods/{wodId}/publish': {
+      post: {
+        operationId: 'publishWod',
+        summary: 'Publicar o rascunho (o WOD publicado não muda mais)',
+        security: bearer,
+        'x-roles': ['coach'],
+        parameters: [pathWodId, idempotencyKey],
+        requestBody: { required: true, content: json(ref('PublishWodRequest')) },
+        responses: {
+          200: { description: 'WOD publicado', content: json(ref('Wod')) },
+          ...cohortResponses({
+            404: errorResponse('NOT_FOUND (WOD inexistente ou de outra equipe, ou cohortId de turma inexistente ou arquivada)'),
+            409: errorResponse('WOD_NOT_EDITABLE (o WOD não é rascunho) ou IDEMPOTENCY_IN_PROGRESS (a mesma chave ainda está em execução)'),
+            422: withDetails(
+              errorResponse('WOD_RULE_VIOLATION (o WOD não segue as regras do formato; nada é publicado) ou VALIDATION_FAILED (cabeçalho Idempotency-Key ausente ou fora do formato uuid) ou IDEMPOTENCY_KEY_REUSED (a chave já foi usada com outro corpo)'),
+              obj(['rule', 'path'], { rule: { type: 'string', enum: ['R07', 'R10', 'R11', 'FORMAT'] }, path: { type: 'string' } }),
+            ),
+          }),
+        },
+      },
+    },
+    '/v1/wods/{wodId}/duplicate': {
+      post: {
+        operationId: 'duplicateWod',
+        summary: 'Copiar a estrutura para um novo rascunho (título com sufixo " (cópia)")',
+        security: bearer,
+        'x-roles': ['coach'],
+        parameters: [pathWodId],
+        responses: { 201: { description: 'novo rascunho', content: json(ref('Wod')) }, ...cohortResponses(notFound('WOD')) },
+      },
+    },
+    '/v1/wods/{wodId}/board': {
+      get: {
+        operationId: 'getWodBoard',
+        summary: 'Quadro de resultados: Rx antes de escalado. O treinador vê todos com nome; o aluno vê o próprio e quem ativou aparecer no quadro',
+        security: bearer,
+        'x-roles': ['coach', 'athlete'],
+        parameters: [pathWodId],
+        responses: {
+          200: { description: 'ok', content: json(ref('WodBoard')) },
+          ...cohortResponses(notFound('WOD publicado e visível ao usuário')),
+        },
+      },
+    },
   },
   components: {
     securitySchemes: {
@@ -2399,6 +2564,160 @@ const doc = {
         note: desc(nullable({ type: 'string', maxLength: 300 }), 'Anotação do aluno, só com a autorização health em vigor.'),
       }),
       PainAlertPage: pageOf('PainAlertItem'),
+
+      // ---- HIST-ET-021 ----
+      CohortMember: obj(['athleteId', 'name'], { athleteId: uuid, name: { type: 'string' } }),
+      Cohort: obj(['id', 'name', 'memberCount', 'members', 'archivedAt', 'createdAt'], {
+        id: uuid,
+        name: { type: 'string' },
+        memberCount: { type: 'integer' },
+        members: { type: 'array', items: ref('CohortMember') },
+        archivedAt: nullable(dateTime),
+        createdAt: dateTime,
+      }),
+      CohortsPage: pageOf('Cohort'),
+      CreateCohortRequest: obj(['name', 'athleteIds'], {
+        name: { type: 'string', minLength: 1, maxLength: 80 },
+        athleteIds: uniqueArray(uuid, { maxItems: 200 }),
+      }),
+      UpdateCohortRequest: obj([], { name: { type: 'string', minLength: 1, maxLength: 80 } }),
+      SetCohortMembersRequest: obj(['athleteIds'], { athleteIds: uniqueArray(uuid, { maxItems: 200 }) }),
+      WodRequest: obj(['title', 'format', 'formatParams', 'timeCapSec', 'modality', 'pairSplit', 'cohortId', 'notes', 'blocks'], {
+        title: { type: 'string', minLength: 1, maxLength: 80 },
+        format: { type: 'string', enum: wodFormats },
+        formatParams: obj(['minutes', 'rounds', 'step', 'everyMin', 'times'], {
+          minutes: intField(1, 999), rounds: intField(1, 999), step: intField(1, 999), everyMin: intField(1, 999), times: intField(1, 999),
+        }),
+        timeCapSec: intField(60, 7200),
+        modality: { type: 'string', enum: wodModalities },
+        pairSplit: nullable({ type: 'string', enum: ['alternate', 'free'] }),
+        cohortId: nullable(uuid),
+        notes: nullable({ type: 'string', maxLength: 300 }),
+        blocks: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 5,
+          items: obj(['title', 'description', 'movements'], {
+            title: nullable({ type: 'string', maxLength: 60 }),
+            description: nullable({ type: 'string', maxLength: 200 }),
+            movements: {
+              type: 'array',
+              minItems: 1,
+              maxItems: 12,
+              items: obj(['exerciseId', 'reps', 'durationSec', 'distanceM', 'calories', 'rxText', 'scaledExerciseId', 'scaledText'], {
+                exerciseId: uuid,
+                reps: intField(1, 999),
+                durationSec: intField(1, 7200),
+                distanceM: intField(1, 100000),
+                calories: intField(1, 999),
+                rxText: nullable({ type: 'string', maxLength: 60 }),
+                scaledExerciseId: nullable(uuid),
+                scaledText: nullable({ type: 'string', maxLength: 60 }),
+              }),
+            },
+          }),
+        },
+      }),
+      PublishWodRequest: obj([], { cohortId: nullable(uuid) }),
+      Wod: obj(
+        ['id', 'title', 'format', 'formatParams', 'timeCapSec', 'modality', 'pairSplit', 'state', 'cohortId', 'cohortName', 'notes', 'publishedAt', 'authorId', 'createdAt', 'updatedAt', 'footerSplit', 'blocks'],
+        {
+          id: uuid,
+          title: { type: 'string' },
+          format: { type: 'string', enum: wodFormats },
+          formatParams: obj(['minutes', 'rounds', 'step', 'everyMin', 'times'], {
+            minutes: nullable({ type: 'integer' }), rounds: nullable({ type: 'integer' }), step: nullable({ type: 'integer' }),
+            everyMin: nullable({ type: 'integer' }), times: nullable({ type: 'integer' }),
+          }),
+          timeCapSec: nullable({ type: 'integer' }),
+          modality: { type: 'string', enum: wodModalities },
+          pairSplit: nullable({ type: 'string', enum: ['alternate', 'free'] }),
+          state: { type: 'string', enum: wodStates },
+          cohortId: nullable(uuid),
+          cohortName: nullable({ type: 'string' }),
+          notes: nullable({ type: 'string' }),
+          publishedAt: nullable(dateTime),
+          authorId: uuid,
+          createdAt: dateTime,
+          updatedAt: dateTime,
+          footerSplit: nullable({ type: 'string' }),
+          blocks: {
+            type: 'array',
+            items: obj(['id', 'position', 'title', 'description', 'movements'], {
+              id: uuid,
+              position: { type: 'integer' },
+              title: nullable({ type: 'string' }),
+              description: nullable({ type: 'string' }),
+              movements: {
+                type: 'array',
+                items: obj(
+                  ['id', 'position', 'exerciseId', 'exerciseName', 'videoQuery', 'reps', 'durationSec', 'distanceM', 'calories', 'rxText', 'scaledExerciseId', 'scaledExerciseName', 'scaledText'],
+                  {
+                    id: uuid,
+                    position: { type: 'integer' },
+                    exerciseId: uuid,
+                    exerciseName: { type: 'string' },
+                    videoQuery: { type: 'string' },
+                    reps: nullable({ type: 'integer' }),
+                    durationSec: nullable({ type: 'integer' }),
+                    distanceM: nullable({ type: 'integer' }),
+                    calories: nullable({ type: 'integer' }),
+                    rxText: nullable({ type: 'string' }),
+                    scaledExerciseId: nullable(uuid),
+                    scaledExerciseName: nullable({ type: 'string' }),
+                    scaledText: nullable({ type: 'string' }),
+                  },
+                ),
+              },
+            }),
+          },
+        },
+      ),
+      WodListItem: obj(['id', 'title', 'format', 'modality', 'state', 'cohortId', 'cohortName', 'publishedAt', 'updatedAt'], {
+        id: uuid,
+        title: { type: 'string' },
+        format: { type: 'string', enum: wodFormats },
+        modality: { type: 'string', enum: wodModalities },
+        state: { type: 'string', enum: wodStates },
+        cohortId: nullable(uuid),
+        cohortName: nullable({ type: 'string' }),
+        publishedAt: nullable(dateTime),
+        updatedAt: dateTime,
+      }),
+      WodsPage: pageOf('WodListItem'),
+      ConversionSuggestion: obj(['blockPosition', 'movementPosition', 'exerciseId', 'missingEquipment', 'athletesMissing', 'conversion'], {
+        blockPosition: { type: 'integer' },
+        movementPosition: { type: 'integer' },
+        exerciseId: uuid,
+        missingEquipment: { type: 'string' },
+        athletesMissing: { type: 'integer' },
+        conversion: nullable({ type: 'string' }),
+      }),
+      WodDetail: obj(['wod', 'conversions'], { wod: ref('Wod'), conversions: { type: 'array', items: ref('ConversionSuggestion') } }),
+      WodBoard: obj(['wodId', 'groups'], {
+        wodId: uuid,
+        groups: {
+          type: 'array',
+          items: obj(['scale', 'resultKind', 'entries'], {
+            scale: { type: 'string', enum: ['rx', 'scaled'] },
+            resultKind: { type: 'string', enum: ['time', 'rounds_reps', 'load'] },
+            entries: {
+              type: 'array',
+              items: obj(['position', 'athleteId', 'athleteName', 'isMe', 'timeMs', 'rounds', 'extraReps', 'loadKg', 'performedAt'], {
+                position: { type: 'integer', minimum: 1 },
+                athleteId: uuid,
+                athleteName: nullable({ type: 'string' }),
+                isMe: { type: 'boolean' },
+                timeMs: nullable({ type: 'integer' }),
+                rounds: nullable({ type: 'integer' }),
+                extraReps: nullable({ type: 'integer' }),
+                loadKg: nullable({ type: 'number' }),
+                performedAt: dateTime,
+              }),
+            },
+          }),
+        },
+      }),
     },
   },
 };

@@ -63,7 +63,10 @@ export type ErrorCode =
   | 'PDF_NOT_READY'
   | 'PDF_QA_FAILED'
   | 'PDF_RENDER_FAILED'
-  | 'BATCH_TOO_LARGE';
+  | 'BATCH_TOO_LARGE'
+  // HIST-ET-021 (turmas e WOD)
+  | 'WOD_RULE_VIOLATION'
+  | 'WOD_NOT_EDITABLE';
 // as histórias seguintes acrescentam códigos a esta união e a messages.pt-BR.ts
 
 export class AppError extends Error {

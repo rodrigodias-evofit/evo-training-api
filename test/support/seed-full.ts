@@ -210,7 +210,39 @@ async function seedTraining(c: pg.Client, t: TeamSeed): Promise<void> {
   Object.assign(t.ids, { workoutSessionId: session, workoutSetId: set, painAlertId: alert, painAlertListId: listAlert });
 }
 
-export const seedSteps: SeedStep[] = [seedIdentity, seedTeamsInvites, seedLinks, seedCatalogRows, seedConsents, seedProfile, seedAi, seedWeeks, seedPdf, seedTraining]; // cada história acrescenta uma linha aqui, no fim
+/**
+ * Turma com o aluno, um WOD publicado (com bloco, movimento e um resultado do aluno) e um rascunho (HIST-ET-021).
+ * O WOD nasce rascunho e é publicado no fim: o banco recusa mexer em bloco de WOD publicado.
+ */
+async function seedWods(c: pg.Client, t: TeamSeed): Promise<void> {
+  const suffix = t.name.endsWith('A') ? 'a' : 'b';
+  const cohort = (await c.query(
+    `INSERT INTO cohorts (tenant_id, name, name_key, created_by) VALUES ($1, $2, $3, $4) RETURNING id`,
+    [t.tenantId, `Turma Exemplo ${suffix.toUpperCase()}`, `turma exemplo ${suffix}`, t.coachId],
+  )).rows[0].id as string;
+  await c.query('INSERT INTO cohort_members (tenant_id, cohort_id, athlete_id) VALUES ($1, $2, $3)', [t.tenantId, cohort, t.athleteId]);
+  const mkWod = async (title: string, cohortId: string | null): Promise<string> => {
+    const wod = (await c.query(
+      `INSERT INTO wods (tenant_id, author_id, cohort_id, title, format, format_params, modality) VALUES ($1, $2, $3, $4, 'for_time', '{}', 'solo') RETURNING id`,
+      [t.tenantId, t.coachId, cohortId, title],
+    )).rows[0].id as string;
+    const block = (await c.query(`INSERT INTO wod_blocks (tenant_id, wod_id, position, title) VALUES ($1, $2, 1, 'Parte única') RETURNING id`, [t.tenantId, wod])).rows[0].id as string;
+    await c.query(`INSERT INTO wod_movements (tenant_id, block_id, position, exercise_id, reps) VALUES ($1, $2, 1, $3, 21)`, [t.tenantId, block, t.ids.exerciseFreeId]);
+    return wod;
+  };
+  const published = await mkWod(`WOD Exemplo ${suffix.toUpperCase()}`, cohort);
+  const draft = await mkWod(`Rascunho Exemplo ${suffix.toUpperCase()}`, cohort);
+  await c.query(`UPDATE wods SET state = 'published', published_at = now() WHERE id = $1`, [published]);
+  await c.query(
+    `INSERT INTO wod_results (tenant_id, wod_id, athlete_id, scale, result_kind, time_ms, performed_at) VALUES ($1, $2, $3, 'rx', 'time', 600000, now())`,
+    [t.tenantId, published, t.athleteId],
+  );
+  t.ids.cohortId = cohort;
+  t.ids.wodId = published;
+  t.ids.draftWodId = draft;
+}
+
+export const seedSteps: SeedStep[] = [seedIdentity, seedTeamsInvites, seedLinks, seedCatalogRows, seedConsents, seedProfile, seedAi, seedWeeks, seedPdf, seedTraining, seedWods]; // cada história acrescenta uma linha aqui, no fim
 
 function emptyTeam(name: string, suffix: 'a' | 'b'): TeamSeed {
   return {

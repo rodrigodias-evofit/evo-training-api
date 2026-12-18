@@ -57,6 +57,13 @@ const everyone = (ok: number) => only([...TEAM_A, 'otherTeamAdmin'], ok);
 const adminsOnly = (ok: number, other: Partial<Record<Persona, number>> = {}) => only(['admin', 'adminCoach', 'otherTeamAdmin'], ok, 403, other);
 
 const GHOST = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b'; // UUID que não existe em nenhuma equipe
+const COACHES: Persona[] = ['coach', 'adminCoach', 'otherCoach']; // quem tem o papel de treinador
+/** Corpo válido de WOD (um movimento de 10 repetições, sem turma). */
+const wodBody = (exerciseId: string) => ({
+  title: 'WOD da Matriz', format: 'for_time', formatParams: { minutes: null, rounds: null, step: null, everyMin: null, times: null },
+  timeCapSec: null, modality: 'solo', pairSplit: null, cohortId: null, notes: null,
+  blocks: [{ title: null, description: null, movements: [{ exerciseId, reps: 10, durationSec: null, distanceM: null, calories: null, rxText: null, scaledExerciseId: null, scaledText: null }] }],
+});
 
 export const routeCases: RouteCase[] = [
   { n: 2, contract: 'POST /v1/auth/logout', method: 'POST', build: async (w, p) => ({ path: '/v1/auth/logout', token: p === 'anon' ? undefined : await w.freshToken(p) }), expect: everyone(204) },
@@ -236,6 +243,23 @@ export const routeCases: RouteCase[] = [
     build: async (w) => ({ path: `/v1/pain-alerts/${await w.newPainAlert()}/seen` }),
     expect: only(['coach'], 204, 403, { adminCoach: 404, otherCoach: 404 }),
   },
+  // Turmas, WOD e quadro (HIST-ET-021). Escrita só do treinador; o administrador lê só a lista de turmas; o aluno só o quadro.
+  { n: 69, contract: 'GET /v1/cohorts', method: 'GET', build: () => ({ path: '/v1/cohorts' }), expect: only(['admin', 'coach', 'adminCoach', 'otherCoach', 'otherTeamAdmin'], 200) },
+  {
+    n: 70, contract: 'POST /v1/cohorts', method: 'POST',
+    build: () => ({ path: '/v1/cohorts', body: { name: `Turma da Matriz ${randomUUID().slice(0, 8)}`, athleteIds: [] } }),
+    expect: only(COACHES, 201),
+  },
+  { n: 71, contract: 'PATCH /v1/cohorts/{cohortId}', method: 'PATCH', build: () => ({ path: `/v1/cohorts/${GHOST}`, body: { name: 'Nova' } }), expect: only(COACHES, 404) },
+  { n: 72, contract: 'PUT /v1/cohorts/{cohortId}/members', method: 'PUT', build: () => ({ path: `/v1/cohorts/${GHOST}/members`, body: { athleteIds: [] } }), expect: only(COACHES, 404) },
+  { n: 73, contract: 'DELETE /v1/cohorts/{cohortId}', method: 'DELETE', build: () => ({ path: `/v1/cohorts/${GHOST}` }), expect: only(COACHES, 404) },
+  { n: 74, contract: 'GET /v1/wods', method: 'GET', build: () => ({ path: '/v1/wods' }), expect: only(COACHES, 200) },
+  { n: 75, contract: 'POST /v1/wods', method: 'POST', build: (w) => ({ path: '/v1/wods', body: wodBody(w.exerciseId) }), expect: only(COACHES, 201) },
+  { n: 76, contract: 'GET /v1/wods/{wodId}', method: 'GET', build: () => ({ path: `/v1/wods/${GHOST}` }), expect: only(COACHES, 404) },
+  { n: 77, contract: 'PUT /v1/wods/{wodId}', method: 'PUT', build: (w) => ({ path: `/v1/wods/${GHOST}`, body: wodBody(w.exerciseId) }), expect: only(COACHES, 404) },
+  { n: 78, contract: 'POST /v1/wods/{wodId}/publish', method: 'POST', build: () => ({ path: `/v1/wods/${GHOST}/publish`, body: {}, headers: idem() }), expect: only(COACHES, 404) },
+  { n: 79, contract: 'POST /v1/wods/{wodId}/duplicate', method: 'POST', build: () => ({ path: `/v1/wods/${GHOST}/duplicate` }), expect: only(COACHES, 404) },
+  { n: 80, contract: 'GET /v1/wods/{wodId}/board', method: 'GET', build: () => ({ path: `/v1/wods/${GHOST}/board` }), expect: only([...COACHES, 'athlete'], 404) },
 ];
 
 /**

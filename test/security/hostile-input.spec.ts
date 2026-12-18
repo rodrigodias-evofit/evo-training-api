@@ -101,8 +101,15 @@ describe('entrada hostil responde 400, nunca 500', () => {
     cursor([]),
     'nao-e-cursor',
   ];
-  it.each(['/v1/athletes', '/v1/team/users', '/v1/team/invites', '/v1/team/audit', '/v1/catalog/exercises'])('cursor adulterado em %s', async (path) => {
+  it.each(['/v1/athletes', '/v1/team/users', '/v1/team/invites', '/v1/team/audit', '/v1/catalog/exercises', '/v1/cohorts'])('cursor adulterado em %s', async (path) => {
     for (const c of bad) expect({ c, status: (await get(`${path}?cursor=${c}`)).status }).toEqual({ c, status: 400 });
+  });
+  it('cursor adulterado em /v1/wods (só treinador) e caractere nulo nos corpos de turma e WOD', async () => {
+    const asCoach = (path: string) => api<any>(app, 'GET', path, { token: A.tokens.coach });
+    for (const c of bad) expect({ c, status: (await asCoach(`/v1/wods?cursor=${c}`)).status }).toEqual({ c, status: 400 });
+    const nul = 'a\u0000b';
+    expect((await api<any>(app, 'POST', '/v1/cohorts', { token: A.tokens.coach, body: { name: nul, athleteIds: [] } })).status).toBe(400);
+    expect((await api<any>(app, 'POST', '/v1/wods', { token: A.tokens.coach, body: { title: nul } })).status).toBe(400);
   });
   it('cursor de um aluno que não existe nesta equipe', async () => {
     expect((await get(`/v1/athletes?cursor=${cursor({ id: randomUUID() })}`)).status).toBe(400);

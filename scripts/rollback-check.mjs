@@ -260,6 +260,11 @@ export async function main(argv) {
 
     // 6. up de novo: mesmo esquema, tabelas novas vazias, somas iguais
     prismaDeploy(db.migrator);
+    if (fromStamp !== latest) {
+      // o deploy aplica tudo o que há no repositório; volta à etiqueta atual, como no passo 1
+      const r = migrateDown(db.migrator, from, true);
+      if (r.status !== 0) throw new Error(`não desceu de novo até ${from}`);
+    }
     const up = await withClient(db.migrator, async (c) => {
       const hashAfter = await schemaHash(c);
       if (hashAfter !== hashBefore) fail(`o esquema reaplicado mudou: hash ${hashBefore.slice(0, 12)} antes, ${hashAfter.slice(0, 12)} depois`);

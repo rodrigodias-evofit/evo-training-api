@@ -51,6 +51,11 @@ const steps: { name: string; tables: string[]; funcs: string[] }[] = [
   { name: '202701010015_s3_week_immutable', tables: [], funcs: ['week_tree_guard', 'week_tree_parent_state', 'week_version_guard'] },
   { name: '202701010017_s4_pdf_artifacts', tables: ['pdf_artifacts'], funcs: [] },
   { name: '202701010018_s4_training_core', tables: ['pain_alerts', 'workout_sessions', 'workout_sets'], funcs: [] },
+  {
+    name: '202701010021_s5_wods_core',
+    tables: ['cohort_members', 'cohorts', 'wod_blocks', 'wod_movements', 'wod_results', 'wods'],
+    funcs: ['wod_children_guard', 'wods_guard'],
+  },
 ];
 /** Última migração de cada etiqueta, do mesmo arquivo que o script usa. */
 const releases = JSON.parse(readFileSync(`${root}scripts/release-map.json`, 'utf8')) as Record<string, string>;
