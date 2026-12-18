@@ -9,6 +9,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import pg from 'pg';
 import { buildUrls, loadEnv, withDatabase } from './lib/env.mjs';
+import { dropDatabase } from './lib/drop-db.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
 const args = process.argv.slice(2);
@@ -134,7 +135,7 @@ async function rehearse() {
     console.error(e instanceof RehearseError ? `rehearse: ${e.message}` : `rehearse: erro inesperado (${e.code ?? e.name})`);
     process.exitCode = 1;
   } finally {
-    await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+    await dropDatabase(admin, name);
     await admin.end();
   }
 }

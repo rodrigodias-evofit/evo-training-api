@@ -9,6 +9,7 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { dropDatabase } from './lib/drop-db.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
 
@@ -74,7 +75,7 @@ async function main() {
       { cwd: root, env, encoding: 'utf8' });
     report(evaluate(diff, allow));
   } finally {
-    await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+    await dropDatabase(admin, name);
     await admin.end();
   }
 }

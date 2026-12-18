@@ -5,6 +5,7 @@
 import { randomBytes } from 'node:crypto';
 import pg from 'pg';
 import { buildUrls, readSecrets, withDatabase } from './env.mjs';
+import { dropDatabase } from './drop-db.mjs';
 
 const created = new Set();
 
@@ -53,7 +54,7 @@ export async function dropEphemeralDb(name) {
   const admin = new pg.Client({ connectionString: baseMigratorUrl() });
   await admin.connect();
   try {
-    await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+    await dropDatabase(admin, name);
     created.delete(name);
   } finally {
     await admin.end();
