@@ -33,6 +33,15 @@ export class GateService {
   }
 
   /**
+   * Retenção (migração 030): apaga até `limit` linhas de auditoria do operador (`tenant_id` nulo) mais antigas que `before`.
+   * A função corta no mais antigo entre `before` e 6 meses. Só o trabalho diário `ops.retention` usa.
+   */
+  async retentionAuditOperator(before: Date, limit: number): Promise<number> {
+    const r = await this.prisma.raw.$queryRaw<{ n: number }[]>`SELECT gate_retention_audit_operator(${before}::timestamptz, ${limit}::int) AS n`;
+    return r[0]!.n;
+  }
+
+  /**
    * Trava de sessão do PostgreSQL com o nome dado, numa conexão própria fora do pool: vale entre processos e instâncias do mesmo banco.
    * Devolve `null` se outra conexão já tem a trava. `release` solta a trava e fecha a conexão; se o processo cair, a trava some com a conexão.
    */

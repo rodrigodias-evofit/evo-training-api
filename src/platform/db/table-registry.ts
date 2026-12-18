@@ -69,4 +69,6 @@ export const tableRegistry: readonly TableEntry[] = [
   // está nos participantes de `src/platform/privacy` e em NOT_PERSONAL; test/privacy/participants.spec.ts confere que toda linha daqui tem um.
   { name: 'export_requests', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: 'user_id', exporter: null, eraser: null },
   { name: 'deletion_requests', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: 'user_id', exporter: null, eraser: null },
+  // Retenção (migração 030): registro de acesso (Marco Civil, art. 15). Fica depois do apagamento da conta e sai com 6 meses (trabalho ops.retention).
+  { name: 'access_ip_log', scope: 'T', health: false, tenantCol: 'tenant_id', pk: ['id'], mode: 'append', athleteColumn: null, exporter: null, eraser: null },
 ];

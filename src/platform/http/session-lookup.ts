@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { parseToken } from '../crypto/token.js';
 import { Db } from '../db/db.js';
+import { accessIp } from './client-ip.js';
 
 export interface SessionRow {
   session_id: string;
@@ -13,7 +14,7 @@ export interface SessionRow {
   is_athlete: boolean;
 }
 
-type HeaderReq = { headers: Record<string, string | string[] | undefined> };
+type HeaderReq = { headers: Record<string, string | string[] | undefined>; ip?: string };
 
 /** O token de `Authorization: Bearer <token>`. Sem o cabeçalho, com outro esquema ou vazio: null. */
 export const bearerOf = (req: HeaderReq): string | null => {
@@ -53,6 +54,10 @@ export class SessionLookup {
     }
   }
 
+  /**
+   * Uso da API autenticada (retenção, conta parada): a cada 5 minutos de uso, no máximo, a sessão leva `last_used_at`, o usuário leva
+   * `last_active_at` e o registro de acesso ganha uma linha com o IP (Marco Civil, art. 15). Tudo na mesma transação da busca.
+   */
   private async query(req: HeaderReq): Promise<SessionRow | undefined> {
     const raw = bearerOf(req);
     const parsed = raw ? parseToken(raw) : null;
@@ -67,9 +72,17 @@ export class SessionLookup {
             AND s.last_used_at > now() - interval '30 days' AND u.status = 'active'`;
         const found = rows[0];
         if (found && !found.revoked_at) {
-          await this.db.client().$executeRaw`
+          const touched = await this.db.client().$executeRaw`
             UPDATE sessions SET last_used_at = now()
             WHERE id = ${found.session_id}::uuid AND last_used_at < now() - interval '5 minutes'`;
+          if (touched === 1) {
+            await this.db.client().$executeRaw`UPDATE users SET last_active_at = now() WHERE id = ${found.user_id}::uuid`;
+            const ip = accessIp(req);
+            if (ip) {
+              await this.db.client().$executeRaw`
+                INSERT INTO access_ip_log (tenant_id, user_id, ip) VALUES (${found.tenant_id}::uuid, ${found.user_id}::uuid, ${ip}::inet)`;
+            }
+          }
         }
         return found;
       }),

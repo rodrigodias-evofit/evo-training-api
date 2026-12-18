@@ -5,5 +5,6 @@ export const AUDIT_ACTIONS = [
   'export.download', 'account.erase', 'flag.change', 'authz.denied', 'ai.call', 'team.update',
   'audit.export', // HIST-ET-028: rota 26
   'audit.purge', // comando do operador audit:purge --confirm; linha sem equipe (tenant_id nulo)
+  'audit.retention', // trabalho diário ops.retention: quantas linhas de auditoria e de registro de acesso saíram na equipe
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

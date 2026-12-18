@@ -38,6 +38,7 @@ Ordem para trocar o administrador:
 2. O novo administrador entra e confere que vê a lista de usuários.
 3. O novo administrador desativa a conta de quem saiu (seção 2) e revoga os convites pendentes dela.
 Se o único administrador saiu sem passar o papel, o operador envia um convite de administrador para a equipe com `npm run cli -- team:invite-admin --team <id da equipe> --admin-email <e-mail>`. Depois do aceite, o novo administrador segue o passo 3. Não há comando do operador para desativar um usuário: até o aceite, a conta antiga continua ativa.
+Conta parada (trabalho diário `ops.retention`): o administrador e o treinador seguem a mesma regra do aluno. Sem uso por 12 meses, a pessoa recebe um aviso por e-mail; 30 dias depois, sem uso novo, a conta é apagada. A exceção é o último administrador: se a equipe não tem outro administrador ativo, a conta dele não recebe aviso nem é apagada, e o registro de log mostra `RETENTION alert=LAST_ADMIN_INACTIVE count=N` para o operador. O operador fala com a equipe e, se for o caso, convida um novo administrador com `team:invite-admin`. Os alunos de um treinador apagado continuam ligados ao marcador "Usuário apagado" até o administrador trocar o treinador (rota de troca de vínculo).
 
 ## 4. Fora do produto: pendente do dono
 O produto não controla os acessos abaixo. A lista de quem tem cada acesso e o passo de retirada ficam a definir pelo dono:

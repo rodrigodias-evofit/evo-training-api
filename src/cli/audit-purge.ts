@@ -5,7 +5,9 @@ import { AuditService } from '../modules/audit/index.js';
 import { Db } from '../platform/db/index.js';
 import type { CliCommand } from './command.js';
 
-export const MIN_DAYS = 1825; // 5 anos: o mesmo limite do gatilho audit_log_guard
+// 5 anos. Desde a migração 030 o gatilho audit_log_guard deixa apagar com 6 meses, e o trabalho diário ops.retention apaga a auditoria
+// com mais de RETENTION_AUDIT_MONTHS (6 meses). Este comando continua só para o operador apagar o que tiver passado de 5 anos.
+export const MIN_DAYS = 1825;
 export const MAX_DAYS = 36500;
 const BATCH = 5000;
 
@@ -13,8 +15,8 @@ const BATCH = 5000;
 // Db.transaction exige alguma equipe, então usamos um id sem equipe real, só para abrir a transação.
 const asOperator = <T>(db: Db, fn: () => Promise<T>): Promise<T> => db.asTenant(randomUUID(), () => db.transaction(fn));
 
-// O gatilho libera DELETE só abaixo de `now() - interval '5 years'`, que pode ter 1826 dias (ano bissexto).
-// O corte efetivo é o mais antigo dos dois (LEAST), para que um lote nunca esbarre no gatilho.
+// O corte de 5 anos (`now() - interval '5 years'`) pode ter 1826 dias (ano bissexto).
+// O corte efetivo é o mais antigo dos dois (LEAST): o comando nunca apaga linha com menos de 5 anos.
 export async function countOlder(db: Db, days: number): Promise<number> {
   const r = await asOperator(db, () =>
     db.client().$queryRaw<{ n: bigint }[]>`

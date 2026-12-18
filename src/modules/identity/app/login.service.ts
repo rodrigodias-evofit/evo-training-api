@@ -5,6 +5,7 @@ import { ENV } from '../../../platform/config/config.module.js';
 import type { Env } from '../../../platform/config/config.schema.js';
 import { Db, GateService } from '../../../platform/db/index.js';
 import { AppError } from '../../../platform/errors/index.js';
+import { normalizeIp } from '../../../platform/http/index.js';
 import { truncateIp } from '../../../platform/logging/index.js';
 import { EMAIL_LOCK_LIMIT, IP_LOCK_LIMIT, rolesCsv, rolesFromFlags } from '../domain/roles.js';
 import { SessionRepository } from '../infra/session.repository.js';
@@ -47,7 +48,7 @@ export class LoginService implements OnModuleInit {
     const key = this.env.AUTH_HMAC_KEY;
     const email = input.email.trim().toLowerCase();
     const emailKey = hmacEmail(email, key);
-    const ipKey = hmacEmail(`ip:${truncateIp(ip) ?? 'desconhecido'}`, key); // o IP nunca é gravado, só o HMAC
+    const ipKey = hmacEmail(`ip:${truncateIp(ip) ?? 'desconhecido'}`, key); // a chave de bloqueio guarda só o HMAC do IP truncado
 
     const remaining = await Promise.all([this.gate.throttleRemainingSec(emailKey), this.gate.throttleRemainingSec(ipKey)]);
     const lockedFor = Math.max(...remaining);
@@ -102,6 +103,8 @@ export class LoginService implements OnModuleInit {
           userAgent: userAgent ? userAgent.slice(0, 200) : null,
         });
         await this.users.touchLogin(u.user_id);
+        const accessIp = normalizeIp(ip);
+        if (accessIp) await this.users.recordAccessIp(u.user_id, accessIp); // registro de acesso (Marco Civil, art. 15), guardado 6 meses
         await this.audit.record('auth.login', {
           actor: { kind: 'user', userId: u.user_id, roles: rolesCsv(profile) },
           meta: { client: input.client, sessionId },

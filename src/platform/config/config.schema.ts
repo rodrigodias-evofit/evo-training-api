@@ -25,6 +25,14 @@ const dbTlsOk = (raw: string): boolean => {
   return DB_TLS_MODES.has(u.searchParams.get('sslmode') ?? '') || (u.hostname !== '' && internalHost(u.hostname));
 };
 
+/**
+ * Prazos de guarda aprovados pelo dono em 18/12/2026 (docs/privacidade-aviso.md, seção "Por quanto tempo guardamos").
+ * Cada variável RETENTION_* aceita só valor igual ou maior que o mínimo daqui: com valor menor, a API não sobe.
+ * IP e registro de acesso: 6 meses (Marco Civil, art. 15). Auditoria: 6 meses. Conta parada: aviso depois de 12 meses e apagamento
+ * 30 dias depois do aviso. Prova de aceite: 5 anos depois do fim da conta.
+ */
+export const RETENTION_MIN = { accessMonths: 6, auditMonths: 6, inactiveMonths: 12, inactiveGraceDays: 30, proofYears: 5 } as const;
+
 export const EnvSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -89,6 +97,12 @@ export const EnvSchema = z
     PRIVACY_CONTACT_EMAIL: blank(z.email().max(254).optional()),
     PRIVACY_NOTICE_VERSION: z.string().min(1).max(40).default('1'),
     EXPORT_MAX_BYTES: blank(z.coerce.number().int().min(1024).max(1024 * 1024 * 1024).default(300 * 1024 * 1024)),
+    // Prazos de guarda (trabalho diário ops.retention). O padrão é o mínimo aprovado; valor menor derruba a partida.
+    RETENTION_ACCESS_MONTHS: blank(z.coerce.number().int().min(RETENTION_MIN.accessMonths).max(120).default(RETENTION_MIN.accessMonths)),
+    RETENTION_AUDIT_MONTHS: blank(z.coerce.number().int().min(RETENTION_MIN.auditMonths).max(120).default(RETENTION_MIN.auditMonths)),
+    RETENTION_INACTIVE_MONTHS: blank(z.coerce.number().int().min(RETENTION_MIN.inactiveMonths).max(120).default(RETENTION_MIN.inactiveMonths)),
+    RETENTION_INACTIVE_GRACE_DAYS: blank(z.coerce.number().int().min(RETENTION_MIN.inactiveGraceDays).max(365).default(RETENTION_MIN.inactiveGraceDays)),
+    RETENTION_PROOF_YEARS: blank(z.coerce.number().int().min(RETENTION_MIN.proofYears).max(20).default(RETENTION_MIN.proofYears)),
   })
   .superRefine((env, ctx) => {
     if (env.AI_PROVIDER === 'openrouter') {

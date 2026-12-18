@@ -55,3 +55,26 @@ Passos para trocar a chave:
 7. Só tire a chave antiga de `PHOTO_MASTER_KEYS_OLD` depois de uma rodada com 0 falha.
 
 Limite: o comando percorre só as equipes ativas. Equipe desativada fica com a versão antiga até voltar a ser ativa. Enquanto houver equipe desativada com fotos, mantenha a chave antiga no anel.
+
+## Prazos de guarda (retenção)
+
+O dono aprovou os prazos mínimos em 18/12/2026. O trabalho diário `ops.retention` aplica os prazos às 03:30 (horário de Brasília), em toda equipe, ativa ou desativada. Uma trava de sessão (`evo.ops.retention`) deixa uma execução por vez, e cada função tem 2 minutos por equipe, como a varredura de 5 minutos. Só o papel `worker` ou `all` roda o trabalho.
+
+| Variável | Mínimo e padrão | O que o trabalho faz |
+|---|---|---|
+| `RETENTION_ACCESS_MONTHS` | 6 (Marco Civil, art. 15) | Apaga o registro de acesso (`access_ip_log`: IP, usuário e hora) mais antigo que o prazo. |
+| `RETENTION_AUDIT_MONTHS` | 6 | Apaga a auditoria (`audit_log`) mais antiga que o prazo, também a do operador. Grava a ação `audit.retention` com quantas linhas saíram da equipe. |
+| `RETENTION_INACTIVE_MONTHS` | 12 | Envia um aviso por e-mail, uma vez só, à conta sem atividade há mais que o prazo. A data do envio fica em `users.inactivity_notice_at`. |
+| `RETENTION_INACTIVE_GRACE_DAYS` | 30 | Apaga a conta avisada há mais que o prazo e ainda sem atividade, pelo mesmo caminho do pedido do titular (rota 101). A auditoria grava `account.erase` com o ator `system` e `reason: inactive`. |
+| `RETENTION_PROOF_YEARS` | 5 | Apaga a prova de aceite (`consents`, `terms_acceptances`) da conta apagada há mais que o prazo, com o pedido de apagamento e o marcador da conta. |
+
+Valor menor que o mínimo derruba a partida. Valor vazio vale o padrão. O banco também corta no mínimo legal: as funções `gate_retention_*` nunca apagam IP ou auditoria com menos de 6 meses nem aceite de conta apagada há menos de 5 anos.
+
+Atividade é o login ou o uso da API autenticada (no máximo uma marca a cada 5 minutos em `users.last_active_at`). Atividade depois do aviso cancela o apagamento. O registro de incidente fica fora do banco por 5 anos (`docs/incidente.md`, seção 6).
+
+O que o operador acompanha no registro de log (só contagens, nunca id, e-mail ou IP):
+- `RETENTION result=DONE ms=... ran=... failed=...`: fim de cada execução. `failed` maior que 0 vem com `errorCode=SWEEP_FAILED` ou `SWEEP_TIMEOUT` e o nome da função.
+- `RETENTION alert=LAST_ADMIN_INACTIVE count=N`: há N contas paradas que são o último administrador da equipe. Elas não recebem aviso nem são apagadas. Fale com a equipe e, se preciso, convide um novo administrador (`docs/papeis-e-saida.md`, seção 3).
+- `RETENTION errorCode=MAIL_FAILED count=N`: N avisos não saíram. A data do aviso não é gravada, e o trabalho tenta de novo no dia seguinte. O prazo de 30 dias só conta a partir do envio.
+
+O proxy reverso e o provedor também guardam registro com IP. Configure a rotação desses registros para 6 meses, o mesmo prazo do registro de acesso.

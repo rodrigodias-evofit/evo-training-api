@@ -46,7 +46,13 @@ describe('aviso de privacidade (critério 14)', () => {
       expect(ia, t).toContain(t);
     }
     const guarda = sec('Por quanto tempo guardamos');
-    for (const t of ['48 horas', '5 minutos', 'pelo menos 5 anos', '13 meses', '90 dias', '7 dias']) expect(guarda, t).toContain(t);
+    for (const t of ['48 horas', '5 minutos', '13 meses', '90 dias', '7 dias']) expect(guarda, t).toContain(t);
+    // Prazos de guarda aprovados pelo dono em 18/12/2026 (os mesmos mínimos de RETENTION_MIN).
+    for (const t of ['12 meses', '30 dias depois do aviso', 'último administrador', 'Endereço IP e data e hora de cada acesso: guardados por 6 meses', 'Marco Civil da Internet',
+      'Registro de auditoria', 'guardado por 6 meses e depois apagado', 'por mais 5 anos depois que a conta é apagada', 'incidente de segurança: guardado por 5 anos']) {
+      expect(guarda, t).toContain(t);
+    }
+    expect(guarda).not.toContain('pelo menos 5 anos');
     expect(sec('Os seus direitos')).toMatch(/treinador e o administrador escrevem ao encarregado pelo contato de privacidade/);
   });
 
@@ -58,6 +64,8 @@ describe('aviso de privacidade (critério 14)', () => {
     expect(src('modules/privacy/app/export.job.ts')).toContain('const READY_MS = 48 * 3600_000;');
     expect(src('modules/privacy/app/sweep.service.ts')).toContain('monthsAgo.getUTCMonth() - 13');
     expect(src('modules/ai/infra/chat-body.ts')).toContain("data_collection: 'deny', zdr: true");
+    const { RETENTION_MIN } = await import('../../src/platform/config/index.js');
+    expect(RETENTION_MIN).toEqual({ accessMonths: 6, auditMonths: 6, inactiveMonths: 12, inactiveGraceDays: 30, proofYears: 5 });
   });
 
   it('separa as seções pelos títulos ## e ignora o texto antes do primeiro', () => {

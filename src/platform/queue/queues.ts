@@ -1,4 +1,4 @@
-/** Filas do sistema (pg-boss). Só `ai.week` e `ops.sweep` têm trabalhador nesta versão; as outras são criadas e esperam as suas histórias. */
+/** Filas do sistema (pg-boss). `ops.sweep` roda a cada 5 minutos e `ops.retention` uma vez por dia (prazos de guarda). */
 export interface QueueSpec {
   /** Trabalhos ao mesmo tempo em cada processo. */
   concurrency: number;
@@ -18,6 +18,8 @@ export const QUEUES = {
   'privacy.erase': { concurrency: 1, retryLimit: 1 },
   'media.purge': { concurrency: 1, retryLimit: 2, retryDelay: 5, retryBackoff: true }, // HIST-ET-023: 3 tentativas com espera crescente
   'ops.sweep': { concurrency: 1, retryLimit: 0, expireInSeconds: 600 },
+  // Retenção diária: sem nova tentativa (o dia seguinte repete o que faltou); até 1 hora em andamento.
+  'ops.retention': { concurrency: 1, retryLimit: 0, expireInSeconds: 3600 },
 } as const satisfies Record<string, QueueSpec>;
 
 export type QueueName = keyof typeof QUEUES;

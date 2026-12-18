@@ -31,9 +31,9 @@ export interface AccountLifecycle {
   updateBirthDate(userId: string, birthDate: string): Promise<void>;
   /** A mesma resposta da rota 7 (GET /v1/me). Abre a própria transação. */
   view(actor: Actor): Promise<unknown>;
-  /** L-42: `users.status = 'erasing'` e todas as sessões do usuário revogadas. `false` se o usuário não estava `active`. */
+  /** L-42: `users.status = 'erasing'` e todas as sessões do usuário revogadas. `false` se o usuário não estava `active` nem `disabled`. */
   beginErase(userId: string): Promise<boolean>;
-  /** O usuário vira marcador: sem nome, e-mail, senha, nascimento nem último acesso; sessões e reinícios de senha apagados. Repetir não falha. */
+  /** O usuário vira marcador: sem nome, e-mail, senha, nascimento, último acesso nem data de aviso; sessões e reinícios de senha apagados. Repetir não falha. */
   markErased(userId: string): Promise<void>;
 }
 export const ACCOUNT_LIFECYCLE = Symbol('ACCOUNT_LIFECYCLE');

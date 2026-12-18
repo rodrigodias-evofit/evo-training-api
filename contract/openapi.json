@@ -2545,7 +2545,8 @@
                 "ai.call",
                 "team.update",
                 "audit.export",
-                "audit.purge"
+                "audit.purge",
+                "audit.retention"
               ]
             }
           },
@@ -2775,7 +2776,8 @@
                 "ai.call",
                 "team.update",
                 "audit.export",
-                "audit.purge"
+                "audit.purge",
+                "audit.retention"
               ]
             }
           }
@@ -14070,7 +14072,8 @@
               "ai.call",
               "team.update",
               "audit.export",
-              "audit.purge"
+              "audit.purge",
+              "audit.retention"
             ]
           },
           "actorUserId": {

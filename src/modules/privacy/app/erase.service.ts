@@ -11,6 +11,7 @@ import { PasswordThrottle } from './password-throttle.js';
 
 /**
  * Rota 101 (HIST-ET-027): pedido de apagamento da conta. A senha é conferida antes, fora de transação.
+ * O trabalho de retenção usa o mesmo caminho para a conta parada (`beginForInactivity`).
  * Uma transação: pedido `queued`, usuário `erasing` com todas as sessões revogadas (L-42), auditoria só com ids e o trabalho `privacy.erase`.
  * Se qualquer passo falha, nada fica (o trabalho entra junto com a linha ou não entra).
  */
@@ -30,15 +31,31 @@ export class EraseService {
     if (!actor.roles.athlete) throw new AppError('FORBIDDEN', 403);
     await this.throttle.check(actor.userId, password);
     return this.db.transaction(async () => {
-      if (await this.repo.hasOpen(actor.userId)) throw new AppError('CONFLICT', 409);
-      const deletionId = await this.repo.insert(actor.userId, this.clock.now()).catch((e: unknown) => {
-        if (isUniqueViolation(e, 'deletion_requests_one_open')) throw new AppError('CONFLICT', 409);
-        throw e;
-      });
-      if (!(await this.lifecycle.beginErase(actor.userId))) throw new AppError('CONFLICT', 409);
-      await this.audit.record('account.erase', { objectType: 'deletion_request', objectId: deletionId, subjectUserId: actor.userId });
-      await this.boss.enqueue('privacy.erase', deletionId);
+      const deletionId = await this.begin(actor.userId, {});
+      if (!deletionId) throw new AppError('CONFLICT', 409);
       return { deletionId };
     });
+  }
+
+  /**
+   * Conta parada (trabalho diário de retenção): o mesmo caminho da rota 101, sem senha, com o ator `system` e `reason: 'inactive'` na auditoria.
+   * Roda na transação aberta do chamador. Devolve `null` (sem gravar nada) se já há pedido aberto. Conta fora de `active` e `disabled`: CONFLICT.
+   */
+  async beginForInactivity(userId: string): Promise<string | null> {
+    if (!this.db.hasTransaction()) throw new Error('beginForInactivity exige transação aberta');
+    return this.begin(userId, { reason: 'inactive' }, { kind: 'system' });
+  }
+
+  /** Pedido `queued`, usuário `erasing` com as sessões revogadas, auditoria só com ids e o trabalho `privacy.erase`. `null`: nada a fazer. */
+  private async begin(userId: string, meta: { reason?: 'inactive' }, actor?: { kind: 'system' }): Promise<string | null> {
+    if (await this.repo.hasOpen(userId)) return null;
+    const deletionId = await this.repo.insert(userId, this.clock.now()).catch((e: unknown) => {
+      if (isUniqueViolation(e, 'deletion_requests_one_open')) throw new AppError('CONFLICT', 409);
+      throw e;
+    });
+    if (!(await this.lifecycle.beginErase(userId))) throw new AppError('CONFLICT', 409); // desfaz o pedido junto com a transação
+    await this.audit.record('account.erase', { objectType: 'deletion_request', objectId: deletionId, subjectUserId: userId, meta, actor });
+    await this.boss.enqueue('privacy.erase', deletionId);
+    return deletionId;
   }
 }

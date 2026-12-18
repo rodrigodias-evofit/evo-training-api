@@ -12,6 +12,9 @@ model User {
   birthDate           DateTime?          @map("birth_date") @db.Date
   status              String             @default("active")
   lastLoginAt         DateTime?          @map("last_login_at") @db.Timestamptz(3)
+  // Retenção (migração 030): último login ou último uso da API autenticada, e a data do aviso de conta parada.
+  lastActiveAt        DateTime?          @default(now()) @map("last_active_at") @db.Timestamptz(3)
+  inactivityNoticeAt  DateTime?          @map("inactivity_notice_at") @db.Timestamptz(3)
   team                Team               @relation(fields: [tenantId], references: [id], map: "users_tenant_id_fkey", onDelete: NoAction, onUpdate: NoAction)
   sessions            Session[]
   termsAcceptances    TermsAcceptance[]
@@ -54,9 +57,12 @@ model User {
   // HIST-ET-027: pedidos de exportação e de apagamento da conta.
   exportRequests      ExportRequest[]    @relation("ExportRequestUser")
   deletionRequests    DeletionRequest[]  @relation("DeletionRequestUser")
+  // Retenção (migração 030): registro de acesso (Marco Civil, art. 15).
+  accessIps           AccessIpLog[]      @relation("AccessIpUser")
 
   @@unique([tenantId, id], map: "users_tenant_id_id_uq")
   @@index([tenantId, status], map: "users_tenant_status_idx")
+  @@index([tenantId, lastActiveAt], map: "users_activity_idx")
   @@map("users")
 }
 
@@ -160,4 +166,19 @@ model PasswordReset {
   @@unique([tenantId, id], map: "password_resets_tenant_id_id_uq")
   @@index([userId, createdAt(sort: Desc)], map: "password_resets_user_idx")
   @@map("password_resets")
+}
+
+// Registro de acesso (Marco Civil, art. 15; migração 030): IP, usuário e hora. Guardado 6 meses; o trabalho diário `ops.retention` apaga o
+// mais antigo pela função gate_retention_access. O gatilho só deixa o evo_migrator apagar linha com mais de 6 meses. Nenhuma rota lê.
+model AccessIpLog {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  occurredAt DateTime @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  userId     String   @map("user_id") @db.Uuid
+  ip         String   @db.Inet
+  user       User     @relation("AccessIpUser", fields: [tenantId, userId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, occurredAt], map: "access_ip_log_time_idx")
+  @@map("access_ip_log")
 }
