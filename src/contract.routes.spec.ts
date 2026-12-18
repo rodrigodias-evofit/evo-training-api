@@ -41,6 +41,8 @@ function routesOf(controller: Type<unknown>): Route[] {
 const controllers = [HttpModule, ...featureModules].flatMap((m) => (Reflect.getMetadata('controllers', m) ?? []) as Type<unknown>[]);
 const routes = controllers.flatMap(routesOf);
 
+/** Siglas que aparecem em texto de resposta e não são código de erro (a rota 60 diz "o estado em JSON"). */
+const PROSE_WORDS = new Set(['JSON']);
 const verbs = ['get', 'post', 'put', 'patch', 'delete'];
 const allContractOps = Object.entries(openapi.paths).flatMap(([path, item]) =>
   verbs.filter((v) => item[v]).map((v) => ({ key: `${v} ${path}`, op: item[v] as Json })),
@@ -86,7 +88,7 @@ describe('contract/openapi.json contra os controladores', () => {
     const used = new Set<string>();
     for (const { op } of contractOps) {
       for (const r of Object.values(op.responses as Record<string, Json>)) {
-        for (const m of String(r.description).matchAll(/\b[A-Z][A-Z0-9]+(?:_[A-Z0-9]+)+\b|\b[A-Z]{4,}\b/g)) used.add(m[0]);
+        for (const m of String(r.description).matchAll(/\b[A-Z][A-Z0-9]+(?:_[A-Z0-9]+)+\b|\b[A-Z]{4,}\b/g)) if (!PROSE_WORDS.has(m[0])) used.add(m[0]);
       }
     }
     expect([...used].filter((c) => !known.has(c))).toEqual([]);

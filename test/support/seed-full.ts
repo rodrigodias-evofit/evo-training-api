@@ -176,6 +176,16 @@ async function seedWeeks(c: pg.Client, t: TeamSeed): Promise<void> {
   Object.assign(t.ids, { weekId: week, weekVersionId: ver, weekDayId: day, weekBlockId: block, weekItemId: item });
 }
 
+/** HIST-ET-017: um PDF pronto por equipe, ligado à versão publicada do seedWeeks (fixture de isolamento). */
+async function seedPdf(c: pg.Client, t: TeamSeed): Promise<void> {
+  const id = (await c.query(
+    `INSERT INTO pdf_artifacts (tenant_id, kind, week_version_id, status, storage_key, file_name, bytes, pages, generated_at)
+     VALUES ($1, 'week', $2, 'ready', $3, 'Aluno_Exemplo_Sem_1.pdf', 100, 6, now()) RETURNING id`,
+    [t.tenantId, t.ids.weekVersionId, `${t.tenantId}/pdf/${randomUUID()}.pdf`],
+  )).rows[0].id as string;
+  Object.assign(t.ids, { pdfArtifactId: id });
+}
+
 /** HIST-ET-018: uma sessão, uma série e um alerta de dor por equipe (fixture de isolamento e da varredura de saúde). A autorização `health` NÃO é concedida aqui. */
 async function seedTraining(c: pg.Client, t: TeamSeed): Promise<void> {
   const session = (await c.query(
@@ -232,7 +242,7 @@ async function seedWods(c: pg.Client, t: TeamSeed): Promise<void> {
   t.ids.draftWodId = draft;
 }
 
-export const seedSteps: SeedStep[] = [seedIdentity, seedTeamsInvites, seedLinks, seedCatalogRows, seedConsents, seedProfile, seedAi, seedWeeks, seedTraining, seedWods]; // cada história acrescenta uma linha aqui, no fim
+export const seedSteps: SeedStep[] = [seedIdentity, seedTeamsInvites, seedLinks, seedCatalogRows, seedConsents, seedProfile, seedAi, seedWeeks, seedPdf, seedTraining, seedWods]; // cada história acrescenta uma linha aqui, no fim
 
 function emptyTeam(name: string, suffix: 'a' | 'b'): TeamSeed {
   return {

@@ -21,7 +21,7 @@ describe('rota 56: aprovar', () => {
     const r = await approve(w, versionId);
     expect(r.status, r.text).toBe(200);
     expect(() => approveResponseSchema.parse(r.body)).not.toThrow();
-    expect(r.body).toMatchObject({ versionId, state: 'published', pdfStatus: 'none', warningsAck: [], versionNo: 1 });
+    expect(r.body).toMatchObject({ versionId, state: 'published', pdfStatus: 'pending', warningsAck: [], versionNo: 1 });
     const s = await stateOf(w, versionId);
     expect(s).toMatchObject({ state: 'published', approved_by: w.A.coachId, warnings_ack: [], revision: 2 });
     expect(s.approved_at).not.toBeNull();

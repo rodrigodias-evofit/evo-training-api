@@ -1,0 +1,23 @@
+model PdfArtifact {
+  id            String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId      String       @map("tenant_id") @db.Uuid
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime     @default(now()) @map("updated_at") @db.Timestamptz(3)
+  kind          String
+  weekVersionId String?      @map("week_version_id") @db.Uuid
+  status        String
+  attempt       Int          @default(0) @db.SmallInt
+  storageKey    String?      @map("storage_key")
+  fileName      String?      @map("file_name") @db.VarChar(120)
+  sha256        Bytes?
+  bytes         Int?
+  pages         Int?         @db.SmallInt
+  qa            Json?
+  failureCode   String?      @map("failure_code")
+  generatedAt   DateTime?    @map("generated_at") @db.Timestamptz(3)
+  weekVersion   WeekVersion? @relation(fields: [tenantId, weekVersionId], references: [tenantId, id], map: "pdf_artifacts_version_fkey", onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([tenantId, id], map: "pdf_artifacts_tenant_id_id_key")
+  @@index([weekVersionId, createdAt(sort: Desc)], map: "pdf_artifacts_version_created_idx")
+  @@map("pdf_artifacts")
+}
