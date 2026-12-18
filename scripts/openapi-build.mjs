@@ -1400,7 +1400,8 @@ const doc = {
         description:
           `${generatingNote} ` +
           'Só o treinador com vínculo aprova; nunca o sistema nem o aluno. Uma transação: revalida com as regras do motor, grava o resumo de mudanças, arquiva a versão publicada anterior da semana, publica esta e pede o PDF. ' +
-          'Ordem das recusas: 404, WEEK_NOT_EDITABLE, WEEK_GENERATING, RESTRICTION_CONFIRM_REQUIRED, WEEK_RULE_VIOLATION (erro que não é R12), WEEK_PENDING_CHANGES (só R12), WARNING_NOT_CONFIRMED. Em toda recusa nada muda no banco. ' +
+          'Ordem das recusas: 404, WEEK_NOT_EDITABLE, WEEK_GENERATING, 404 do aluno desativado, RESTRICTION_CONFIRM_REQUIRED, WEEK_RULE_VIOLATION (erro que não é R12), WEEK_PENDING_CHANGES (só R12), WARNING_NOT_CONFIRMED. Em toda recusa nada muda no banco. ' +
+          'Aluno desativado (status disabled) responde NOT_FOUND, como a criação da semana (rota 48): nada é publicado e nenhum PDF é pedido. ' +
           'RESTRICTION_CONFIRM_REQUIRED vale quando o aluno não tem autorização health vigente e a versão ainda não tem restrictionConfirmedAt e o corpo não traz restrictionConfirmed true (o campo restrictionConfirmRequired da rota 52 diz de antemão). ' +
           'Violações ligadas a lesão (R03, R04 com reason intent) só aparecem em details com autorização health vigente. warningsAck guarda só os avisos que apareceram e foram confirmados. O aluno passa a ver a semana na hora; deliveredAt só é preenchido depois do PDF pronto.',
         security: bearer,
@@ -1787,7 +1788,7 @@ const doc = {
         responses: {
           200: { description: 'WOD publicado', content: json(ref('Wod')) },
           ...cohortResponses({
-            404: errorResponse('NOT_FOUND (WOD inexistente ou de outra equipe, ou cohortId de turma inexistente ou arquivada)'),
+            404: errorResponse('NOT_FOUND (WOD inexistente ou de outra equipe, ou turma final inexistente ou arquivada: a do corpo ou, sem cohortId no corpo, a gravada no rascunho)'),
             409: errorResponse('WOD_NOT_EDITABLE (o WOD não é rascunho) ou IDEMPOTENCY_IN_PROGRESS (a mesma chave ainda está em execução)'),
             422: withDetails(
               errorResponse('WOD_RULE_VIOLATION (o WOD não segue as regras do formato; nada é publicado) ou VALIDATION_FAILED (cabeçalho Idempotency-Key ausente ou fora do formato uuid) ou IDEMPOTENCY_KEY_REUSED (a chave já foi usada com outro corpo)'),
