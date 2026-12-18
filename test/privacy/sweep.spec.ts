@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PrivacySweep } from '../../src/modules/privacy/app/sweep.service.js';
 import { Db } from '../../src/platform/db/index.js';
-import { BossService, SweepRegistry } from '../../src/platform/queue/index.js';
+import { BossService, SweepRegistry, SweepRunner } from '../../src/platform/queue/index.js';
 import { OBJECT_STORE, type ObjectStore } from '../../src/platform/storage/index.js';
 import { asTenant, buildPrivacyWorld, person, requestExport, type PrivacyWorld } from './support.js';
 
@@ -140,4 +140,30 @@ describe('vencidos (critério 13)', () => {
     // A equipe B não é tocada pela função da equipe A.
     expect(await n('SELECT count(*) AS n FROM password_resets WHERE tenant_id = $1', [w.B.tenantId])).toBe(1);
   });
+});
+
+describe('equipe desativada', () => {
+  it('exportação vencida de equipe suspended: runAll marca deleted e remove o objeto; as varreduras que não são privacy.* não rodam nela', async () => {
+    const p = await person(w, { t: w.B, consents: ['health_diary'] });
+    const id = (await requestExport(w, p.token)).body.exportId as string;
+    await w.boss.drain('privacy.export');
+    const key = (await exportRow(id)).storage_key as string;
+    expect(await w.store.exists(key)).toBe(true);
+    const seen: string[] = [];
+    let active = true;
+    w.app.get(SweepRegistry).register('teste-equipe-ativa', async (tenantId) => { if (active) seen.push(tenantId); });
+    await w.admin.query(`UPDATE teams SET status = 'suspended' WHERE id = $1`, [w.B.tenantId]);
+    try {
+      w.clock.offsetMs = 48 * 3600_000 + 60_000;
+      const r = await w.app.get(SweepRunner).runAll();
+      expect(r.skipped).toBe(false);
+      expect(await exportRow(id)).toMatchObject({ status: 'deleted', storage_key: null });
+      expect(await w.store.exists(key)).toBe(false);
+      expect(seen).toContain(w.A.tenantId);
+      expect(seen).not.toContain(w.B.tenantId);
+    } finally {
+      active = false;
+      await w.admin.query(`UPDATE teams SET status = 'active' WHERE id = $1`, [w.B.tenantId]);
+    }
+  }, 60_000);
 });

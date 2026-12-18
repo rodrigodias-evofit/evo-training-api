@@ -1,6 +1,7 @@
 // Plataforma de fila (T-6): enfileirar na transação, equipe do trabalho, carga fechada, varredura e parada limpa.
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Logger } from '@nestjs/common';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { currentContext } from '../../src/platform/tenancy/index.js';
 import { JobPayloadSchema, SweepRegistry, SweepRunner, TenantJob, enqueueInTx } from '../../src/platform/queue/index.js';
 import { buildWeeksWorld, createWeek, type WeeksWorld } from '../weeks/harness.js';
@@ -74,6 +75,66 @@ describe('varredura', () => {
     const r = await w.ai.app.get(SweepRunner).runAll();
     expect(r.failed).toBe(1);
     expect(ran).toContain(w.B.tenantId);
+  });
+  it('duas runAll ao mesmo tempo: a segunda sai sem rodar nada (trava de sessão) e o ciclo registra o tempo total', async () => {
+    const runner = w.ai.app.get(SweepRunner);
+    const calls: string[] = [];
+    let entered!: () => void;
+    const first = new Promise<void>((r) => { entered = r; });
+    let release!: () => void;
+    const held = new Promise<void>((r) => { release = r; });
+    let active = true;
+    w.ai.app.get(SweepRegistry).register('teste-trava', async (tenantId) => {
+      if (!active) return;
+      calls.push(tenantId);
+      if (calls.length === 1) { entered(); await held; }
+    });
+    const logs: string[] = [];
+    const spy = vi.spyOn(Logger.prototype, 'log').mockImplementation((m: unknown) => { logs.push(String(m)); });
+    try {
+      const one = runner.runAll();
+      await first;
+      const two = await runner.runAll();
+      expect(two).toEqual({ ran: 0, failed: 0, skipped: true });
+      expect(calls).toHaveLength(1); // a segunda não chamou nenhuma função
+      release();
+      const r1 = await one;
+      expect(r1.skipped).toBe(false);
+      expect(calls).toEqual(expect.arrayContaining([w.A.tenantId, w.B.tenantId]));
+      expect(logs.some((l) => /^SWEEP result=DONE ms=\d+ ran=\d+ failed=\d+ late=0$/.test(l))).toBe(true);
+      expect((await runner.runAll()).skipped).toBe(false); // a trava saiu no fim
+    } finally {
+      active = false;
+      release();
+      spy.mockRestore();
+    }
+  });
+  it('função que passa do prazo na equipe A: conta como falha, a B roda, e a trava só sai quando o trabalho atrasado termina', async () => {
+    const runner = w.ai.app.get(SweepRunner);
+    const old = runner.tenantDeadlineMs;
+    const ran: string[] = [];
+    let release!: () => void;
+    const held = new Promise<void>((r) => { release = r; });
+    let active = true;
+    w.ai.app.get(SweepRegistry).register('teste-prazo', async (tenantId) => {
+      if (!active) return;
+      if (tenantId === w.A.tenantId) await held;
+      ran.push(tenantId);
+    });
+    runner.tenantDeadlineMs = 200;
+    try {
+      const r = await runner.runAll();
+      expect(r.failed).toBeGreaterThanOrEqual(1);
+      expect(ran).toContain(w.B.tenantId);
+      expect((await runner.runAll()).skipped).toBe(true); // o trabalho atrasado da A ainda segura a trava
+      active = false;
+      release();
+      await vi.waitFor(async () => { expect((await runner.runAll()).skipped).toBe(false); }, { timeout: 5000, interval: 100 });
+    } finally {
+      active = false;
+      release();
+      runner.tenantDeadlineMs = old;
+    }
   });
   it('registro duplicado é recusado', () => {
     const reg = w.ai.app.get(SweepRegistry);
