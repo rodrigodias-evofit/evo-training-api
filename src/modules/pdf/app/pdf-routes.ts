@@ -1,6 +1,7 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { Db } from '../../../platform/db/index.js';
 import { AppError } from '../../../platform/errors/index.js';
+import { settleIdempotentResponse } from '../../../platform/idempotency/index.js';
 import { currentContext, type Actor } from '../../../platform/tenancy/index.js';
 import { OBJECT_STORE, StorageNotFound, type ObjectStore } from '../../../platform/storage/index.js';
 import type { z } from 'zod';
@@ -25,17 +26,24 @@ export class PdfRoutes {
     @Inject(OBJECT_STORE) private readonly store: ObjectStore,
   ) {}
 
-  /** Rota 59. Uma transação, sem rede: o artefato e o trabalho entram juntos. */
+  /**
+   * Rota 59. Uma transação, sem rede: o artefato, o trabalho e a resposta da chave de idempotência entram juntos.
+   * Com a resposta gravada junto, a repetição da chave depois de uma queda devolve o mesmo artefato e não renderiza de novo.
+   */
   request(actor: Actor, versionId: string): Promise<RequestPdfResponse> {
     return this.db.transaction(async () => {
       const access = await this.registry.get('week').authorize(actor, versionId); // 404 antes de qualquer outra resposta
       if (access.state !== 'published') throw new AppError('WEEK_NOT_PUBLISHED', 409, [{ state: access.state }]);
       await this.repo.lockVersion(versionId); // dois pedidos ao mesmo tempo: o segundo espera e vê o artefato do primeiro
       const last = await this.repo.latestOfVersion(versionId);
-      if (last && (last.status === 'pending' || last.status === 'rendering')) return { artifactId: last.id, status: last.status };
-      const ctx = currentContext();
-      const artifactId = await this.requester.create(this.db.client(), { tenantId: ctx!.tenantId!, versionId, requestId: ctx!.requestId });
-      return { artifactId, status: 'pending' as const };
+      let out: RequestPdfResponse;
+      if (last && (last.status === 'pending' || last.status === 'rendering')) out = { artifactId: last.id, status: last.status };
+      else {
+        const ctx = currentContext();
+        out = { artifactId: await this.requester.create(this.db.client(), { tenantId: ctx!.tenantId!, versionId, requestId: ctx!.requestId }), status: 'pending' };
+      }
+      await settleIdempotentResponse(this.db, out);
+      return out;
     });
   }
 

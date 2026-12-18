@@ -8,6 +8,7 @@ import { wodBodySchema } from '../../src/modules/pdf/index.js';
 import { FAKE_PDF_BYTES } from '../../src/modules/pdf/infra/fake-pdf.client.js';
 import type { WodDto } from '../../src/modules/wods/index.js';
 import { Db } from '../../src/platform/db/index.js';
+import { IdempotencyInterceptor } from '../../src/platform/idempotency/index.js';
 import { contractSchema } from '../pdf/support.js';
 import { baseUrl } from '../support/app.js';
 import { newAthlete, type Person } from '../wods/support.js';
@@ -202,6 +203,26 @@ describe('critério 9: rotas 81 e 82', () => {
     expect(new Set(cases.map((c) => strip(c.body))).size).toBe(1);
     expect((await w.get(`/v1/wods/${wodId}/pdf`, '')).status).toBe(401);
     expect((await w.send('POST', `/v1/wods/${wodId}/pdf`, '', {}, idem())).status).toBe(401);
+  });
+
+  it('rota 82 com a chave retomada depois de uma queda (efeito gravado, done não): a repetição 61 s depois devolve o mesmo artefato', async () => {
+    const { wodId } = await readyWod(w, { over: { cohortId: cohort } });
+    const key = randomUUID();
+    const spy = vi.spyOn(IdempotencyInterceptor.prototype as unknown as { complete: () => Promise<unknown> }, 'complete').mockRejectedValueOnce(new Error('queda simulada'));
+    try {
+      expect((await w.send('POST', `/v1/wods/${wodId}/pdf`, coach(), {}, { 'idempotency-key': key })).status).toBe(500);
+    } finally {
+      spy.mockRestore();
+    }
+    const created = (await artifactsOfWod(w, wodId)).filter((a) => a.status === 'pending');
+    expect(created).toHaveLength(1);
+    await w.admin.query("UPDATE pdf_artifacts SET status = 'failed', failure_code = 'PDF_RENDER_FAILED' WHERE id = $1", [created[0].id]); // terminou: um pedido novo criaria outro
+    await w.admin.query(`UPDATE idempotency_keys SET created_at = now() - interval '61 seconds' WHERE key = $1`, [key]);
+    const again = await w.send('POST', `/v1/wods/${wodId}/pdf`, coach(), {}, { 'idempotency-key': key });
+    expect(again.status).toBe(202);
+    expect(again.body).toEqual({ artifactId: created[0].id, status: 'pending' });
+    expect(await artifactsOfWod(w, wodId)).toHaveLength(2); // o do publicar e o da rota 82; nenhum terceiro
+    expect(await jobsFor(w, created[0].id)).toBe(1);
   });
 
   it('pending responde 409 PDF_NOT_READY; com meta=1 responde 200 com o estado', async () => {

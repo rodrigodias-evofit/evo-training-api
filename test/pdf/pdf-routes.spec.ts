@@ -1,10 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- corpo de resposta de teste, sem tipo fixo */
 // HIST-ET-017, critérios 13 e 14: rotas 59 e 60.
 import { createHash, randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PdfRoutes } from '../../src/modules/pdf/app/pdf-routes.js';
 import { pdfMetaSchema, pdfProblemSchema, requestPdfResponseSchema } from '../../src/modules/pdf/api/dto.js';
 import { FAKE_PDF_BYTES } from '../../src/modules/pdf/infra/fake-pdf.client.js';
+import { IdempotencyInterceptor } from '../../src/platform/idempotency/index.js';
 import { pdfKey } from '../../src/platform/storage/index.js';
 import { api, baseUrl } from '../support/app.js';
 import type { TeamSeed } from '../support/seed-full.js';
@@ -16,6 +17,7 @@ let seq = 0;
 const date = () => new Date(Date.UTC(2037, 0, 1 + 7 * seq++)).toISOString().slice(0, 10);
 beforeAll(async () => { w = await buildPdfWorld('pdfroutes'); });
 afterAll(async () => { await w?.close(); });
+afterEach(() => { vi.restoreAllMocks(); });
 
 const coach = () => w.A.tokens.coach;
 const athlete = () => w.A.tokens.athlete;
@@ -62,6 +64,21 @@ describe('rota 59: pedir o PDF', () => {
     expect(c.body).toEqual({ artifactId: a.body.artifactId, status: 'rendering' });
     expect(await artifactsOf(w, versionId)).toHaveLength(1);
     expect(await jobsFor(w, a.body.artifactId)).toBe(1);
+  });
+
+  it('chave retomada depois de uma queda (efeito gravado, done não): a repetição 61 s depois devolve o mesmo artefato, sem renderizar de novo', async () => {
+    const { versionId } = await published();
+    const key = randomUUID();
+    vi.spyOn(IdempotencyInterceptor.prototype as unknown as { complete: () => Promise<unknown> }, 'complete').mockRejectedValueOnce(new Error('queda simulada'));
+    expect((await requestPdf(w, versionId, coach(), { 'idempotency-key': key })).status).toBe(500);
+    const [first] = await artifactsOf(w, versionId);
+    await w.admin.query("UPDATE pdf_artifacts SET status = 'failed', failure_code = 'PDF_RENDER_FAILED' WHERE id = $1", [first.id]); // terminou: um pedido novo criaria outro
+    await w.admin.query(`UPDATE idempotency_keys SET created_at = now() - interval '61 seconds' WHERE key = $1`, [key]);
+    const again = await requestPdf(w, versionId, coach(), { 'idempotency-key': key });
+    expect(again.status).toBe(202);
+    expect(again.body).toEqual({ artifactId: first.id, status: 'pending' });
+    expect(await artifactsOf(w, versionId)).toHaveLength(1);
+    expect(await jobsFor(w, first.id)).toBe(1);
   });
 
   it('pedidos ao mesmo tempo não criam enxurrada de artefatos', async () => {
