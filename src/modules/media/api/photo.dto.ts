@@ -2,7 +2,7 @@ import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 // Rotas 88 a 91 (HIST-ET-023): enviar foto, link assinado de 300 s, conteúdo pelo link e apagar.
-// Marcas (L-25 e L-47): 88 health_diary; 89 e 90 health_diary e album (a política da finalidade decide qual vale); 91 @NoHealth().
+// Marcas (L-25 e L-47): 88, 89 e 90 health_diary e album (a política da finalidade decide qual vale; 88 com album desde o contrato do sprint 6); 91 @NoHealth().
 // O módulo `media` não importa `access`: as marcas usam `HealthRouteMark` de platform/http.
 // scripts/openapi-build.mjs escreve o mesmo contrato em contract/openapi.json; photo.contract.spec.ts confere que os dois dizem o mesmo.
 

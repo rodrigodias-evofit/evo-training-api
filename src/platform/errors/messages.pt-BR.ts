@@ -68,6 +68,8 @@ export const messages: Record<ErrorCode, string> = {
   FILE_TYPE_INVALID: 'Este arquivo não é uma imagem aceita. Envie uma foto JPEG, PNG ou WebP.',
   LINK_EXPIRED: 'Este link expirou. Abra a foto de novo.',
   STORAGE_UNAVAILABLE: 'Não foi possível guardar o arquivo agora. Tente de novo.',
+  COMPARE_INVALID: 'Escolha duas fotos diferentes do mesmo ângulo.',
+  EXPORT_TOO_LARGE: 'Seus dados passam do limite de 300 MB. Fale com o contato de privacidade.',
 };
 
 // Textos do rodapé do WOD (HIST-ET-021): divisão por atleta em trio e em dupla.

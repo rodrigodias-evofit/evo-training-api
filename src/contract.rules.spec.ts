@@ -44,19 +44,23 @@ describe('dado de saúde nunca se mistura com dado comum', () => {
     'get /v1/athletes/{athleteId}/meals/summary': ['health', 'health_diary'],
     'post /v1/athletes/me/meals/{mealId}/analysis': ['meal_ai', 'health_diary'],
     'post /v1/athletes/me/meals/{mealId}/analysis/confirm': ['meal_ai', 'health_diary'],
-    'post /v1/athletes/me/photos': ['health_diary'],
+    'post /v1/athletes/me/photos': ['health_diary', 'album'], // album desde o contrato do sprint 6 (HIST-ET-026)
     'get /v1/photos/{photoId}/link': ['health_diary', 'album'],
     'get /v1/photos/{photoId}/content': ['health_diary', 'album'],
+    // Sprint 6 (HIST-ET-025 e 026): medidas e álbum. A 95 (apagar o álbum) e a 96 (gordura desligada) não levam marca.
+    'get /v1/athletes/{athleteId}/measurements': ['health', 'health_diary'],
+    'get /v1/athletes/{athleteId}/album': ['album', 'album_coach'],
+    'get /v1/athletes/me/album/compare': ['album'],
   };
   const injuryHealthKeys = healthKeys.filter((o) => !painKeys.includes(o.key) && !(o.key in s5Health));
-  it('só as rotas de lesão (33, 34, 35) e de alerta de dor (67, 68) levam a marca x-health health; as do sprint 5 levam as suas', () => {
+  it('só as rotas de lesão (33, 34, 35) e de alerta de dor (67, 68) levam a marca x-health health; as dos sprints 5 e 6 levam as suas', () => {
     expect(healthKeys.map((o) => o.key).sort()).toEqual([
       'get /v1/athletes/{athleteId}/injuries', 'get /v1/pain-alerts', 'patch /v1/athletes/{athleteId}/injuries/{injuryId}', 'post /v1/athletes/{athleteId}/injuries',
       'post /v1/pain-alerts/{alertId}/seen', ...Object.keys(s5Health),
     ].sort());
     for (const o of healthKeys) expect(o.op['x-health'], o.key).toEqual(s5Health[o.key] ?? ['health']);
   });
-  it('rotas de saúde do sprint 5: nenhum administrador, e o 403 responde CONSENT_REQUIRED com kinds em details', () => {
+  it('rotas de saúde dos sprints 5 e 6: nenhum administrador, e o 403 responde CONSENT_REQUIRED com kinds em details', () => {
     for (const o of healthKeys.filter((x) => x.key in s5Health)) {
       expect((o.op['x-roles'] as string[] | undefined) ?? [], o.key).not.toContain('admin');
       const r403 = (o.op.responses as Json)['403'] as Json;
@@ -163,6 +167,10 @@ describe('coerência com o que já existe', () => {
       'post /v1/athletes/me/photos 403',
       'get /v1/photos/{photoId}/link 403',
       'get /v1/photos/{photoId}/content 403',
+      // Sprint 6: medidas (rota 92) e álbum (rotas 93 e 94), com a autorização que falta em details.
+      'get /v1/athletes/{athleteId}/measurements 403',
+      'get /v1/athletes/{athleteId}/album 403',
+      'get /v1/athletes/me/album/compare 403',
     ].sort());
   });
 });

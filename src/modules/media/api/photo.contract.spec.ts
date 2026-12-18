@@ -8,7 +8,7 @@ const VF = ['VALIDATION_FAILED'];
 const CONSENT = ['CONSENT_REQUIRED', 'FORBIDDEN'];
 const expected: ExpectedRoute[] = [
   {
-    n: 88, key: 'post /v1/athletes/me/photos', roles: ['athlete'], success: 201, details: [403], idempotency: 'none', health: ['health_diary'],
+    n: 88, key: 'post /v1/athletes/me/photos', roles: ['athlete'], success: 201, details: [403], idempotency: 'none', health: ['health_diary', 'album'],
     errors: { 400: VF, 401: AUTH, 403: CONSENT, 413: ['FILE_TOO_LARGE'], 415: ['FILE_TYPE_INVALID'], 422: VF, 429: ['RATE_LIMITED'], 503: ['STORAGE_UNAVAILABLE'] },
   },
   {

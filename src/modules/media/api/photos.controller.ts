@@ -13,14 +13,14 @@ const PhotoLinkGuard = SignedLinkGuard({ parse: parsePhotoLink, secret: 'PHOTO_L
 
 /**
  * Rotas 88 a 91 (HIST-ET-023). A foto de refeição é dado de saúde (L-3). As marcas seguem a história:
- * 88 `health_diary`; 89 e 90 `health_diary` e `album`; 91 sem marca de saúde.
+ * 88, 89 e 90 `health_diary` e `album` (a política da finalidade decide qual vale; o álbum é da HIST-ET-026, contrato do sprint 6); 91 sem marca de saúde.
  */
 @Controller('v1')
 export class PhotosController {
   constructor(private readonly photos: PhotoService) {}
 
-  /** Rota 88. Multipart: `file`, `purpose`, `angle`, `takenOn`. Sem a autorização, a foto não é processada nem gravada. */
-  @HealthRouteMark('health_diary')
+  /** Rota 88. Multipart: `file`, `purpose`, `angle`, `takenOn`. Sem a autorização da finalidade, a foto não é processada nem gravada. */
+  @HealthRouteMark('health_diary', 'album')
   @Roles('athlete')
   @Post('athletes/me/photos')
   @HttpCode(201)

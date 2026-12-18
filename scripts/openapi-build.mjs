@@ -279,6 +279,31 @@ const mealReadRule = 'o próprio aluno lê com health_diary em vigor; o treinado
 const mealNotFound = { 404: errorResponse('NOT_FOUND (aluno inexistente, de outra equipe ou id mal escrito)') };
 const athleteMealNotFound = { 404: errorResponse('NOT_FOUND (refeição inexistente, apagada, de outro aluno ou de outra equipe)') };
 
+// ---- HIST-ET-025 a 028: medidas, álbum, direitos do titular e CSV da auditoria (rotas 8, 26 e 92 a 103) ----
+// Cópias só do documento: src/modules/body/api/measurement.contract.spec.ts, src/modules/body/album/album.contract.spec.ts,
+// src/modules/privacy/api/privacy.contract.spec.ts e src/modules/audit/api/dto/audit-export.contract.spec.ts conferem cada uma contra os DTOs Zod.
+const weightKgSchema = { type: 'number', minimum: 20, maximum: 400 };
+const circumferenceSchema = { type: 'number', minimum: 10, maximum: 300 };
+const circumferenceFields = ['waistCm', 'hipCm', 'chestCm', 'armCm', 'thighCm'];
+const measurementReadRule = 'o próprio aluno lê com health_diary em vigor; o treinador vinculado, com health e health_diary em vigor';
+const albumReadRule = 'o próprio aluno lê com album em vigor; o treinador vinculado, com album e album_coach em vigor';
+const athleteNotFound = { 404: errorResponse('NOT_FOUND (aluno inexistente, de outra equipe, sem vínculo ativo com o treinador ou id mal escrito; corpo igual em todos os casos)') };
+const exportStatuses = ['queued', 'running', 'ready', 'failed', 'expired', 'deleted'];
+const accessActions = auditActions.filter((a) => a.startsWith('access.'));
+const accessScopes = ['health', 'photo', 'album', 'other'];
+const pathExportId = pathParam('exportId');
+const uuidText = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
+const albumIdsPattern = `^${uuidText}(,${uuidText}){0,99}$`;
+const exportLinkPattern = '^\\/v1\\/me\\/exports\\/[0-9a-f-]{36}\\/download\\?exp=[0-9]{1,12}&u=[0-9a-f-]{36}\\.[0-9a-f-]{36}&sig=[0-9a-f]{64}$';
+// Link assinado (rotas 90 e 100): a mesma consulta exp, u e sig.
+const signedLinkQuery = [
+  { name: 'exp', in: 'query', required: true, description: 'Fim da validade, em segundos desde 1970 (UTC).', schema: { type: 'string', pattern: '^[0-9]{1,12}$' } },
+  { name: 'u', in: 'query', required: true, description: 'Equipe e usuário que pediram o link: "<tenantId>.<userId>".', schema: { type: 'string', pattern: '^[0-9a-f-]{36}\\.[0-9a-f-]{36}$' } },
+  { name: 'sig', in: 'query', required: true, description: 'Assinatura do link (HMAC-SHA256 em hexadecimal).', schema: { type: 'string', pattern: '^[0-9a-f]{64}$' } },
+];
+// Senha conferida de novo (rotas 8, 99 e 101): um contador só por usuário, 5 erros em 15 minutos.
+const passwordRateLimited = errorResponse('RATE_LIMITED (5 senhas erradas em 15 minutos, somando as rotas 8, 99 e 101, ou limite comum de pedidos; Retry-After diz quando tentar de novo)', true);
+
 const doc = {
   openapi: '3.1.0',
   info: { title: 'Evo-Training API', version },
@@ -355,6 +380,27 @@ const doc = {
         summary: 'Dados do usuário autenticado e termos pendentes',
         security: bearer,
         responses: { 200: { description: 'ok', content: json(ref('MeResponse')) }, ...authed, ...common },
+      },
+      // HIST-ET-027, rota 8. Mora no módulo privacy (privacy/api/me.controller.ts).
+      patch: {
+        operationId: 'updateMe',
+        summary: 'Corrigir nome, e-mail ou data de nascimento do próprio usuário',
+        description:
+          'Qualquer papel. Só os campos enviados mudam; corpo sem name, email nem birthDate responde 400. Nome novo (1 a 120 caracteres) não exige senha. ' +
+          'E-mail novo e data de nascimento nova exigem currentPassword: senha ausente ou errada responde 422 PASSWORD_INVALID e conta no limite de 5 senhas erradas em 15 minutos, o mesmo contador das rotas 99 e 101. ' +
+          'O e-mail é gravado em minúsculas e é único: e-mail de outro usuário, da mesma equipe ou de outra, responde 409. Ao trocar o e-mail, as outras sessões do usuário deixam de valer e a atual continua. ' +
+          'birthDate só vale para aluno e recusa menor de 18 anos sem gravar nada. Objetivo, nível, equipamento e marcas são da ficha e só o treinador os corrige (L-19). A rota não grava auditoria.',
+        security: bearer,
+        requestBody: { required: true, content: json(ref('UpdateMeRequest')) },
+        responses: {
+          200: { description: 'ok', content: json(ref('MeResponse')) },
+          400: errorResponse('VALIDATION_FAILED (corpo fora do formato: campo a mais, nenhum campo para mudar, nome fora de 1 a 120 caracteres, e-mail ou data mal escritos)'),
+          ...authed,
+          409: errorResponse('EMAIL_IN_USE (o e-mail já é de outro usuário, desta equipe ou de outra)'),
+          422: errorResponse('PASSWORD_INVALID (currentPassword ausente ou errada ao mudar e-mail ou data de nascimento), AGE_UNDER_18 (a data dá menos de 18 anos; nada é gravado) ou VALIDATION_FAILED (birthDate enviado por quem não é aluno)'),
+          ...common,
+          429: passwordRateLimited,
+        },
       },
     },
     '/v1/me/password': {
@@ -671,6 +717,41 @@ const doc = {
           ...authed,
           ...forbidden,
           422: errorResponse('VALIDATION_FAILED (from depois de to, ou intervalo maior que 366 dias)'),
+          ...common,
+        },
+      },
+    },
+    // ---- HIST-ET-028: auditoria em CSV (rota 26) ----
+    '/v1/audit/export.csv': {
+      get: {
+        operationId: 'exportTeamAuditCsv',
+        summary: 'Auditoria da equipe em CSV, num intervalo de até 366 dias',
+        description:
+          'Só o administrador, e só linhas da própria equipe. from e to são dias (AAAA-MM-DD) no fuso da equipe, os dois inclusive. Os filtros opcionais têm os mesmos nomes da rota 25. ' +
+          'O arquivo é UTF-8 com BOM, separador ponto e vírgula e fim de linha CRLF. A primeira linha traz as colunas data_hora, ator_id, ator_papel, acao, aluno_id, tipo_objeto, objeto_id e requisicao. data_hora vem no fuso da equipe (AAAA-MM-DD HH:mm:ss). Nenhuma coluna traz meta. ' +
+          'Valor que começa com =, +, -, @, tabulação ou retorno de carro sai com apóstrofo na frente. A rota lê em lotes de 1000 linhas e escreve em fluxo; um erro no meio corta o arquivo. Cada exportação grava a ação audit.export na auditoria, com os filtros e sem conteúdo.',
+        security: bearer,
+        ...admin,
+        parameters: [
+          { name: 'from', in: 'query', required: true, description: 'Primeiro dia (AAAA-MM-DD), no fuso da equipe.', schema: date },
+          { name: 'to', in: 'query', required: true, description: 'Último dia (AAAA-MM-DD), no fuso da equipe, inclusive.', schema: date },
+          queryParam('actorId', uuid),
+          queryParam('subjectId', uuid),
+          queryParam('action', { type: 'string', enum: auditActions }),
+        ],
+        responses: {
+          200: {
+            description: 'o arquivo CSV, em fluxo',
+            headers: {
+              'Content-Disposition': { description: 'attachment; filename="auditoria-<from>-<to>.csv".', schema: { type: 'string' } },
+              'Cache-Control': { description: 'private, no-store.', schema: { type: 'string' } },
+            },
+            content: { 'text/csv': { schema: { type: 'string' } } },
+          },
+          400: errorResponse('VALIDATION_FAILED (from ou to ausentes ou mal escritos, actorId ou subjectId que não são uuid, ou ação desconhecida)'),
+          ...authed,
+          ...forbidden,
+          422: errorResponse('VALIDATION_FAILED (to antes de from, ou intervalo maior que 366 dias)'),
           ...common,
         },
       },
@@ -1906,16 +1987,17 @@ const doc = {
           'Só o aluno. Corpo multipart/form-data com file (até 10 MB e até 50 milhões de pixels; jpeg, png ou webp) e purpose. A foto de refeição exige health_diary em vigor. ' +
           'O servidor reprocessa a imagem (sem metadados nem local, orientação aplicada, lado maior até 1600 px, sempre jpeg), cifra o arquivo e só então a foto passa a existir. ' +
           'A foto de refeição não leva mealId: o aparelho envia a foto e depois liga a foto à refeição pela entidade meal da sincronização (campo photoId). Foto de refeição sem refeição por mais de 7 dias é apagada. ' +
-          'purpose album, angle e takenOn só valem quando as rotas do álbum existirem; até lá album responde 422. Limite: 10 fotos por minuto por usuário.',
+          'A foto de álbum (HIST-ET-026) exige album em vigor, angle (front, side ou back) e takenOn (dia real, de 2000-01-01 até amanhã, UTC); sem angle ou takenOn, ou com valor inválido, a rota responde 422. ' +
+          'A regra de cada finalidade vale só para ela: x-health lista as duas autorizações, e a foto de refeição não exige album nem a de álbum exige health_diary. Limite: 10 fotos por minuto por usuário.',
         security: bearer,
         'x-roles': ['athlete'],
-        'x-health': ['health_diary'],
+        'x-health': ['health_diary', 'album'],
         requestBody: { required: true, content: { 'multipart/form-data': { schema: ref('UploadPhotoRequest') } } },
         responses: {
           201: { description: 'foto guardada', content: json(ref('PhotoDto')) },
           400: errorResponse('VALIDATION_FAILED (corpo fora do formato: sem file, purpose ausente ou fora da lista)'),
           ...authed,
-          403: consentFor('a foto de refeição exige health_diary em vigor'),
+          403: consentFor('a foto de refeição exige health_diary em vigor; a foto de álbum, album em vigor'),
           413: errorResponse('FILE_TOO_LARGE (arquivo acima de 10 MB ou imagem acima de 50 milhões de pixels)'),
           415: errorResponse('FILE_TYPE_INVALID (o arquivo não é imagem jpeg, png ou webp, ou está corrompido)'),
           422: errorResponse('VALIDATION_FAILED (finalidade sem regra registrada, ou angle e takenOn ausentes ou inválidos na foto de álbum)'),
@@ -1995,6 +2077,265 @@ const doc = {
           ...authed,
           ...forbidden,
           404: errorResponse('NOT_FOUND (foto inexistente, já apagada, de outro aluno ou de outra equipe)'),
+          ...common,
+        },
+      },
+    },
+    // ---- HIST-ET-025: medidas corporais (rota 92). Medida é dado de saúde (L-3) ----
+    '/v1/athletes/{athleteId}/measurements': {
+      get: {
+        operationId: 'listAthleteMeasurements',
+        summary: 'Medidas corporais do aluno (dado de saúde), da mais recente para a mais antiga',
+        description:
+          'athleteId aceita me (só o aluno). O próprio aluno lê só com a autorização health_diary em vigor. O treinador com vínculo ativo lê só com health e health_diary em vigor, e cada leitura entra no histórico de acesso do aluno. Vale só a autorização concedida na versão vigente do texto. Administrador sem papel de treinador nunca lê medida. ' +
+          'from e to filtram measuredOn, inclusive. Ordem: measuredOn, depois a hora em que o servidor recebeu a medida, depois id, tudo decrescente. Pode haver mais de uma medida no mesmo dia. ' +
+          'A medida é gravada e apagada pela entidade measurement da sincronização (rota 64).',
+        security: bearer,
+        'x-roles': ['athlete', 'coach'],
+        'x-health': ['health', 'health_diary'],
+        parameters: [
+          athleteRefParam,
+          queryParam('from', date, 'Primeiro dia (AAAA-MM-DD), inclusive.'),
+          queryParam('to', date, 'Último dia (AAAA-MM-DD), inclusive.'),
+          ...pageParams,
+        ],
+        responses: {
+          200: { description: 'ok', content: json(ref('MeasurementsPage')) },
+          400: errorResponse('VALIDATION_FAILED (from, to ou cursor mal escritos, ou limit fora de 1 a 100)'),
+          ...authed,
+          403: consentFor(measurementReadRule),
+          ...athleteNotFound,
+          422: errorResponse('VALIDATION_FAILED (from depois de to)'),
+          ...common,
+        },
+      },
+    },
+    // ---- HIST-ET-026: álbum de evolução (rotas 93 a 95) e estimativa de gordura desligada (rota 96). Foto de álbum é dado sensível ----
+    '/v1/athletes/{athleteId}/album': {
+      get: {
+        operationId: 'listAthleteAlbum',
+        summary: 'Fotos do álbum de evolução do aluno (só os dados da foto, sem imagem)',
+        description:
+          'athleteId aceita me (só o aluno). O próprio aluno lê só com a autorização album em vigor. O treinador com vínculo ativo lê só com album e album_coach em vigor, e cada lista entra no histórico de acesso do aluno. Vale só a autorização concedida na versão vigente do texto. Administrador sem papel de treinador nunca lê. ' +
+          'A lista traz só fotos ativas e nunca traz link: a imagem abre uma a uma pela rota 89, e cada abertura do treinador também entra no histórico. Ordem: takenOn e depois createdAt, decrescentes.',
+        security: bearer,
+        'x-roles': ['athlete', 'coach'],
+        'x-health': ['album', 'album_coach'],
+        parameters: [athleteRefParam, ...pageParams],
+        responses: {
+          200: { description: 'ok', content: json(ref('AlbumPage')) },
+          400: errorResponse('VALIDATION_FAILED (cursor mal escrito, ou limit fora de 1 a 100)'),
+          ...authed,
+          403: consentFor(albumReadRule),
+          ...athleteNotFound,
+          ...common,
+        },
+      },
+    },
+    '/v1/athletes/me/album/compare': {
+      get: {
+        operationId: 'compareAlbumPhotos',
+        summary: 'Duas fotos do álbum lado a lado, com as medidas de cada data',
+        description:
+          'Só o aluno, com a autorização album em vigor. a e b são fotos ativas do álbum do próprio aluno, diferentes e do mesmo ângulo. ' +
+          'Cada lado traz um link de 300 segundos, como o da rota 89, e a medida mais recente do dia da foto. measurements é nulo quando não há medida nesse dia ou quando health_diary não está em vigor.',
+        security: bearer,
+        'x-roles': ['athlete'],
+        'x-health': ['album'],
+        parameters: [
+          { name: 'a', in: 'query', required: true, description: 'Primeira foto do álbum.', schema: uuid },
+          { name: 'b', in: 'query', required: true, description: 'Segunda foto do álbum.', schema: uuid },
+        ],
+        responses: {
+          200: { description: 'ok', content: json(ref('AlbumCompareResponse')) },
+          400: errorResponse('VALIDATION_FAILED (a ou b ausentes ou que não são uuid)'),
+          ...authed,
+          403: consentFor('o aluno precisa de album em vigor; o treinador não usa esta rota'),
+          404: errorResponse('NOT_FOUND (foto inexistente, em apagamento, de refeição, de outro aluno ou de outra equipe; corpo igual em todos os casos)'),
+          422: errorResponse('COMPARE_INVALID (a e b são a mesma foto ou têm ângulos diferentes)'),
+          ...common,
+        },
+      },
+    },
+    '/v1/athletes/me/album': {
+      delete: {
+        operationId: 'deleteAlbumPhotos',
+        summary: 'Apagar fotos do álbum, algumas ou todas',
+        description:
+          'Só o aluno. ids traz até 100 ids separados por vírgula; sem ids, a rota apaga o álbum inteiro. Apagar não exige autorização: o aluno que revogou album continua podendo apagar. ' +
+          'Se algum id não é foto do álbum deste aluno, nada é apagado e a rota responde 404. Foto que já está em apagamento não soma em deleted; por isso repetir a chamada devolve deleted 0. ' +
+          'As fotos somem de todas as rotas na mesma resposta, e os arquivos saem do armazenamento pela fila em até 24 horas.',
+        security: bearer,
+        'x-roles': ['athlete'],
+        parameters: [queryParam('ids', { type: 'string', pattern: albumIdsPattern }, 'Ids das fotos do álbum, separados por vírgula (até 100). Ausente: todas as fotos do álbum.')],
+        responses: {
+          202: { description: 'fotos marcadas para apagar', content: json(ref('DeleteAlbumResponse')) },
+          400: errorResponse('VALIDATION_FAILED (ids fora do formato ou com mais de 100 ids)'),
+          ...authed,
+          ...forbidden,
+          404: errorResponse('NOT_FOUND (algum id é de foto inexistente, de refeição, de outro aluno ou de outra equipe; nada foi apagado)'),
+          ...common,
+        },
+      },
+    },
+    '/v1/athletes/me/body-fat': {
+      post: {
+        operationId: 'estimateBodyFat',
+        summary: 'Estimativa de gordura por foto: desligada nesta versão',
+        description:
+          'Responde sempre 403 FEATURE_DISABLED ao aluno: com qualquer corpo, com a chave body_fat_estimate ligada ou desligada e com ou sem a autorização bodyfat. ' +
+          'A rota não lê o corpo, não consulta o banco e não chama a IA. Ligar a estimativa exige decisão do dono e parecer jurídico. O aplicativo e a web não chamam esta rota.',
+        security: bearer,
+        'x-roles': ['athlete'],
+        requestBody: { required: false, content: json({}) },
+        responses: {
+          200: { description: 'nunca acontece nesta versão' },
+          ...authed,
+          403: errorResponse('FEATURE_DISABLED (sempre, para o aluno) ou FORBIDDEN (só o aluno chega à rota)'),
+          ...common,
+        },
+      },
+    },
+    // ---- HIST-ET-027: direitos do titular (rotas 97 a 103). Nenhuma lê dado de saúde por tipo de autorização (@NoHealth) ----
+    '/v1/me/exports': {
+      post: {
+        operationId: 'requestMyExport',
+        summary: 'Pedir a cópia dos próprios dados',
+        description:
+          'Só o aluno, sobre os próprios dados. Na mesma transação a rota grava o pedido queued, a ação export.request na auditoria e o trabalho privacy.export, e responde 202. ' +
+          'O arquivo é um ZIP com a pasta dados (JSON), a pasta fotos, manifest.json e leia-me.txt; no servidor ele fica cifrado. Fica pronto em até 24 horas e vale por 48 horas. Até 3 pedidos por dia. Acompanhe pela listagem (GET nesta rota).',
+        security: bearer,
+        'x-roles': ['athlete'],
+        parameters: [idempotencyKey],
+        requestBody: { required: false, content: json(ref('EmptyBody')) },
+        responses: {
+          202: { description: 'pedido criado e enfileirado', content: json(ref('RequestExportResponse')) },
+          400: errorResponse('VALIDATION_FAILED (corpo com campo)'),
+          ...authed,
+          ...forbidden,
+          409: errorResponse('CONFLICT (já existe uma exportação em preparo) ou IDEMPOTENCY_IN_PROGRESS (a mesma chave ainda está em execução)'),
+          422: idempotent422(''),
+          ...common,
+          429: errorResponse('RATE_LIMITED (mais de 3 pedidos hoje, ou limite comum de pedidos; Retry-After diz quando tentar de novo)', true),
+        },
+      },
+      get: {
+        operationId: 'listMyExports',
+        summary: 'As 10 últimas exportações do aluno, da mais nova para a mais antiga',
+        security: bearer,
+        'x-roles': ['athlete'],
+        responses: {
+          200: { description: 'ok', content: json(ref('ExportsResponse')) },
+          ...authed,
+          ...forbidden,
+          ...common,
+        },
+      },
+    },
+    '/v1/me/exports/{exportId}/link': {
+      post: {
+        operationId: 'getMyExportLink',
+        summary: 'Link assinado de 300 segundos para baixar a exportação (pede a senha de novo)',
+        description:
+          'Só o aluno, para a própria exportação ready. A senha é conferida de novo (L-46): senha vazia ou errada responde 422 e conta no limite de 5 senhas erradas em 15 minutos, junto com as rotas 8 e 101. ' +
+          'O link vale 300 segundos e só para quem o pediu. A url é relativa; o aplicativo junta o endereço da API.',
+        security: bearer,
+        'x-roles': ['athlete'],
+        parameters: [pathExportId],
+        requestBody: { required: true, content: json(ref('PasswordRequest')) },
+        responses: {
+          200: { description: 'ok', content: json(ref('ExportLinkResponse')) },
+          400: errorResponse('VALIDATION_FAILED (exportId que não é uuid, ou corpo sem password ou com campo a mais)'),
+          ...authed,
+          ...forbidden,
+          404: errorResponse('NOT_FOUND (exportação inexistente, de outro usuário ou de outra equipe; corpo igual em todos os casos)'),
+          409: errorResponse('CONFLICT (a exportação não está ready: em preparo, falhou, venceu ou foi apagada)'),
+          422: errorResponse('PASSWORD_INVALID (senha vazia ou errada; nenhum link é emitido)'),
+          ...common,
+          429: passwordRateLimited,
+        },
+      },
+    },
+    '/v1/me/exports/{exportId}/download': {
+      get: {
+        operationId: 'downloadMyExport',
+        summary: 'Arquivo ZIP da exportação, pelo link assinado (sem Authorization)',
+        description:
+          'Use só a url devolvida pela rota 99, sem o cabeçalho Authorization. A rota confere a assinatura antes de tudo: assinatura, u, exp ou exportId alterados, ausentes ou fora do formato respondem 404, como exportação de outro usuário, vencida, apagada ou ausente e usuário inativo. ' +
+          'Só com a assinatura válida a rota diz que o link venceu (410). Cada download grava a ação export.download na auditoria, só com ids. A resposta é o ZIP decifrado.',
+        parameters: [pathExportId, ...signedLinkQuery],
+        responses: {
+          200: {
+            description: 'o arquivo',
+            headers: {
+              'Content-Disposition': { description: 'attachment; filename="meus-dados.zip".', schema: { type: 'string' } },
+              'Cache-Control': { description: 'private, no-store.', schema: { type: 'string' } },
+            },
+            content: { 'application/zip': { schema: { type: 'string', format: 'binary' } } },
+          },
+          404: errorResponse('NOT_FOUND (assinatura inválida, link alterado, exportação inexistente, de outro usuário, vencida ou apagada, ou usuário inativo; corpo igual em todos os casos)'),
+          410: errorResponse('LINK_EXPIRED (o link venceu; peça outro pela rota 99)'),
+          ...common,
+        },
+      },
+    },
+    '/v1/me/deletion': {
+      post: {
+        operationId: 'requestMyAccountDeletion',
+        summary: 'Pedir o apagamento da própria conta (pede a senha)',
+        description:
+          'Só o aluno. A senha é conferida de novo e conta no limite de 5 senhas erradas em 15 minutos, junto com as rotas 8 e 99. ' +
+          'Numa transação a rota grava o pedido queued, passa o usuário a erasing, encerra todas as sessões dele, grava a ação account.erase na auditoria só com ids e enfileira o trabalho privacy.erase. A resposta é 202 e a sessão usada já não vale: a requisição seguinte responde 401. ' +
+          'O apagamento alcança banco, arquivos, filas e exportações. Ficam só os registros de autorizações, os aceites de termos, a auditoria, o pedido de apagamento e o custo de IA, com identificadores e datas (L-8, L-42).',
+        security: bearer,
+        'x-roles': ['athlete'],
+        parameters: [idempotencyKey],
+        requestBody: { required: true, content: json(ref('PasswordRequest')) },
+        responses: {
+          202: { description: 'pedido aceito; a conta já não entra', content: json(ref('RequestDeletionResponse')) },
+          400: errorResponse('VALIDATION_FAILED (corpo sem password ou com campo a mais)'),
+          ...authed,
+          403: errorResponse('FORBIDDEN (treinador e administrador não apagam a conta por esta rota)'),
+          409: errorResponse('CONFLICT (já existe um pedido de apagamento aberto) ou IDEMPOTENCY_IN_PROGRESS (a mesma chave ainda está em execução)'),
+          422: idempotent422('PASSWORD_INVALID (senha vazia ou errada; nada muda), '),
+          ...common,
+          429: passwordRateLimited,
+        },
+      },
+    },
+    '/v1/me/access-history': {
+      get: {
+        operationId: 'listMyAccessHistory',
+        summary: 'Quem acessou os dados de saúde e as fotos do aluno',
+        description:
+          'Só o aluno, sobre os próprios dados. A lista traz as ações access.* da auditoria em que o aluno é o titular, da mais nova para a mais antiga (occurredAt e depois id). ' +
+          'actorName é o nome de quem acessou; quando essa pessoa foi apagada, vem "Usuário apagado". actorRole é coach quando o ator tem o papel de treinador, senão admin. ' +
+          'scope: health para leitura de dado de saúde, photo para foto de refeição, album para foto do álbum, other para o resto. Nenhum item traz meta nem id de foto. A consulta não grava registro de acesso.',
+        security: bearer,
+        'x-roles': ['athlete'],
+        parameters: [...pageParams],
+        responses: {
+          200: { description: 'ok', content: json(ref('AccessHistoryPage')) },
+          400: errorResponse('VALIDATION_FAILED (cursor mal escrito, ou limit fora de 1 a 100)'),
+          ...authed,
+          ...forbidden,
+          ...common,
+        },
+      },
+    },
+    '/v1/privacy/notice': {
+      get: {
+        operationId: 'getPrivacyNotice',
+        summary: 'Aviso de privacidade (sem login)',
+        description:
+          'Pública: sem Authorization e sem equipe. Traz a versão do aviso, o contato de privacidade, as seções do texto e os seis tipos de autorização com os mesmos textos da tela de autorizações. ' +
+          'O aplicativo guarda a última cópia para mostrar sem internet.',
+        responses: {
+          200: {
+            description: 'ok',
+            headers: { 'Cache-Control': { description: 'public, max-age=300.', schema: { type: 'string' } } },
+            content: json(ref('NoticeDto')),
+          },
           ...common,
         },
       },
@@ -2766,7 +3107,14 @@ const doc = {
           deviceId: desc(uuid, 'Aparelho que envia. Só para registro; não muda o resultado de nenhuma operação.'),
           ops: desc({ type: 'array', minItems: 1, maxItems: 100, items: ref('SyncOp') }, 'De 1 a 100 operações, em até 524288 bytes de corpo. Lote vazio: 422. Mais de 100 ou corpo maior: 413. O servidor ordena por seq.'),
         }),
-        'x-entity-data': { session: ref('SyncSessionData'), set: ref('SyncSetData'), pain_alert: ref('SyncPainAlertData'), wod_result: ref('SyncWodResultData'), meal: ref('SyncMealData') },
+        'x-entity-data': {
+          session: ref('SyncSessionData'),
+          set: ref('SyncSetData'),
+          pain_alert: ref('SyncPainAlertData'),
+          wod_result: ref('SyncWodResultData'),
+          meal: ref('SyncMealData'),
+          measurement: ref('SyncMeasurementData'),
+        },
       },
       SyncApplied: obj(['seq', 'entity', 'id', 'result', 'action', 'serverRev'], {
         seq: { type: 'integer', minimum: 0 },
@@ -3164,6 +3512,82 @@ const doc = {
         carbsG: gramsSchema,
         fatG: gramsSchema,
         description: desc({ type: 'string', minLength: 1, maxLength: 500 }, 'Troca a descrição da refeição. Ausente: a descrição fica como está.'),
+      }),
+      // ---- HIST-ET-025: medidas corporais (rota 92) e entidade measurement da sincronização ----
+      MeasurementDto: obj(['id', 'measuredOn', 'weightKg', ...circumferenceFields, 'rev', 'createdAt'], {
+        id: desc(uuid, 'Id da medida, criado no aparelho (entidade measurement).'),
+        measuredOn: desc(date, 'Dia da medida (AAAA-MM-DD).'),
+        weightKg: desc(weightKgSchema, 'Peso em kg, com 1 casa.'),
+        ...Object.fromEntries(circumferenceFields.map((f) => [f, desc(nullable(circumferenceSchema), 'Circunferência em cm, com 1 casa. Nulo: não medida.')])),
+        rev: { type: 'integer', minimum: 1 },
+        createdAt: desc(dateTime, 'Hora em que o servidor gravou a medida pela primeira vez.'),
+      }),
+      MeasurementsPage: pageOf('MeasurementDto'),
+      SyncMeasurementData: strictObj(['measuredOn', 'weightKg', ...circumferenceFields], {
+        measuredOn: desc(date, 'Dia real, de 2000-01-01 até amanhã (UTC). Data inexistente, anterior ou futura: VALIDATION.'),
+        weightKg: desc(weightKgSchema, 'O servidor arredonda a 1 casa.'),
+        ...Object.fromEntries(circumferenceFields.map((f) => [f, desc(nullable(circumferenceSchema), 'O servidor arredonda a 1 casa. Nulo: não medida.')])),
+      }, 'data da entidade measurement. Gravar exige health_diary em vigor (texto vigente); sem ela: CONSENT_REQUIRED e nada é gravado. Apagar (deleted true) não exige autorização e remove a linha, sem lápide. Id de outro aluno ou de outra equipe: ID_CONFLICT.'),
+      // ---- HIST-ET-026: álbum de evolução (rotas 93 a 95) ----
+      AlbumPhotoDto: obj(['photoId', 'angle', 'takenOn', 'width', 'height', 'createdAt'], {
+        photoId: desc(uuid, 'Abra a imagem pela rota 89.'),
+        angle: { type: 'string', enum: photoAngles },
+        takenOn: desc(date, 'Dia da foto (AAAA-MM-DD).'),
+        width: { type: 'integer', minimum: 1, maximum: 1600 },
+        height: { type: 'integer', minimum: 1, maximum: 1600 },
+        createdAt: dateTime,
+      }),
+      AlbumPage: pageOf('AlbumPhotoDto'),
+      CompareSideDto: obj(['photoId', 'takenOn', 'angle', 'link', 'measurements'], {
+        photoId: uuid,
+        takenOn: date,
+        angle: { type: 'string', enum: photoAngles },
+        link: desc(ref('PhotoLinkResponse'), 'Link de 300 segundos, como o da rota 89.'),
+        measurements: desc(nullableRef('MeasurementDto'), 'A medida mais recente do dia da foto. Nulo sem medida nesse dia ou sem health_diary em vigor.'),
+      }),
+      AlbumCompareResponse: obj(['a', 'b'], { a: ref('CompareSideDto'), b: ref('CompareSideDto') }),
+      DeleteAlbumResponse: obj(['deleted'], { deleted: desc({ type: 'integer', minimum: 0 }, 'Quantas fotos passaram a ser apagadas nesta chamada.') }),
+      // ---- HIST-ET-027: direitos do titular (rotas 8 e 97 a 103) ----
+      UpdateMeRequest: strictObj([], {
+        name: { type: 'string', minLength: 1, maxLength: 120 },
+        email: { type: 'string', format: 'email', maxLength: 254 },
+        birthDate: desc(date, 'Só para aluno.'),
+        currentPassword: desc({ type: 'string', maxLength: 128 }, 'Obrigatória para mudar email ou birthDate.'),
+      }, 'Pelo menos um de name, email e birthDate.'),
+      RequestExportResponse: obj(['exportId'], { exportId: uuid }),
+      ExportDto: obj(['id', 'status', 'createdAt', 'expiresAt', 'bytes', 'failureCode'], {
+        id: uuid,
+        status: enumOf(exportStatuses, 'queued e running: em preparo. ready: pronta para baixar até expiresAt. failed: falhou (failureCode diz o motivo). expired e deleted: venceu, e o arquivo saiu do servidor.'),
+        createdAt: dateTime,
+        expiresAt: desc(nullable(dateTime), 'Só em ready (e depois): 48 horas depois de ficar pronta.'),
+        bytes: desc(nullable({ type: 'integer', minimum: 0 }), 'Tamanho do arquivo, só depois de pronta.'),
+        failureCode: desc(nullable({ type: 'string', maxLength: 40 }), 'Só em failed: EXPORT_TOO_LARGE (passou de 300 MB), ACCOUNT_ERASING (o apagamento da conta começou), STUCK (o preparo parou três vezes) ou o nome da etapa que falhou.'),
+      }),
+      ExportsResponse: obj(['items'], { items: desc({ type: 'array', maxItems: 10, items: ref('ExportDto') }, 'As 10 últimas, da mais nova para a mais antiga.') }),
+      PasswordRequest: strictObj(['password'], { password: desc({ type: 'string', maxLength: 128 }, 'A senha atual do usuário.') }),
+      ExportLinkResponse: obj(['url', 'expiresAt'], {
+        url: desc({ type: 'string', pattern: exportLinkPattern }, 'Caminho relativo da rota 100, já assinado.'),
+        expiresAt: desc(dateTime, 'Fim da validade do link: 300 segundos depois do pedido.'),
+      }),
+      RequestDeletionResponse: obj(['deletionId'], { deletionId: uuid }),
+      AccessEventDto: obj(['id', 'at', 'actorName', 'actorRole', 'action', 'scope'], {
+        id: uuid,
+        at: desc(dateTime, 'Quando o acesso aconteceu.'),
+        actorName: desc({ type: 'string' }, 'Nome de quem acessou; "Usuário apagado" quando a pessoa foi apagada.'),
+        actorRole: { type: 'string', enum: ['coach', 'admin'] },
+        action: { type: 'string', enum: accessActions },
+        scope: enumOf(accessScopes, 'health: dado de saúde. photo: foto de refeição. album: foto do álbum. other: outro acesso.'),
+      }),
+      AccessHistoryPage: pageOf('AccessEventDto'),
+      NoticeDto: obj(['version', 'updatedAt', 'contact', 'sections', 'consents'], {
+        version: desc({ type: 'string', minLength: 1, maxLength: 40 }, 'Versão do aviso (PRIVACY_NOTICE_VERSION).'),
+        updatedAt: desc(date, 'Dia da versão do texto (AAAA-MM-DD).'),
+        contact: obj(['name', 'email'], { name: { type: 'string' }, email: { type: 'string' } }),
+        sections: { type: 'array', items: obj(['title', 'body'], { title: { type: 'string' }, body: { type: 'string' } }) },
+        consents: desc(
+          { type: 'array', items: obj(['kind', 'label', 'description'], { kind: { type: 'string', enum: consentKinds }, label: { type: 'string' }, description: { type: 'string' } }) },
+          'Os seis tipos de autorização, nesta ordem, com os textos da tela de autorizações.',
+        ),
       }),
     },
   },

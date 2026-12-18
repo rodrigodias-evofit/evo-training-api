@@ -103,18 +103,21 @@ describe('limite das rotas públicas que consomem código (L-82)', () => {
   const ip = THROTTLERS.find((t) => t.name === 'ip')!;
   const skips = (t: typeof auth, path: string) => (t.skipIf as (c: ExecutionContext) => boolean)(fakeCtx(path));
 
-  // A rota 90 (HIST-ET-023) é pública porque o link assinado substitui o token; ela fica no limite comum por IP, como pedido sem token.
-  const signedLinkRoutes = ['get /v1/photos/{photoId}/content'];
-  const publicRoutes = routes.filter((r) => r.isPublic && r.controller !== 'HealthController' && !signedLinkRoutes.includes(r.key));
-  it('as rotas de link assinado são públicas e não ficam no limite "auth"', () => {
-    for (const k of signedLinkRoutes) {
+  // As rotas 90 (HIST-ET-023) e 100 (HIST-ET-027) são públicas porque o link assinado substitui o token; elas ficam no limite comum por IP, como pedido sem token.
+  const signedLinkRoutes = ['get /v1/photos/{photoId}/content', 'get /v1/me/exports/{exportId}/download'];
+  // A rota 103 (HIST-ET-027) é pública de leitura: aviso de privacidade, sem equipe e sem código. Fica no limite comum por IP.
+  const publicReadRoutes = ['get /v1/privacy/notice'];
+  const outsideAuth = [...signedLinkRoutes, ...publicReadRoutes];
+  const publicRoutes = routes.filter((r) => r.isPublic && r.controller !== 'HealthController' && !outsideAuth.includes(r.key));
+  it('as rotas de link assinado e de leitura pública são públicas e não ficam no limite "auth"', () => {
+    for (const k of outsideAuth) {
       expect(byKey.get(k)?.isPublic, k).toBe(true);
-      const path = k.split(' ')[1]!.replace('{photoId}', '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b');
+      const path = k.split(' ')[1]!.replace(/\{\w+\}/, '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b');
       expect(skips(auth, path), `auth em ${path}`).toBe(true);
       expect(skips(ip, path), `ip em ${path}`).toBe(false);
     }
   });
-  it('as rotas públicas fora da saúde e do link assinado estão todas sob /v1/auth/', () => {
+  it('as rotas públicas fora da saúde, do link assinado e da leitura pública estão todas sob /v1/auth/', () => {
     expect(publicRoutes.length).toBeGreaterThanOrEqual(5);
     for (const r of publicRoutes) expect(r.key.split(' ')[1], r.key).toMatch(/^\/v1\/auth\//);
   });

@@ -44,8 +44,8 @@ describe('contrato OpenAPI da sincronização diz o mesmo que os DTOs Zod', () =
     expect(syncItemResultSchema.options.length).toBe(4);
   });
   it('os dados de cada entidade estão no contrato (x-entity-data)', () => {
-    // wod_result (HIST-ET-022) e meal (HIST-ET-023) entraram no contrato do sprint 5; os esquemas são conferidos nos módulos wods e nutrition.
-    expect(Object.keys((schemas.SyncBatchRequest as Json)['x-entity-data'] as Json)).toEqual(['session', 'set', 'pain_alert', 'wod_result', 'meal']);
+    // wod_result (HIST-ET-022) e meal (HIST-ET-023) entraram no contrato do sprint 5, e measurement (HIST-ET-025) no do sprint 6; os esquemas são conferidos nos módulos wods, nutrition e body.
+    expect(Object.keys((schemas.SyncBatchRequest as Json)['x-entity-data'] as Json)).toEqual(['session', 'set', 'pain_alert', 'wod_result', 'meal', 'measurement']);
   });
   it('413 traz qual limite estourou e o valor dele', () => {
     const item = (((opOf('post /v1/sync/batch').responses as Json)['413'] as Json)['x-details-item']) as Json;

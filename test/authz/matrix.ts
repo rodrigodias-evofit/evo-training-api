@@ -312,3 +312,24 @@ export const pendingS4: string[] = [
  */
 export const pendingS5: Array<{ n: number; contract: string; method: string; path: string; as: Persona; body?: unknown; headers?: Record<string, string> }> = [
 ];
+
+/**
+ * Rotas autenticadas do sprint 6 (HIST-ET-025 a 028) que só têm o contrato: os controladores respondem 501 até a etapa 2.
+ * `as` é uma persona que passa pelo papel da rota; o spec exige o 501 com ela, exige 401 sem token e reprova se a rota responder outra coisa
+ * sem sair desta lista. Cada história tira as suas daqui e põe na matriz (routeCases). As rotas 100 (link assinado) e 103 (aviso) não entram: são públicas.
+ * As chaves de idempotência são geradas a cada leitura de `headers`, para que duas chamadas não reaproveitem a resposta guardada.
+ */
+export const pendingS6: Array<{ n: number; contract: string; method: string; path: string; as: Persona; body?: unknown; readonly headers?: Record<string, string> }> = [
+  { n: 8, contract: 'PATCH /v1/me', method: 'PATCH', path: '/v1/me', as: 'athlete', body: { name: 'Aluno Exemplo' } },
+  { n: 26, contract: 'GET /v1/audit/export.csv', method: 'GET', path: '/v1/audit/export.csv?from=2027-01-01&to=2027-01-31', as: 'admin' },
+  { n: 92, contract: 'GET /v1/athletes/{athleteId}/measurements', method: 'GET', path: '/v1/athletes/me/measurements', as: 'athlete' },
+  { n: 93, contract: 'GET /v1/athletes/{athleteId}/album', method: 'GET', path: '/v1/athletes/me/album', as: 'athlete' },
+  { n: 94, contract: 'GET /v1/athletes/me/album/compare', method: 'GET', path: `/v1/athletes/me/album/compare?a=${GHOST}&b=${randomUUID()}`, as: 'athlete' },
+  { n: 95, contract: 'DELETE /v1/athletes/me/album', method: 'DELETE', path: `/v1/athletes/me/album?ids=${GHOST}`, as: 'athlete' },
+  { n: 96, contract: 'POST /v1/athletes/me/body-fat', method: 'POST', path: '/v1/athletes/me/body-fat', as: 'athlete' },
+  { n: 97, contract: 'POST /v1/me/exports', method: 'POST', path: '/v1/me/exports', as: 'athlete', get headers() { return idem(); } },
+  { n: 98, contract: 'GET /v1/me/exports', method: 'GET', path: '/v1/me/exports', as: 'athlete' },
+  { n: 99, contract: 'POST /v1/me/exports/{exportId}/link', method: 'POST', path: `/v1/me/exports/${GHOST}/link`, as: 'athlete', body: { password: 'senha-de-teste' } },
+  { n: 101, contract: 'POST /v1/me/deletion', method: 'POST', path: '/v1/me/deletion', as: 'athlete', body: { password: 'senha-de-teste' }, get headers() { return idem(); } },
+  { n: 102, contract: 'GET /v1/me/access-history', method: 'GET', path: '/v1/me/access-history', as: 'athlete' },
+];

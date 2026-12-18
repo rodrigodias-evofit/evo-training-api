@@ -71,7 +71,10 @@ export type ErrorCode =
   | 'FILE_TOO_LARGE'
   | 'FILE_TYPE_INVALID'
   | 'LINK_EXPIRED'
-  | 'STORAGE_UNAVAILABLE';
+  | 'STORAGE_UNAVAILABLE'
+  // HIST-ET-026 (álbum) e 027 (direitos do titular): contrato do sprint 6. EXPORT_TOO_LARGE só aparece em failureCode da exportação.
+  | 'COMPARE_INVALID'
+  | 'EXPORT_TOO_LARGE';
 // as histórias seguintes acrescentam códigos a esta união e a messages.pt-BR.ts
 
 export class AppError extends Error {
