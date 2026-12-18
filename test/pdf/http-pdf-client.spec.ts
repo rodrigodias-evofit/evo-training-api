@@ -2,9 +2,10 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { HttpPdfClient } from '../../src/modules/pdf/infra/http-pdf.client.js';
+import { HttpPdfClient, MAX_PDF_RESPONSE_BYTES } from '../../src/modules/pdf/infra/http-pdf.client.js';
 import { PdfPermanentError, PdfTransientError, type PdfQa } from '../../src/modules/pdf/infra/pdf.client.js';
 import { als, OpenTxDuringExternalCall } from '../../src/platform/tenancy/index.js';
+import { declaredTooLarge, endlessBody, type BigBodyStats } from '../support/big-body.js';
 
 // Servidor falso local (127.0.0.1, porta livre) que confere a assinatura como o serviço de PDF: sem rede externa.
 const SECRET = Buffer.from('segredo-de-teste-com-32-bytes-ok!');
@@ -137,6 +138,39 @@ describe('HttpPdfClient: o que volta', () => {
   it('redirecionamento não é seguido: o corpo assinado não vai para outro endereço', async () => {
     await withReply((res) => { res.writeHead(307, { Location: 'http://127.0.0.1:1/' }).end(); }, async () => {
       await expect(client().render('week', {}, ctx)).rejects.toBeInstanceOf(PdfTransientError);
+    });
+  });
+});
+
+describe('HttpPdfClient: limite do corpo da resposta', () => {
+  const slow = { requestId: 'req-1', timeoutMs: 10_000 };
+  it('200 em fluxo sem fim: PdfPermanentError logo depois do limite, sem esperar o tempo limite', async () => {
+    let stats: BigBodyStats | null = null;
+    await withReply((res) => { stats = endlessBody(res); }, async () => {
+      const t0 = Date.now();
+      const e = await client().render('week', {}, slow).catch((x: unknown) => x);
+      expect(e).toBeInstanceOf(PdfPermanentError);
+      expect(String((e as Error).message)).toContain('grande demais');
+      expect(Date.now() - t0).toBeLessThan(5000);
+    });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(stats!.closedEarly).toBe(true);
+    expect(stats!.written).toBeLessThan(MAX_PDF_RESPONSE_BYTES * 2);
+  });
+  it('200 com content-length acima do limite: recusa antes de ler o corpo', async () => {
+    await withReply((res) => declaredTooLarge(res, MAX_PDF_RESPONSE_BYTES + 1), async () => {
+      const t0 = Date.now();
+      await expect(client().render('week', {}, slow)).rejects.toBeInstanceOf(PdfPermanentError);
+      expect(Date.now() - t0).toBeLessThan(5000);
+    });
+  });
+  it('500 com corpo sem fim: segue a regra do status (PdfTransientError, código UNKNOWN), sem ler tudo', async () => {
+    await withReply((res) => { endlessBody(res, 500); }, async () => {
+      const t0 = Date.now();
+      const e = await client().render('week', {}, slow).catch((x: unknown) => x);
+      expect(e).toBeInstanceOf(PdfTransientError);
+      expect(String((e as Error).message)).toBe('serviço de PDF: 500 UNKNOWN');
+      expect(Date.now() - t0).toBeLessThan(5000);
     });
   });
 });

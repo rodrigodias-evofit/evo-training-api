@@ -64,7 +64,7 @@ describe('critério 8: corpo entregue ao gateway real', () => {
     const body = JSON.parse(s.body);
     expect(Object.keys(body).sort()).toEqual(Object.keys(buildMealBody(MODEL, 'x', mealStrictSchema())).sort());
     expect(body).toEqual(JSON.parse(JSON.stringify(buildMealBody(MODEL, jpeg.toString('base64'), mealStrictSchema()))));
-    expect(body.provider).toEqual({ data_collection: 'deny', zdr: true, require_parameters: true });
+    expect(body.provider).toEqual({ data_collection: 'deny', zdr: true, require_parameters: true, allow_fallbacks: false });
     expect(body.response_format.json_schema.strict).toBe(true);
     const images = (body.messages as any[]).flatMap((m) => (Array.isArray(m.content) ? m.content : [])).filter((p: any) => p.type === 'image_url');
     expect(images).toHaveLength(1);

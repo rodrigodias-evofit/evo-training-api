@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { BodyTooLargeError, readTextLimited } from '../../../platform/http/read-limited.js';
 import { assertNoOpenTx } from '../../../platform/tenancy/index.js';
 import { PdfPermanentError, PdfTransientError, pdfQaSchema, type PdfClient, type PdfKind, type PdfRenderResult } from './pdf.client.js';
 import { sign } from './sign.js';
@@ -17,7 +18,8 @@ export interface HttpPdfClientConfig {
 }
 
 const PATHS: Record<PdfKind, string> = { week: '/v1/render/week', wod: '/v1/render/wod' };
-const MAX_RESPONSE_CHARS = 40_000_000;
+/** Limite do corpo da resposta, em bytes (vale para todo status). A leitura para ao passar dele, sem guardar o resto. */
+export const MAX_PDF_RESPONSE_BYTES = 40_000_000;
 const okSchema = z.object({ status: z.literal('ok'), pdf_base64: z.string().min(8), qa: pdfQaSchema });
 const qaFailedSchema = z.object({ status: z.literal('qa_failed'), qa: pdfQaSchema });
 const codeOf = (text: string): string => {
@@ -45,7 +47,8 @@ export class HttpPdfClient implements PdfClient {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), Math.max(1, ctx.timeoutMs));
     let status: number;
-    let text: string;
+    let text = '';
+    let tooLarge = false;
     try {
       const res = await (this.cfg.fetchImpl ?? fetch)(`${this.cfg.baseUrl}${PATHS[kind]}`, {
         method: 'POST',
@@ -60,13 +63,21 @@ export class HttpPdfClient implements PdfClient {
         redirect: 'error', // o corpo assinado nunca segue para outro endereço
       });
       status = res.status;
-      text = await res.text();
+      try {
+        text = await readTextLimited(res, MAX_PDF_RESPONSE_BYTES);
+      } catch (e) {
+        if (!(e instanceof BodyTooLargeError)) throw e;
+        tooLarge = true; // sem corpo: 200 vira erro permanente; outro status segue a regra do status, com código UNKNOWN
+      }
     } catch {
       throw new PdfTransientError(ctrl.signal.aborted ? 'serviço de PDF: tempo esgotado' : 'serviço de PDF: falha de rede');
     } finally {
       clearTimeout(timer);
     }
-    if (status === 200) return this.parseOk(text);
+    if (status === 200) {
+      if (tooLarge) throw new PdfPermanentError('serviço de PDF: resposta grande demais');
+      return this.parseOk(text);
+    }
     const code = codeOf(text);
     if (status === 501) throw new PdfPermanentError(`serviço de PDF: ${status} ${code}`); // rota ainda não existe no serviço: repetir não resolve
     if (status === 401 || status === 408 || status === 429 || status >= 500) throw new PdfTransientError(`serviço de PDF: ${status} ${code}`);
@@ -74,7 +85,6 @@ export class HttpPdfClient implements PdfClient {
   }
 
   private parseOk(text: string): PdfRenderResult {
-    if (text.length > MAX_RESPONSE_CHARS) throw new PdfPermanentError('serviço de PDF: resposta grande demais');
     let json: unknown;
     try {
       json = JSON.parse(text);
