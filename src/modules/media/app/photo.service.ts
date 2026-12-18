@@ -78,7 +78,7 @@ export class PhotoService {
     // Sem a autorização, ou com o teto cheio, a foto nem é processada. A fase 1 confere o teto de novo, com a trava.
     await this.db.transaction(async () => {
       await policy.assertCanStore(actor, meta);
-      await this.assertUnderLimit(actor.userId, input.purpose);
+      await this.assertUnderLimit(actor, input.purpose);
     });
     if (!input.file || input.file.length === 0) throw new AppError('VALIDATION_FAILED', 400, [{ path: 'file', code: 'required' }]);
 
@@ -89,7 +89,7 @@ export class PhotoService {
 
     const { tenantId, createdAt } = await this.db.transaction(async () => {
       await policy.assertCanStore(actor, meta);
-      await this.assertUnderLimit(actor.userId, input.purpose);
+      await this.assertUnderLimit(actor, input.purpose);
       const tenant = this.tenantOf();
       const at = await this.repo.insertPending({
         id, athleteId: actor.userId, purpose: input.purpose, angle: input.angle ?? null, takenOn: input.takenOn ?? null, storageKey: photoKey(tenant, id),
@@ -123,10 +123,10 @@ export class PhotoService {
     return { id, purpose: input.purpose, angle: input.angle ?? null, takenOn: input.takenOn ?? null, width, height, bytes: jpeg.length, createdAt: createdAt.toISOString() };
   }
 
-  /** Teto por aluno e finalidade (`PHOTO_CAPS`), na transação aberta. A trava vale até o fim dela: o `insertPending` seguinte entra na conta. */
-  private async assertUnderLimit(athleteId: string, purpose: PhotoPurpose): Promise<void> {
+  /** Teto do próprio aluno por finalidade (`PHOTO_CAPS`), na transação aberta. A trava vale até o fim dela: o `insertPending` seguinte entra na conta. */
+  private async assertUnderLimit(actor: Actor, purpose: PhotoPurpose): Promise<void> {
     const limit = PHOTO_CAPS[purpose];
-    if ((await this.repo.lockAndCountLive(athleteId, purpose)) >= limit) throw new AppError('PHOTO_LIMIT_REACHED', 409, [{ purpose, limit }]);
+    if ((await this.repo.lockAndCountLive(actor.userId, purpose)) >= limit) throw new AppError('PHOTO_LIMIT_REACHED', 409, [{ purpose, limit }]);
   }
 
   /** Rota 89. A política da finalidade decide; depois monta o link de 300 s preso ao usuário. */
