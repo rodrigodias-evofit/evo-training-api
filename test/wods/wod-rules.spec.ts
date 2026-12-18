@@ -179,11 +179,14 @@ describe('sem login e aluno (critérios 11 e 16)', () => {
     const r = await api<any>(env.app, method, path, { token: env.A.tokens.athlete, body: mk(), headers: { 'idempotency-key': randomUUID() } });
     expect([r.status, r.body.error.code]).toEqual([403, 'FORBIDDEN']);
   });
-  it('a recusa do aluno deixa linha authz.denied na auditoria', async () => {
-    const count = async () => (await env.admin.query(`SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = $1 AND action = 'authz.denied'`, [env.A.tenantId])).rows[0].n as number;
-    const before = await count();
+  it('a recusa do aluno deixa linha authz.denied na auditoria; a repetição na mesma janela não grava outra', async () => {
+    const count = async () =>
+      (await env.admin.query(`SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = $1 AND action = 'authz.denied' AND meta->>'route' = '/v1/wods' AND meta->>'method' = 'GET'`, [env.A.tenantId])).rows[0].n as number;
     expect((await env.get('/v1/wods', env.A.tokens.athlete)).status).toBe(403);
-    expect(await count()).toBeGreaterThan(before);
+    const after = await count();
+    expect(after).toBeGreaterThan(0); // a rota 74 já foi recusada acima: a linha é dessa janela
+    expect((await env.get('/v1/wods', env.A.tokens.athlete)).status).toBe(403);
+    expect(await count()).toBe(after);
   });
   it('o administrador (sem papel de treinador) lê a rota 69 e recebe 403 nas demais de turma e de WOD', async () => {
     expect((await env.get('/v1/cohorts', env.A.tokens.admin)).status).toBe(200);

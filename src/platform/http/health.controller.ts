@@ -4,13 +4,22 @@ import { SkipThrottle } from '@nestjs/throttler';
 import { PrismaService } from '../db/prisma.service.js';
 import { Public } from './decorators.js';
 import { NoHealth } from './health-route.js';
+import { ReadyCache } from './ready-cache.js';
 
 @Public()
 @NoHealth()
 @SkipThrottle({ auth: true, ip: true, token: true })
 @Controller()
 export class HealthController {
-  constructor(private readonly prisma: PrismaService) {}
+  /** /readyz é público e sem limite: o resultado do banco fica guardado por READY_CACHE_MS (uma consulta por janela, por instância). */
+  private readonly ready: ReadyCache;
+
+  constructor(private readonly prisma: PrismaService) {
+    this.ready = new ReadyCache(async () => {
+      await this.prisma.raw.$queryRaw`SELECT 1`;
+      return true;
+    });
+  }
 
   @Get('healthz')
   healthz() {
@@ -19,12 +28,8 @@ export class HealthController {
 
   @Get('readyz')
   async readyz(@Res({ passthrough: true }) res: Response) {
-    try {
-      await this.prisma.raw.$queryRaw`SELECT 1`;
-      return { db: true, queue: null };
-    } catch {
-      res.status(503); // corpo fixo: nunca devolve o erro do banco
-      return { db: false, queue: null };
-    }
+    if (await this.ready.get()) return { db: true, queue: null };
+    res.status(503); // corpo fixo: nunca devolve o erro do banco
+    return { db: false, queue: null };
   }
 }
