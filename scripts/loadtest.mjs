@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Teste de carga da API (HIST-ET-018 e HIST-ET-020). Uso: node scripts/loadtest.mjs sync|read|write
-// Os cenários `read` e `write` (RNF-3) estão descritos no fim do arquivo.
+// Teste de carga da API (HIST-ET-018, HIST-ET-020 e HIST-ET-028). Uso: node scripts/loadtest.mjs sync|read|write|tp15
+// Os cenários `read` e `write` (RNF-3) e `tp15` (TP-15) estão descritos no fim do arquivo.
 //
 // Cenário `sync`: cria 1 sessão e 99 séries (100 operações) e envia o lote duas vezes para POST /v1/sync/batch.
 // Imprime { firstMs, secondMs, rowsInDb } e sai com código 1 se:
@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import pg from 'pg';
 import { buildUrls, loadEnv, readSecrets, withDatabase } from './lib/env.mjs';
-import { LOAD_DB, seedLoad } from './seed-load.mjs';
+import { LOAD_DB, seedLoad, seedTp15, TP15 } from './seed-load.mjs';
 
 const API = (process.env.LOADTEST_API ?? 'http://127.0.0.1:4310').replace(/\/+$/, '');
 const LIMIT_MS = 60_000;
@@ -152,13 +152,13 @@ async function dropLoadDb(adminUrl) {
   const c = new pg.Client({ connectionString: adminUrl });
   await c.connect();
   try {
-    // Uma conexão `app` que ainda fecha impede o DROP (o migrator não encerra conexão de outro papel): espera até 10 s.
+    // Uma conexão `app` que ainda fecha impede o DROP (o migrator não encerra conexão de outro papel): espera até 30 s.
     for (let i = 0; ; i++) {
       try {
         await c.query(`DROP DATABASE IF EXISTS ${LOAD_DB} WITH (FORCE)`);
         return;
       } catch (e) {
-        if (e.code !== '42501' || i >= 100) throw e;
+        if (e.code !== '42501' || i >= 300) throw e;
         await sleep(100);
       }
     }
@@ -200,7 +200,7 @@ async function createLoadDb(base) {
 }
 
 /** Sobe `node dist/main.js` contra evo_load e espera GET /healthz por até 60 s. */
-async function startApi(appUrl, port, dirs, hmacKey) {
+async function startApi(appUrl, port, dirs, hmacKey, extraEnv = {}) {
   const log = openSync(join(dirs.base, 'api.log'), 'w');
   const child = spawn(process.execPath, [join(root, 'dist', 'main.js')], {
     cwd: root,
@@ -209,6 +209,9 @@ async function startApi(appUrl, port, dirs, hmacKey) {
       PATH: process.env.PATH, NODE_ENV: 'test', LOG_LEVEL: 'warn', HOST: '127.0.0.1', PORT: String(port),
       DATABASE_URL: appUrl, AUTH_HMAC_KEY: hmacKey, AI_PROVIDER: 'fake', PDF_DRIVER: 'fake',
       STORAGE_DRIVER: 'disk', STORAGE_DIR: dirs.storage, MAIL_DRIVER: 'file', MAIL_DIR: dirs.mail, COOKIE_SECURE: 'false',
+      // chaves de mídia só na memória: o MediaModule não sobe sem elas (L-123)
+      PHOTO_MASTER_KEY: randomBytes(32).toString('base64'), PHOTO_LINK_SECRET: randomBytes(32).toString('base64url'),
+      ...extraEnv,
     },
   });
   let exited = false;
@@ -278,7 +281,7 @@ function summarize(name, { ms, errors }, extra) {
 }
 
 /** Ciclo comum: banco, dados, API, medida e limpeza. `measure(seed, api)` devolve o resumo. */
-async function withLoadStack(measure) {
+async function withLoadStack(measure, { seedFn = seedLoad, apiEnv = {} } = {}) {
   const secrets = readSecrets();
   const base = buildUrls(secrets);
   if (!base.MIGRATION_DATABASE_URL || !base.DATABASE_URL) return fail('senhas de teste ausentes em .dev/secrets.env: rode scripts/dev-up.sh');
@@ -296,15 +299,17 @@ async function withLoadStack(measure) {
     const t0 = performance.now();
     created = true;
     const migratorUrl = await createLoadDb(base);
-    const seed = await seedLoad(migratorUrl);
-    console.log(`dados: ${seed.athletes.length} alunos e ${seed.versionIds.length} semanas publicadas em ${Math.round(performance.now() - t0)} ms`);
+    const seed = await seedFn(migratorUrl);
+    console.log(seed.teams
+      ? `dados: ${seed.teams.length} equipes, ${seed.sessions} sessões e ${seed.sets} séries em ${Math.round(performance.now() - t0)} ms`
+      : `dados: ${seed.athletes.length} alunos e ${seed.versionIds.length} semanas publicadas em ${Math.round(performance.now() - t0)} ms`);
     try {
-      api = await startApi(withDatabase(base.DATABASE_URL, LOAD_DB), port, dirs, secrets.AUTH_HMAC_KEY);
+      api = await startApi(withDatabase(base.DATABASE_URL, LOAD_DB), port, dirs, secrets.AUTH_HMAC_KEY, apiEnv);
     } catch (e) {
       api = e.child ? { child: e.child } : undefined;
       throw e;
     }
-    return await measure(seed, api.base);
+    return await measure(seed, api.base, migratorUrl);
   } catch (e) {
     fail(`erro: ${e.message.startsWith('a API') || e.message.startsWith('banco') ? e.message : `${e.code ?? e.name}`}`);
     try {
@@ -359,7 +364,209 @@ async function write() {
   });
 }
 
-const scenarios = { sync, read, write };
+// ---------------------------------------------------------------------------------------------
+// HIST-ET-028: cenário `tp15` (TP-15). Roda só sozinho, pela fila (`heavy node scripts/loadtest.mjs tp15`), fora de qualquer onda de agentes.
+// Dados de scripts/seed-load.mjs (`seedTp15`): 20 equipes, 2.000 alunos, 20 treinadores e 1.000.000 de séries, no banco `evo_load`.
+// Login real (rota 1) de 20 treinadores e 200 alunos (10 por equipe). Depois, 60 s com 20 conexões:
+//   leituras (80%): GET /v1/athletes/me/offline-pack (aluno), GET /v1/athletes/:id/sessions e GET /v1/athletes/:id/meals
+//                   (o próprio aluno ou o treinador dele), GET /v1/me;
+//   escritas (20%): POST /v1/sync/batch com 5 operações `set` novas e `Idempotency-Key` próprio.
+// Cada usuário manda no máximo um pedido a cada 600 ms (100 por minuto), abaixo do limite de 120 por minuto por token (L-82);
+// cada um tem um IP próprio (X-Evo-Client-Ip com a chave da web, L-81), como pessoas em redes diferentes. Assim nenhum 429 é esperado.
+// Dado cruzado: todo UUID de cada resposta é procurado nos ids gravados (e, no fim, no banco); id de outra equipe conta como cruzado.
+// Sai com código 1 se: p95 de leitura > 500 ms, p95 de escrita > 800 ms, qualquer 5xx, qualquer 429, taxa de erro > 0,5% ou dado cruzado.
+const TP15_RUN = { durationMs: 60_000, connections: 20, readShare: 0.8, loginsPerTeam: 10, perTokenMs: 600 };
+const TP15_LIMITS = { readP95: 500, writeP95: 800, errorRate: 0.005 };
+const UUID_G = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
+function groupStats(ms) {
+  const sorted = [...ms].sort((a, b) => a - b);
+  return { count: sorted.length, p50: percentile(sorted, 50), p95: percentile(sorted, 95), p99: percentile(sorted, 99), maxMs: sorted.at(-1) ?? null };
+}
+
+async function tp15() {
+  const webKey = randomBytes(32).toString('base64url');
+  await withLoadStack(async (seed, api, migratorUrl) => {
+    const owner = new Map(); // id conhecido → equipe
+    for (const t of seed.teams) {
+      for (const id of [t.tenantId, t.adminId, t.coachId, ...t.exercises]) owner.set(id, t.tenantId);
+      for (const a of t.athletes) for (const id of [a.id, a.versionId, a.weekId, ...a.writeSessions, ...a.items.flatMap((i) => [i.id, i.exerciseId])]) owner.set(id, t.tenantId);
+    }
+    const ipOf = (n) => `10.${(n >> 8) & 255}.${n & 255}.15`;
+    const users = [];
+    let n = 0;
+    for (const t of seed.teams) {
+      users.push({ kind: 'coach', email: t.coachEmail, tenant: t.tenantId, id: t.coachId, team: t, ip: ipOf(++n), next: 0 });
+      for (const a of t.athletes.slice(0, TP15_RUN.loginsPerTeam)) users.push({ kind: 'athlete', email: a.email, tenant: t.tenantId, id: a.id, athlete: a, team: t, ip: ipOf(++n), next: 0, sent: 0 });
+    }
+    const hdr = (u, extra = {}) => ({ 'x-evo-web-key': webKey, 'x-evo-client-ip': u.ip, ...extra });
+    for (let i = 0; i < users.length; i += 8) {
+      await Promise.all(users.slice(i, i + 8).map(async (u) => {
+        const r = await fetch(`${api}/v1/auth/login`, {
+          method: 'POST', headers: hdr(u, { 'content-type': 'application/json' }),
+          body: JSON.stringify({ email: u.email, password: seed.password, client: u.kind === 'athlete' ? 'mobile' : 'web' }),
+        });
+        const b = await r.json().catch(() => null);
+        if (r.status !== 200 || !b?.token) throw new Error(`a API recusou o login de teste (HTTP ${r.status})`);
+        u.token = b.token;
+      }));
+    }
+    console.log(`tp15: ${users.length} logins (${users.filter((u) => u.kind === 'coach').length} treinadores e ${users.filter((u) => u.kind === 'athlete').length} alunos)`);
+    const coaches = users.filter((u) => u.kind === 'coach');
+    const athletes = users.filter((u) => u.kind === 'athlete');
+    const take = (pool) => {
+      const now = performance.now();
+      const start = Math.floor(Math.random() * pool.length);
+      for (let i = 0; i < pool.length; i++) {
+        const u = pool[(start + i) % pool.length];
+        if (u.next <= now) { u.next = now + TP15_RUN.perTokenMs; return u; }
+      }
+      return null;
+    };
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+    const res = { read: [], write: [] };
+    const errs = { read: 0, write: 0 };
+    const byStatus = {};
+    const kinds = {};
+    let s5xx = 0;
+    let s429 = 0;
+    let cross = 0;
+    const unknown = new Map(); // id desconhecido → equipes que o receberam
+    const scan = (u, text) => {
+      for (const m of text.matchAll(UUID_G)) {
+        const id = m[0].toLowerCase();
+        const t = owner.get(id);
+        if (t === undefined) {
+          if (unknown.size < 300_000 || unknown.has(id)) (unknown.get(id) ?? unknown.set(id, new Set()).get(id)).add(u.tenant);
+        } else if (t !== u.tenant) cross += 1;
+      }
+    };
+    const call = async (group, label, u, method, path, body, ok) => {
+      const headers = hdr(u, { authorization: `Bearer ${u.token}` });
+      if (body) Object.assign(headers, { 'content-type': 'application/json', 'idempotency-key': randomUUID() });
+      const t0 = performance.now();
+      let status = 0;
+      let text = '';
+      try {
+        const r = await fetch(`${api}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
+        status = r.status;
+        text = await r.text();
+      } catch (e) {
+        status = -1;
+        text = String(e.cause?.code ?? e.name);
+      }
+      res[group].push(Math.round(performance.now() - t0));
+      byStatus[status] = (byStatus[status] ?? 0) + 1;
+      if (status >= 500) s5xx += 1;
+      if (status === 429) s429 += 1;
+      let good = false;
+      try { good = ok(status, text ? JSON.parse(text) : null); } catch { good = false; }
+      if (!good) { errs[group] += 1; kinds[`${label} ${status}`] = (kinds[`${label} ${status}`] ?? 0) + 1; }
+      if (status === 200) scan(u, text);
+    };
+    const ok200 = (st) => st === 200;
+    const reads = [
+      async () => { const u = take(athletes); if (!u) return false; await call('read', 'offline-pack', u, 'GET', '/v1/athletes/me/offline-pack', null, ok200); return true; },
+      async () => {
+        const self = Math.random() < 0.5;
+        const u = take(self ? athletes : coaches); if (!u) return false;
+        const target = self ? u.id : pick(u.team.athletes).id;
+        await call('read', 'sessions', u, 'GET', `/v1/athletes/${target}/sessions`, null, (st, b) => st === 200 && Array.isArray(b?.items));
+        return true;
+      },
+      async () => {
+        const self = Math.random() < 0.5;
+        const u = take(self ? athletes : coaches); if (!u) return false;
+        const target = self ? u.id : pick(u.team.athletes).id;
+        await call('read', 'meals', u, 'GET', `/v1/athletes/${target}/meals`, null, (st, b) => st === 200 && Array.isArray(b?.items));
+        return true;
+      },
+      async () => { const u = take(Math.random() < 0.5 ? athletes : coaches); if (!u) return false; await call('read', 'me', u, 'GET', '/v1/me', null, (st, b) => st === 200 && b?.user?.id === u.id); return true; },
+    ];
+    const write = async () => {
+      const u = take(athletes);
+      if (!u) return false;
+      const a = u.athlete;
+      const performedAt = new Date(Date.now() - 30 * 60_000).toISOString();
+      const ops = [];
+      for (let k = 0; k < 5; k++) {
+        const i = u.sent++;
+        const item = a.items[i % 4];
+        const id = randomUUID();
+        owner.set(id, u.tenant);
+        ops.push({ seq: k, entity: 'set', id, rev: 1, deleted: false, data: {
+          sessionId: a.writeSessions[Math.floor(i / 396) % a.writeSessions.length], weekItemId: item.id, exerciseId: item.exerciseId,
+          setNo: (Math.floor(i / 4) % 99) + 1, loadKg: 60, reps: 8, rpe: 7, done: true, performedAt,
+        } });
+      }
+      await call('write', 'sync', u, 'POST', '/v1/sync/batch', { ops }, (st, b) => st === 200 && b?.results?.length === 5 && b.results.every((x) => x.result === 'applied'));
+      return true;
+    };
+
+    const t0 = performance.now();
+    const deadline = t0 + TP15_RUN.durationMs;
+    const worker = async () => {
+      while (performance.now() < deadline) {
+        const done = Math.random() < TP15_RUN.readShare ? await pick(reads)() : await write();
+        if (!done) await sleep(2);
+      }
+    };
+    await Promise.all(Array.from({ length: TP15_RUN.connections }, worker));
+    const elapsedS = (performance.now() - t0) / 1000;
+
+    // ids que o script não conhecia: procura no banco (papel evo_migrator) a equipe de cada um
+    if (unknown.size > 0) {
+      const c = new pg.Client({ connectionString: migratorUrl });
+      await c.connect();
+      try {
+        const ids = [...unknown.keys()];
+        for (let i = 0; i < ids.length; i += 20_000) {
+          const part = ids.slice(i, i + 20_000);
+          const rows = (await c.query(
+            `SELECT id::text, tenant_id::text FROM workout_sets WHERE id = ANY($1::uuid[])
+             UNION ALL SELECT id::text, tenant_id::text FROM workout_sessions WHERE id = ANY($1::uuid[])
+             UNION ALL SELECT id::text, tenant_id::text FROM week_items WHERE id = ANY($1::uuid[])
+             UNION ALL SELECT id::text, tenant_id::text FROM week_blocks WHERE id = ANY($1::uuid[])
+             UNION ALL SELECT id::text, tenant_id::text FROM week_days WHERE id = ANY($1::uuid[])
+             UNION ALL SELECT id::text, tenant_id::text FROM consents WHERE id = ANY($1::uuid[])
+             UNION ALL SELECT id::text, tenant_id::text FROM sessions WHERE id = ANY($1::uuid[])`,
+            [part],
+          )).rows;
+          for (const r of rows) for (const t of unknown.get(r.id) ?? []) if (t !== r.tenant_id) cross += 1;
+        }
+      } finally {
+        await c.end();
+      }
+    }
+
+    const total = res.read.length + res.write.length;
+    const errors = errs.read + errs.write;
+    const read = { ...groupStats(res.read), errors: errs.read };
+    const writeG = { ...groupStats(res.write), errors: errs.write };
+    const out = {
+      scenario: 'tp15', durationS: Math.round(elapsedS), connections: TP15_RUN.connections, users: users.length,
+      data: { teams: seed.teams.length, athletes: seed.teams.length * TP15.ATHLETES_PER_TEAM, coaches: seed.teams.length, workoutSets: seed.sets, workoutSessions: seed.sessions },
+      requests: total, rps: Math.round(total / elapsedS), read, write: writeG,
+      errors, errorRate: total ? Number((errors / total).toFixed(5)) : null, status5xx: s5xx, status429: s429, crossTenant: cross,
+      statusCounts: byStatus, errorKinds: kinds, uuidsCheckedInDb: unknown.size,
+      limits: { readP95Ms: TP15_LIMITS.readP95, writeP95Ms: TP15_LIMITS.writeP95, errorRate: TP15_LIMITS.errorRate },
+      machine: 'máquina de desenvolvimento (MacBook Air M1, 8 GB)', measuredAt: new Date().toISOString(),
+    };
+    mkdirSync(join(root, 'scripts', 'out'), { recursive: true });
+    writeFileSync(join(root, 'scripts', 'out', 'loadtest-tp15.json'), JSON.stringify(out, null, 2) + '\n');
+    console.log(JSON.stringify(out, null, 2));
+    if (read.p95 === null || read.p95 > TP15_LIMITS.readP95) fail(`tp15: p95 de leitura ${read.p95} ms passa de ${TP15_LIMITS.readP95} ms`);
+    if (writeG.p95 === null || writeG.p95 > TP15_LIMITS.writeP95) fail(`tp15: p95 de escrita ${writeG.p95} ms passa de ${TP15_LIMITS.writeP95} ms`);
+    if (s5xx > 0) fail(`tp15: ${s5xx} respostas 5xx`);
+    if (s429 > 0) fail(`tp15: ${s429} respostas 429 não esperadas`);
+    if (total === 0 || errors / total > TP15_LIMITS.errorRate) fail(`tp15: taxa de erro ${out.errorRate} passa de ${TP15_LIMITS.errorRate}`);
+    if (cross > 0) fail(`tp15: ${cross} ids de outra equipe nas respostas`);
+    return out;
+  }, { seedFn: (url) => seedTp15(url, (m) => console.log(m)), apiEnv: { WEB_SHARED_SECRET: webKey } });
+}
+
+const scenarios = { sync, read, write, tp15 };
 const name = process.argv[2];
 if (!scenarios[name]) {
   console.error(`uso: node scripts/loadtest.mjs <${Object.keys(scenarios).join('|')}>`);

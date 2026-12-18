@@ -2484,7 +2484,8 @@
                 "flag.change",
                 "authz.denied",
                 "ai.call",
-                "team.update"
+                "team.update",
+                "audit.export"
               ]
             }
           },
@@ -2712,7 +2713,8 @@
                 "flag.change",
                 "authz.denied",
                 "ai.call",
-                "team.update"
+                "team.update",
+                "audit.export"
               ]
             }
           }
@@ -13932,7 +13934,8 @@
               "flag.change",
               "authz.denied",
               "ai.call",
-              "team.update"
+              "team.update",
+              "audit.export"
             ]
           },
           "actorUserId": {

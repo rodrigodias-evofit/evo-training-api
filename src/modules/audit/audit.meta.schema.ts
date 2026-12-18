@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { AuditAction } from './audit.actions.js';
+import { AUDIT_ACTIONS, type AuditAction } from './audit.actions.js';
 
 // Esquemas fechados: as histórias seguintes só usam, não alteram. Nunca há e-mail, IP, token nem senha aqui.
 const id = z.string().uuid();
@@ -29,4 +29,6 @@ export const auditMetaSchemas: Record<AuditAction, z.ZodType> = {
   'authz.denied': z.object({ rule: z.string().max(60), method: z.string().max(10), route: z.string().max(120) }).strict(),
   'ai.call': z.object({ kind: z.enum(['week', 'meal', 'bodyfat_demo']), status: z.string().max(20), costMicro: z.number().int().optional(), model: z.string().max(80).optional() }).strict(),
   'team.update': z.object({ fields: z.array(z.string().max(30)).max(10) }).strict(),
+  // HIST-ET-028, rota 26: só os filtros da exportação (datas, ids e a ação), nunca o conteúdo exportado
+  'audit.export': z.object({ from: z.iso.date(), to: z.iso.date(), actorId: id.optional(), subjectId: id.optional(), action: z.enum(AUDIT_ACTIONS).optional() }).strict(),
 };

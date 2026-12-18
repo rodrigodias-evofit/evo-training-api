@@ -91,6 +91,7 @@ export const routeCases: RouteCase[] = [
   },
   // Só administrador; a consulta é da equipe do token (o administrador da B vê só a B).
   { n: 25, contract: 'GET /v1/team/audit', method: 'GET', build: () => ({ path: '/v1/team/audit' }), expect: adminsOnly(200) },
+  { n: 26, contract: 'GET /v1/audit/export.csv', method: 'GET', build: () => ({ path: '/v1/audit/export.csv?from=2027-01-01&to=2027-01-31' }), expect: adminsOnly(200) }, // HIST-ET-028
   { n: 27, contract: 'GET /v1/athletes', method: 'GET', build: () => ({ path: '/v1/athletes' }), expect: only(['admin', 'coach', 'adminCoach', 'otherCoach', 'otherTeamAdmin'], 200) },
   // O gate decide: administrador vê todos; treinador vinculado vê o seu; o aluno vê a si; treinador sem vínculo 403; outra equipe 404.
   { n: 28, contract: 'GET /v1/athletes/{athleteId}', method: 'GET', build: (w) => ({ path: `/v1/athletes/${w.athleteId}` }), expect: only(['admin', 'coach', 'athlete', 'adminCoach'], 200, 403, { otherTeamAdmin: 404 }) },
@@ -332,7 +333,6 @@ export const pendingS5: Array<{ n: number; contract: string; method: string; pat
  */
 export const pendingS6: Array<{ n: number; contract: string; method: string; path: string; as: Persona; body?: unknown; readonly headers?: Record<string, string> }> = [
   { n: 8, contract: 'PATCH /v1/me', method: 'PATCH', path: '/v1/me', as: 'athlete', body: { name: 'Aluno Exemplo' } },
-  { n: 26, contract: 'GET /v1/audit/export.csv', method: 'GET', path: '/v1/audit/export.csv?from=2027-01-01&to=2027-01-31', as: 'admin' },
   { n: 97, contract: 'POST /v1/me/exports', method: 'POST', path: '/v1/me/exports', as: 'athlete', get headers() { return idem(); } },
   { n: 98, contract: 'GET /v1/me/exports', method: 'GET', path: '/v1/me/exports', as: 'athlete' },
   { n: 99, contract: 'POST /v1/me/exports/{exportId}/link', method: 'POST', path: `/v1/me/exports/${GHOST}/link`, as: 'athlete', body: { password: 'senha-de-teste' } },

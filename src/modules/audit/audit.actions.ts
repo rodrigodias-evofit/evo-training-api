@@ -3,5 +3,6 @@ export const AUDIT_ACTIONS = [
   'link.change', 'invite.create', 'invite.accept', 'week.approve', 'week.change_decision', 'consent.grant',
   'consent.decline', 'consent.revoke', 'access.health_read', 'access.photo_view', 'export.request',
   'export.download', 'account.erase', 'flag.change', 'authz.denied', 'ai.call', 'team.update',
+  'audit.export', // HIST-ET-028: rota 26
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

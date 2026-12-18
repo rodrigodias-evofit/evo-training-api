@@ -129,6 +129,11 @@ const triggers: Record<string, () => Promise<void>> = {
     const r = await decide(w, versionId, [{ itemId: ids[0], decision: 'confirm' }, { itemId: ids[1], decision: 'revert' }]);
     expect(r.status, r.text).toBe(200);
   },
+  // Rota 26 (HIST-ET-028): o administrador baixa a auditoria em CSV; a linha leva só os filtros.
+  async 'audit.export'() {
+    const r = await call('GET', `/v1/audit/export.csv?from=2027-01-01&to=2027-01-31&action=team.update&actorId=${A.adminId}`, A.tokens.admin);
+    expect(r.status, r.text).toBe(200);
+  },
   // Rota 56: aprovar publica a versão.
   async 'week.approve'() {
     await relink();
@@ -167,7 +172,7 @@ describe('matriz de ações', () => {
   it('há um fluxo para cada ação implemented e nenhum para ação pendente', () => {
     const implemented = Object.entries(matrix).filter(([, s]) => s === 'implemented').map(([a]) => a).sort();
     expect(Object.keys(triggers).sort()).toEqual(implemented);
-    expect(implemented).toHaveLength(19);
+    expect(implemented).toHaveLength(20);
   });
 
   for (const action of Object.keys(matrix).filter((a) => matrix[a] === 'implemented')) {
@@ -217,9 +222,9 @@ describe('a auditoria não grava e-mail, nome, token nem texto livre', () => {
     };
     for (const [action, schema] of Object.entries(auditMetaSchemas)) walk(schema, action);
     // `id` do UUID também é string: a lista abaixo é só do que NÃO é UUID nem enum.
-    const free = stringFields.filter((p) => !/(sessionId|exportId|fromCoachId|toCoachId)$/.test(p)).sort();
+    const free = stringFields.filter((p) => !/(sessionId|exportId|fromCoachId|toCoachId|actorId|subjectId)$/.test(p)).sort();
     expect(free).toEqual([
-      'access.health_read.reason', 'ai.call.model', 'ai.call.status', 'authz.denied.method', 'authz.denied.route', 'authz.denied.rule', 'team.update.fields[]',
+      'access.health_read.reason', 'ai.call.model', 'ai.call.status', 'audit.export.from', 'audit.export.to', 'authz.denied.method', 'authz.denied.route', 'authz.denied.rule', 'team.update.fields[]',
     ]);
   });
 
@@ -232,5 +237,11 @@ describe('a auditoria não grava e-mail, nome, token nem texto livre', () => {
     }
     const t = await admin.query(`SELECT meta FROM audit_log WHERE action = 'team.update'`);
     for (const row of t.rows) for (const f of row.meta.fields) expect(['name', 'accentHex', 'logoUrl']).toContain(f);
+    const x = await admin.query(`SELECT meta FROM audit_log WHERE action = 'audit.export'`);
+    expect(x.rows.length).toBeGreaterThan(0);
+    for (const row of x.rows) {
+      expect(row.meta.from).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(row.meta.to).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
   });
 });
