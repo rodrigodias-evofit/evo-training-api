@@ -6,7 +6,7 @@ import {
   deleteAlbumResponseSchema, listAlbumQuerySchema,
 } from './album.dto.js';
 
-// Rotas 93 a 96 (HIST-ET-026): contrato do sprint 6. Os controladores respondem 501 até a etapa 2.
+// Rotas 93 a 96 (HIST-ET-026): o contrato do sprint 6 e os DTOs Zod dizem o mesmo.
 const VF = ['VALIDATION_FAILED'];
 const CONSENT = ['CONSENT_REQUIRED', 'FORBIDDEN'];
 const expected: ExpectedRoute[] = [

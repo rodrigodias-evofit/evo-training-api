@@ -148,14 +148,15 @@ describe('limite de envio (critério 16)', () => {
     freeUploads(w);
   });
 
-  it('arquivo maior que 10 MB: 413 FILE_TOO_LARGE; texto com Content-Type image/jpeg: 415 FILE_TYPE_INVALID; purpose album sem política: 422', async () => {
+  it('arquivo maior que 10 MB: 413 FILE_TOO_LARGE; texto com Content-Type image/jpeg: 415 FILE_TYPE_INVALID; purpose album sem (c): 403', async () => {
     freeUploads(w);
     const big = await upload(w, w.A.tokens.athlete, Buffer.alloc(10 * 1024 * 1024 + 1, 0xff));
     expect([big.status, big.body?.error?.code]).toEqual([413, 'FILE_TOO_LARGE']);
     const txt = await upload(w, w.A.tokens.athlete, Buffer.from('texto de exemplo'), { purpose: 'meal' }, 'image/jpeg');
     expect([txt.status, txt.body?.error?.code]).toEqual([415, 'FILE_TYPE_INVALID']);
-    const album = await upload(w, w.A.tokens.athlete, await jpegWithMetadata(), { purpose: 'album', angle: 'front', takenOn: '2027-01-04' });
-    expect([album.status, album.body?.error?.code]).toEqual([422, 'VALIDATION_FAILED']);
+    // Desde a HIST-ET-026 a finalidade album tem política: o aluno do seed não tem (c) `album`, e nada é gravado.
+    const album = await upload(w, w.A.tokens.athlete, await jpegWithMetadata(), { purpose: 'album', angle: 'front', takenOn: '2026-11-04' });
+    expect([album.status, album.body?.error?.code]).toEqual([403, 'CONSENT_REQUIRED']);
     expect(await count(w, `SELECT count(*) AS n FROM photos WHERE purpose = 'album'`)).toBe(0);
   });
 });

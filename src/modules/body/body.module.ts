@@ -1,13 +1,39 @@
-import { Module } from '@nestjs/common';
+import { Module, type OnModuleInit } from '@nestjs/common';
+import { Clock, SystemClock } from '../../platform/clock/index.js';
+import { AccessModule, ConsentRevokedRegistry } from '../access/index.js';
+import { MediaModule, PhotoPolicyRegistry } from '../media/index.js';
+import { AlbumConsentRevokedHandler } from './album/album-consent-revoked.handler.js';
+import { AlbumPhotoPolicy } from './album/album-policy.js';
 import { AlbumController } from './album/album.controller.js';
+import { AlbumService } from './album/album.service.js';
+import { AlbumMeasurements, CompareService } from './album/compare.service.js';
 import { BodyFatController } from './api/bodyfat.controller.js';
 import { MeasurementsController } from './api/measurements.controller.js';
 
 /**
  * Medidas corporais (HIST-ET-025), álbum de evolução e estimativa de gordura desligada (HIST-ET-026).
- * O contrato do sprint 6 registra só as rotas (501). O módulo importa só `access`, `media` e `audit`.
+ * O módulo importa só `access`, `media` e `audit`. Não importa `ai`: a rota 96 nunca chama a IA.
  */
 @Module({
+  imports: [AccessModule, MediaModule],
   controllers: [MeasurementsController, AlbumController, BodyFatController],
+  providers: [
+    { provide: Clock, useClass: SystemClock },
+    // HIST-ET-026
+    AlbumPhotoPolicy, AlbumService, CompareService, AlbumMeasurements, AlbumConsentRevokedHandler,
+  ],
 })
-export class BodyModule {}
+export class BodyModule implements OnModuleInit {
+  constructor(
+    private readonly photoPolicies: PhotoPolicyRegistry,
+    private readonly revoked: ConsentRevokedRegistry,
+    private readonly albumPolicy: AlbumPhotoPolicy,
+    private readonly albumRevoked: AlbumConsentRevokedHandler,
+  ) {}
+
+  /** Registro por método (L-27): a política da foto de álbum (HIST-ET-023) e a revogação de (c) com apagamento (HIST-ET-010). */
+  onModuleInit(): void {
+    this.photoPolicies.register(this.albumPolicy);
+    this.revoked.register(this.albumRevoked);
+  }
+}

@@ -149,3 +149,19 @@ describe('lista de semanas (rota 49)', () => {
     }
   });
 });
+
+describe('lista do álbum (rota 93, HIST-ET-026)', () => {
+  it('cursor adulterado, de foto que não existe, de refeição ou de outra equipe: 400, nunca 500; caractere nulo e limite fora da faixa: 400', async () => {
+    await admin.query(
+      `INSERT INTO consents (tenant_id, athlete_id, kind, text_version, decision) VALUES ($1, $2, 'album', (SELECT max(version) FROM consent_texts WHERE kind = 'album'), 'granted')`,
+      [A.tenantId, A.athleteId],
+    );
+    const asAthlete = (qs: string) => api<any>(app, 'GET', `/v1/athletes/me/album${qs}`, { token: A.tokens.athlete });
+    expect((await asAthlete('')).status).toBe(200);
+    for (const c of [cursor({ id: 'x' }), cursor(null), cursor([]), 'nao-e-cursor', cursor({ id: randomUUID() }), cursor({ id: A.ids.photoId }), cursor({ id: B.ids.photoId })]) {
+      expect({ c, status: (await asAthlete(`?cursor=${c}`)).status }).toEqual({ c, status: 400 });
+    }
+    for (const qs of ['?limit=0', '?limit=101', '?limit=a%00b', `?cursor=${cursor({ id: randomUUID() })}%00`]) expect({ qs, status: (await asAthlete(qs)).status }).toEqual({ qs, status: 400 });
+    expect((await api<any>(app, 'GET', `/v1/athletes/a%00b/album`, { token: A.tokens.coach })).status).toBe(400);
+  });
+});

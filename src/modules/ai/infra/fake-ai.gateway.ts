@@ -1,5 +1,5 @@
 import { assertNoOpenTx } from '../../../platform/tenancy/index.js';
-import type { BodyFatEstimate } from '../contracts/bodyfat.js';
+import { BodyFatRequest, type BodyFatEstimate } from '../contracts/bodyfat.js';
 import { MealAiRequestSchema, type MealAiRequest, type MealEstimate } from '../contracts/meal.js';
 import { toStrictSchema } from '../contracts/to-strict-schema.js';
 import { DayFocus, WeekAiRequestSchema, WeekDraftSchema, type WeekAiRequest, type WeekDraft } from '../contracts/week.js';
@@ -187,7 +187,17 @@ export class FakeAiGateway implements AiGateway {
     }
   }
 
-  async estimateBodyFat(): Promise<AiResult<BodyFatEstimate>> {
-    return { ok: false, failure: { code: 'AI_BAD_REQUEST', reasons: ['NOT_IMPLEMENTED'] } };
+  /**
+   * HIST-ET-026: só para teste e desenvolvimento com imagem fictícia. Nenhum caso de uso chama este método (a rota 96 está desligada).
+   * Pedido fora do contrato: AI_BAD_REQUEST. Resposta fixa, dentro de `BodyFatEstimate`.
+   */
+  async estimateBodyFat(req: BodyFatRequest): Promise<AiResult<BodyFatEstimate>> {
+    if (!BodyFatRequest.safeParse(req).success) return { ok: false, failure: { code: 'AI_BAD_REQUEST', reasons: ['SCHEMA'] } };
+    const model = this.opts.model ?? 'fake-bodyfat-v1';
+    return {
+      ok: true,
+      data: { schemaVersion: 1, valuePct: 18.5, marginPct: 4, disclaimer: 'ESTIMATE_NOT_MEDICAL', estimatedAt: new Date().toISOString(), modelVersion: model },
+      usage: this.usage(model),
+    };
   }
 }

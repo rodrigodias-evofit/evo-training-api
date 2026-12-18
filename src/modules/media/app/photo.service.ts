@@ -26,6 +26,16 @@ export interface PhotoDto {
   bytes: number;
   createdAt: string;
 }
+/** Metadados de uma foto do aluno (HIST-ET-026): nunca chave, bytes, sha256 nem envelope. */
+export interface PhotoMeta {
+  id: string;
+  status: PhotoStatus;
+  angle: string | null;
+  takenOn: string | null;
+  width: number;
+  height: number;
+  createdAt: Date;
+}
 export interface StorePhotoInput {
   file: Buffer | undefined;
   purpose: PhotoPurpose;
@@ -181,6 +191,19 @@ export class PhotoService {
   /** Para revogação e apagamento de conta: ids do aluno por finalidade e estado. */
   listIdsForAthlete(athleteId: string, purpose: PhotoPurpose, statuses: Array<'pending' | 'active'>): Promise<string[]> {
     return this.db.transaction(() => this.repo.idsFor(athleteId, purpose, statuses as PhotoStatus[]));
+  }
+
+  /**
+   * Para o álbum (HIST-ET-026): metadados das fotos do aluno por finalidade e estado, mais nova primeiro (`takenOn`, `createdAt`, id).
+   * Não decide acesso: quem chama já passou pelo AccessGate. `ids` limita às fotos pedidas; `afterId` e `limit` paginam.
+   */
+  listMeta(
+    athleteId: string, purpose: PhotoPurpose, q: { statuses: PhotoStatus[]; ids?: string[]; afterId?: string | null; limit?: number },
+  ): Promise<PhotoMeta[]> {
+    return this.db.transaction(async () => {
+      const rows = await this.repo.listMeta(athleteId, purpose, { statuses: q.statuses, ids: q.ids ?? null, afterId: q.afterId ?? null, limit: q.limit ?? null });
+      return rows.map((r) => ({ id: r.id, status: r.status, angle: r.angle, takenOn: r.taken_on, width: r.width, height: r.height, createdAt: r.created_at }));
+    });
   }
 
   // ---- interno ----

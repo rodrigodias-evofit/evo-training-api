@@ -37,6 +37,9 @@ export interface PhotoInsert {
   keyVersion: number;
 }
 
+/** Metadados de uma foto, sem nada que abra o arquivo (HIST-ET-026). */
+export interface PhotoMetaRow { id: string; status: PhotoStatus; angle: string | null; taken_on: string | null; width: number; height: number; created_at: Date }
+
 interface Sql {
   id: string; tenant_id: string; athlete_id: string; purpose: PhotoPurpose; angle: string | null; taken_on: string | null; storage_key: string;
   bytes: number; width: number; height: number; sha256: Uint8Array; dek_wrapped: Uint8Array; nonce: Uint8Array; key_version: number; status: PhotoStatus; created_at: Date;
@@ -123,6 +126,24 @@ export class PhotoRepository {
     const r = await this.db.client().$queryRaw<{ id: string }[]>`
       SELECT id FROM photos WHERE athlete_id = ${athleteId}::uuid AND purpose = ${purpose} AND status = ANY(${statuses}::text[]) ORDER BY created_at, id`;
     return r.map((x) => x.id);
+  }
+
+  /**
+   * HIST-ET-026: metadados (nunca chave, bytes, sha256 nem envelope) das fotos do aluno por finalidade e estado, mais nova primeiro
+   * (`taken_on`, depois `created_at` e `id`, decrescentes). `afterId` é a última foto da página anterior: a posição vem do banco,
+   * só entre as fotos do mesmo aluno e finalidade (âncora que sumiu devolve página vazia). `limit` nulo: sem limite.
+   */
+  async listMeta(athleteId: string, purpose: PhotoPurpose, q: { statuses: PhotoStatus[]; ids: string[] | null; afterId: string | null; limit: number | null }): Promise<PhotoMetaRow[]> {
+    return this.db.client().$queryRaw<PhotoMetaRow[]>`
+      SELECT p.id, p.status, p.angle, p.taken_on::text AS taken_on, p.width::int AS width, p.height::int AS height, p.created_at
+      FROM photos p
+      WHERE p.athlete_id = ${athleteId}::uuid AND p.purpose = ${purpose} AND p.status = ANY(${q.statuses}::text[])
+        AND (${q.ids}::uuid[] IS NULL OR p.id = ANY(${q.ids}::uuid[]))
+        AND (${q.afterId}::uuid IS NULL OR (COALESCE(p.taken_on, p.created_at::date), p.created_at, p.id) < (
+          SELECT COALESCE(x.taken_on, x.created_at::date), x.created_at, x.id FROM photos x
+          WHERE x.id = ${q.afterId}::uuid AND x.athlete_id = ${athleteId}::uuid AND x.purpose = ${purpose}))
+      ORDER BY COALESCE(p.taken_on, p.created_at::date) DESC, p.created_at DESC, p.id DESC
+      LIMIT ${q.limit}::int`;
   }
 
   // ---- Varredura (photo-sweep.ts) ----

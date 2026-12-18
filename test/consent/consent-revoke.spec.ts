@@ -261,3 +261,51 @@ describe('HIST-ET-023: operação meal depois da revogação de health_diary', (
     expect((await send(id)).body.results[0]).toMatchObject({ result: 'applied' });
   });
 });
+
+// ---- HIST-ET-026: rotas 88, 89 e 90 com foto de álbum, e a 95 (apagar, @NoHealth) depois da revogação de (c) ----
+describe('HIST-ET-026: foto de álbum depois da revogação de album ou album_coach', () => {
+  it('com (c) e (d): 88 (sem arquivo) 400, 89 200, 90 passa da autorização, 93 200, 94 404; revogada: todas CONSENT_REQUIRED; a 95 continua apagando', async () => {
+    const { randomUUID } = await import('node:crypto');
+    const { signLink } = await import('../../src/platform/http/signed-link.js');
+    const s = await student();
+    const photoId = randomUUID();
+    await w.admin.query(
+      `INSERT INTO photos (id, tenant_id, athlete_id, purpose, angle, taken_on, storage_key, bytes, width, height, sha256, dek_wrapped, nonce, key_version, status)
+       VALUES ($1, $2, $3, 'album', 'front', '2026-11-04', $4, 1000, 100, 80, $5, $6, $7, 1, 'active')`,
+      [photoId, w.A.tenantId, s.id, `${w.A.tenantId}/photos/${photoId}.bin`, Buffer.alloc(32, 1), Buffer.alloc(60, 2), Buffer.alloc(12, 3)],
+    );
+    const content = () => {
+      const exp = Math.floor(Date.now() / 1000) + 300;
+      const sig = signLink(process.env.PHOTO_LINK_SECRET!, ['photo', photoId, w.A.tenantId, w.A.coachId], exp);
+      return api<any>(w.app, 'GET', `/v1/photos/${photoId}/content?exp=${exp}&u=${w.A.tenantId}.${w.A.coachId}&sig=${sig}`);
+    };
+    const calls = {
+      upload88: () => api<any>(w.app, 'POST', '/v1/athletes/me/photos', { token: s.token, body: { purpose: 'album', angle: 'front', takenOn: '2026-11-04' } }),
+      link89: () => api<any>(w.app, 'GET', `/v1/photos/${photoId}/link`, { token: w.coachToken }),
+      ownLink89: () => api<any>(w.app, 'GET', `/v1/photos/${photoId}/link`, { token: s.token }),
+      content90: content,
+      list93: () => api<any>(w.app, 'GET', `/v1/athletes/${s.id}/album`, { token: w.coachToken }),
+      compare94: () => api<any>(w.app, 'GET', `/v1/athletes/me/album/compare?a=${photoId}&b=${randomUUID()}`, { token: s.token }),
+    };
+    const code = (r: { status: number; body: any }) => [r.status, r.body?.error?.code];
+    await s.decide('album', 'granted');
+    await s.decide('album_coach', 'granted');
+    expect(code(await calls.upload88())).toEqual([400, 'VALIDATION_FAILED']); // sem arquivo, depois da autorização
+    expect((await calls.link89()).status).toBe(200);
+    expect((await calls.ownLink89()).status).toBe(200);
+    expect(code(await calls.content90())).toEqual([404, 'NOT_FOUND']); // o objeto não existe: a autorização passou
+    expect((await calls.list93()).status).toBe(200);
+    expect((await calls.compare94()).status).toBe(404);
+
+    await s.decide('album_coach', 'revoked');
+    for (const k of ['link89', 'content90', 'list93'] as const) expect(code(await calls[k]()), `${k} sem (d)`).toEqual([403, 'CONSENT_REQUIRED']);
+    expect((await calls.ownLink89()).status).toBe(200);
+    await s.decide('album_coach', 'granted');
+
+    await s.decide('album', 'revoked');
+    for (const k of Object.keys(calls) as Array<keyof typeof calls>) expect(code(await calls[k]()), `${k} sem (c)`).toEqual([403, 'CONSENT_REQUIRED']);
+    const del = await api<any>(w.app, 'DELETE', `/v1/athletes/me/album?ids=${photoId}`, { token: s.token });
+    expect([del.status, del.body]).toEqual([202, { deleted: 1 }]);
+    expect((await q('SELECT status FROM photos WHERE id = $1', [photoId]))[0].status).toBe('deleting');
+  });
+});

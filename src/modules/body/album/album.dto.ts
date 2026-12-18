@@ -17,7 +17,7 @@ export const ALBUM_DELETE_MAX_IDS = 100;
 export const albumAthleteParamSchema = z.object({ athleteId: z.string().min(1).max(64) }); // uuid ou "me" (só o aluno); outro texto vira 404
 /** Rota 93. */
 export const listAlbumQuerySchema = z.object({ cursor: cursorSchema.optional(), limit: pageLimitSchema });
-/** Rota 94. `a = b` ou ângulos diferentes: 422 COMPARE_INVALID (regra, etapa 2). */
+/** Rota 94. `a = b` ou ângulos diferentes: 422 COMPARE_INVALID (regra do serviço). */
 export const compareAlbumQuerySchema = z.object({ a: z.uuid(), b: z.uuid() });
 /** Rota 95. `ids` separados por vírgula, até 100. Ausente: o álbum inteiro. */
 export const deleteAlbumQuerySchema = z.object({

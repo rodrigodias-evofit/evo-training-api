@@ -27,7 +27,12 @@ export class PhotosController {
   @UseInterceptors(PhotoUploadRateInterceptor, PhotoFileInterceptor)
   upload(@CurrentActor() actor: Actor, @Body() body: unknown, @UploadedFile() file: { buffer?: Buffer } | undefined) {
     const f = uploadPhotoFieldsSchema.safeParse(body ?? {});
-    if (!f.success) throw new AppError('VALIDATION_FAILED', 400, f.error.issues.map((i) => ({ path: i.path.join('.'), code: i.code })));
+    if (!f.success) {
+      const issues = f.error.issues.map((i) => ({ path: i.path.join('.'), code: i.code }));
+      // Contrato da rota 88: angle e takenOn inválidos são regra da foto de álbum (422); o 400 fica para file e purpose (HIST-ET-026).
+      const albumOnly = issues.every((i) => i.path === 'angle' || i.path === 'takenOn');
+      throw new AppError('VALIDATION_FAILED', albumOnly ? 422 : 400, issues);
+    }
     return this.photos.store(actor, { file: file?.buffer, purpose: f.data.purpose, angle: f.data.angle, takenOn: f.data.takenOn });
   }
 
