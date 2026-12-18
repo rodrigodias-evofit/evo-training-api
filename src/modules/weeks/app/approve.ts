@@ -52,6 +52,7 @@ export class ApproveWeek {
     return this.db.transaction(async () => {
       const v = await this.guard.lockForChange(actor, versionId, { states: ['draft', 'in_review'], why: 'week.approve' }); // 404, WEEK_NOT_EDITABLE, WEEK_GENERATING
       const grant = await this.access.forAthlete(actor, v.athleteId, 'week.approve'); // concessão C1, sem dado de saúde
+      if (!(await this.repo.athleteIsActive(grant.athleteId))) throw new NotFoundError(); // aluno desativado: como a criação (create-week)
 
       // L-2, L-17, L-41: a lesão só é lida pelo AccessGate e só com `health` vigente. Sem ela, o treinador confirma na caixa.
       const healthOk = await this.health.healthOk(v.athleteId);
