@@ -263,6 +263,13 @@ export const routeCases: RouteCase[] = [
   // HIST-ET-023: refeições e fotos. O treinador vinculado do seed não tem (a) `health`: 403 CONSENT_REQUIRED; sem vínculo, 403. A rota 90 (link assinado) fica fora.
   { n: 84, contract: 'GET /v1/athletes/{athleteId}/meals', method: 'GET', build: (w) => ({ path: `/v1/athletes/${w.athleteId}/meals` }), expect: only(['athlete'], 200) },
   { n: 85, contract: 'GET /v1/athletes/{athleteId}/meals/summary', method: 'GET', build: (w) => ({ path: `/v1/athletes/${w.athleteId}/meals/summary?date=2027-01-04` }), expect: only(['athlete'], 200) },
+  // HIST-ET-024. Só o aluno passa pelo papel. Rota 86: com a chave `real_photo_ai` desligada (o padrão) o aluno recebe 403 FEATURE_DISABLED.
+  // Rota 87: o aluno da matriz não tem (b) `meal_ai`, então recebe 403 CONSENT_REQUIRED. O caminho com chave e autorizações está em test/nutrition/analysis.
+  { n: 86, contract: 'POST /v1/athletes/me/meals/{mealId}/analysis', method: 'POST', build: () => ({ path: `/v1/athletes/me/meals/${GHOST}/analysis`, headers: idem() }), expect: only(['athlete'], 403) },
+  {
+    n: 87, contract: 'POST /v1/athletes/me/meals/{mealId}/analysis/confirm', method: 'POST',
+    build: () => ({ path: `/v1/athletes/me/meals/${GHOST}/analysis/confirm`, body: { kcal: 465, proteinG: 38, carbsG: 52, fatG: 9 } }), expect: only(['athlete'], 403),
+  },
   { n: 88, contract: 'POST /v1/athletes/me/photos', method: 'POST', build: () => ({ path: '/v1/athletes/me/photos', body: { purpose: 'meal' } }), expect: only(['athlete'], 400) }, // sem arquivo
   { n: 89, contract: 'GET /v1/photos/{photoId}/link', method: 'GET', build: () => ({ path: `/v1/photos/${GHOST}/link` }), expect: only([...COACHES, 'athlete'], 404) },
   { n: 91, contract: 'DELETE /v1/photos/{photoId}', method: 'DELETE', build: () => ({ path: `/v1/photos/${GHOST}` }), expect: only(['athlete'], 404) },
@@ -294,7 +301,7 @@ export const pendingS4: string[] = [
 ];
 
 /**
- * Rotas autenticadas do sprint 5 (81 a 83, 86 e 87; HIST-ET-022 e 024; a HIST-ET-023 já tirou 84, 85, 88, 89 e 91) que só têm o contrato: os controladores respondem 501 até a etapa 2.
+ * Rotas autenticadas do sprint 5 (81 a 83; HIST-ET-022; a HIST-ET-023 já tirou 84, 85, 88, 89 e 91 e a HIST-ET-024 tirou 86 e 87) que só têm o contrato: os controladores respondem 501 até a etapa 2.
  * `as` é uma persona que passa pelo papel da rota; o spec exige o 501 com ela e reprova se a rota responder outra coisa sem sair desta lista.
  * Cada história tira as suas daqui e põe na matriz (routeCases). A rota 90 não entra: é pública (link assinado) e fica fora da matriz.
  */
@@ -302,12 +309,4 @@ export const pendingS5: Array<{ n: number; contract: string; method: string; pat
   { n: 81, contract: 'GET /v1/wods/{wodId}/pdf', method: 'GET', path: `/v1/wods/${GHOST}/pdf`, as: 'coach' },
   { n: 82, contract: 'POST /v1/wods/{wodId}/pdf', method: 'POST', path: `/v1/wods/${GHOST}/pdf`, as: 'coach', headers: { 'idempotency-key': '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f5082' } },
   { n: 83, contract: 'GET /v1/athletes/me/wods', method: 'GET', path: '/v1/athletes/me/wods', as: 'athlete' },
-  {
-    n: 86, contract: 'POST /v1/athletes/me/meals/{mealId}/analysis', method: 'POST', path: `/v1/athletes/me/meals/${GHOST}/analysis`, as: 'athlete',
-    headers: { 'idempotency-key': '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f5086' },
-  },
-  {
-    n: 87, contract: 'POST /v1/athletes/me/meals/{mealId}/analysis/confirm', method: 'POST', path: `/v1/athletes/me/meals/${GHOST}/analysis/confirm`, as: 'athlete',
-    body: { kcal: 465, proteinG: 38, carbsG: 52, fatG: 9 },
-  },
 ];

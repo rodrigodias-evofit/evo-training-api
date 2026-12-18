@@ -6,6 +6,7 @@ import { AiRequestController } from './api/ai-request.controller.js';
 import { AiUsageController } from './api/ai-usage.controller.js';
 import { AiBudgetService } from './app/ai-budget.service.js';
 import { AiRequestService } from './app/ai-request.service.js';
+import { AnalyzeMealUseCase } from './app/analyze-meal.js';
 import { WeekGenerationService } from './app/generate-week.service.js';
 import { AiRequestSubjectRegistry } from './app/subject-registry.js';
 import { AiRequestQuery, AiUsageQuery } from './app/usage.query.js';
@@ -21,7 +22,7 @@ export function createGateway(env: Env): AiGateway {
   if (env.AI_PROVIDER === 'openrouter') {
     return new OpenRouterGateway(
       {
-        nodeEnv: env.NODE_ENV, baseUrl: env.AI_BASE_URL, modelWeek: env.AI_MODEL_WEEK!,
+        nodeEnv: env.NODE_ENV, baseUrl: env.AI_BASE_URL, modelWeek: env.AI_MODEL_WEEK!, modelVision: env.AI_MODEL_VISION,
         priceInMicroPerMtok: env.AI_PRICE_IN_MICRO_PER_MTOK, priceOutMicroPerMtok: env.AI_PRICE_OUT_MICRO_PER_MTOK,
       },
       env.OPENROUTER_API_KEY!, // o esquema de ambiente já derrubou a partida sem chave
@@ -42,10 +43,11 @@ export function createGateway(env: Env): AiGateway {
     AiBudgetService,
     AiRequestService,
     WeekGenerationService,
+    AnalyzeMealUseCase,
     AiRequestSubjectRegistry,
     AiUsageQuery,
     AiRequestQuery,
   ],
-  exports: [AI_GATEWAY, AiRequestService, AiBudgetService, WeekGenerationService, AiRequestSubjectRegistry],
+  exports: [AI_GATEWAY, AiRequestService, AiBudgetService, WeekGenerationService, AnalyzeMealUseCase, AiRequestSubjectRegistry],
 })
 export class AiModule {}

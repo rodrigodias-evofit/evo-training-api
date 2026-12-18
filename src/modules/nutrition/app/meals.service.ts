@@ -4,16 +4,19 @@ import { Db } from '../../../platform/db/index.js';
 import { AppError } from '../../../platform/errors/index.js';
 import { decodeTimeCursor, encodeTimeCursor } from '../../../platform/http/index.js';
 import type { Actor } from '../../../platform/tenancy/index.js';
+import { AnalysisRepository } from '../infra/analysis.repository.js';
 import { MealRepository, type MealRow } from '../infra/meal.repository.js';
+import { toAnalysisDto, type MealAnalysisDto } from './analysis/analysis.mapper.js';
 
 export interface MealDto {
   id: string; eatenAt: string; kind: MealRow['kind']; description: string; kcal: number | null; proteinG: number | null; carbsG: number | null;
-  fatG: number | null; confirmed: boolean; source: 'manual' | 'ai'; photoId: string | null; rev: number; analysis: null;
+  fatG: number | null; confirmed: boolean; source: 'manual' | 'ai'; photoId: string | null; rev: number; analysis: MealAnalysisDto | null;
 }
 const num = (v: string | null): number | null => (v === null ? null : Number(v));
-export const toMealDto = (r: MealRow): MealDto => ({
+/** `analysis` (HIST-ET-024) só vem preenchido para o próprio aluno: quem chama passa a análise só quando a concessão é `self`. */
+export const toMealDto = (r: MealRow, analysis: MealAnalysisDto | null = null): MealDto => ({
   id: r.id, eatenAt: r.eaten_at.toISOString(), kind: r.kind, description: r.description, kcal: r.kcal, proteinG: num(r.protein_g), carbsG: num(r.carbs_g),
-  fatG: num(r.fat_g), confirmed: r.confirmed, source: r.source, photoId: r.photo_id, rev: r.client_rev, analysis: null, // `analysis` é da HIST-ET-024
+  fatG: num(r.fat_g), confirmed: r.confirmed, source: r.source, photoId: r.photo_id, rev: r.client_rev, analysis,
 });
 const round1 = (n: number): number => Math.round(n * 10) / 10;
 
@@ -27,6 +30,7 @@ export class MealsService {
     private readonly db: Db,
     private readonly gate: AccessGate,
     private readonly repo: MealRepository,
+    private readonly analyses: AnalysisRepository,
   ) {}
 
   list(actor: Actor, athleteIdParam: string, q: { from?: string; to?: string; mealId?: string; cursor?: string; limit: number }): Promise<{ items: MealDto[]; nextCursor: string | null }> {
@@ -37,7 +41,8 @@ export class MealsService {
       const rows = await this.repo.list(grant, { from: q.from, to: q.to, mealId: q.mealId, after, limit: q.limit });
       const page = rows.slice(0, q.limit);
       const last = page[page.length - 1];
-      return { items: page.map(toMealDto), nextCursor: rows.length > q.limit && last ? encodeTimeCursor(last.eaten_at, last.id) : null };
+      const items = await this.toDtos(grant, page);
+      return { items, nextCursor: rows.length > q.limit && last ? encodeTimeCursor(last.eaten_at, last.id) : null };
     });
   }
 
@@ -53,8 +58,18 @@ export class MealsService {
         totals: { kcal: sum((r) => r.kcal), proteinG: round1(sum((r) => num(r.protein_g))), carbsG: round1(sum((r) => num(r.carbs_g))), fatG: round1(sum((r) => num(r.fat_g))) },
         confirmedCount: confirmed.length,
         withoutValueCount: confirmed.filter((r) => r.kcal === null && r.protein_g === null && r.carbs_g === null && r.fat_g === null).length,
-        items: rows.map(toMealDto),
+        items: await this.toDtos(grant, rows),
       };
+    });
+  }
+
+  /** O treinador nunca recebe `analysis`: estimativa não confirmada não é dado do acompanhamento (HIST-ET-024). */
+  private async toDtos(grant: AccessGrant, rows: MealRow[]): Promise<MealDto[]> {
+    if (grant.kind !== 'self') return rows.map((r) => toMealDto(r));
+    const latest = await this.analyses.latestByMeals(grant, rows.map((r) => r.id));
+    return rows.map((r) => {
+      const a = latest.get(r.id);
+      return toMealDto(r, a ? toAnalysisDto(a) : null);
     });
   }
 

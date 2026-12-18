@@ -21,6 +21,7 @@ model Photo {
   deletedAt  DateTime? @map("deleted_at") @db.Timestamptz(3)
   athlete    User      @relation("PhotoAthlete", fields: [tenantId, athleteId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
   meals      Meal[]
+  analyses   MealAnalysis[] // HIST-ET-024
 
   @@unique([tenantId, id])
   @@index([athleteId, purpose, takenOn(sort: Desc)], map: "photos_athlete_purpose")

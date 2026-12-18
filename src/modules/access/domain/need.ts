@@ -6,6 +6,8 @@ export type AccessReason = 'athlete.list' | 'athlete.summary' | 'link.change' | 
   | 'athlete.profile' | 'athlete.marks' | 'injury.read' | 'injury.write' | 'generation.context' | 'week.read' | 'week.write'
   | 'week.validate' | 'week.approve'
   // HIST-ET-023: refeições e foto (link e conteúdo).
-  | 'meal.list' | 'meal.summary' | 'photo.link' | 'photo.content';
+  | 'meal.list' | 'meal.summary' | 'photo.link' | 'photo.content'
+  // HIST-ET-024: o trabalho `ai.meal` confere (b) e (f) antes e depois da chamada à IA.
+  | 'meal.analyze';
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;

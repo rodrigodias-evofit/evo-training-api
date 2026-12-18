@@ -13,3 +13,6 @@ export { AiRequestService, type SettleInput } from './app/ai-request.service.js'
 export { AiRequestSubjectRegistry } from './app/subject-registry.js';
 export { periodOf } from './domain/period.js';
 export { AiBudgetService } from './app/ai-budget.service.js';
+// HIST-ET-024: análise de refeição por foto.
+export { AnalyzeMealUseCase, type AnalyzeMealInput, type MealAnalysisResult } from './app/analyze-meal.js';
+export { MealEstimate, type MealAiRequest } from './contracts/meal.js';
