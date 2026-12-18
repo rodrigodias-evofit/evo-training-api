@@ -38,7 +38,7 @@ export class ProfileService {
   /** Rota 30. Só o treinador vinculado (o papel `coach` é exigido no controlador). Equipamento desconhecido: 422 e nada é gravado. */
   put(actor: Actor, athleteIdParam: string, input: PutProfileInput): Promise<ProfileDto> {
     return this.db.transaction(async () => {
-      const grant = await this.gate.forAthlete(actor, athleteIdParam, { link: true }, 'athlete.profile');
+      const grant = await this.gate.forAthlete(actor, athleteIdParam, { link: true, write: true }, 'athlete.profile');
       const known = new Set(await this.repo.knownEquipment(input.equipment));
       if (input.equipment.some((c) => !known.has(c))) throw new AppError('VALIDATION_FAILED', 422);
       await this.repo.upsert(grant.athleteId, input, actor.userId);
@@ -50,7 +50,7 @@ export class ProfileService {
   /** Rota 36. Só o próprio aluno. Cria a linha de ficha, com os campos nulos, se ela não existir. */
   setShowOnBoard(actor: Actor, showOnBoard: boolean): Promise<void> {
     return this.db.transaction(async () => {
-      const grant = await this.gate.forAthlete(actor, 'me', { link: true }, 'athlete.profile');
+      const grant = await this.gate.forAthlete(actor, 'me', { link: true, write: true }, 'athlete.profile');
       await this.repo.setShowOnBoard(grant.athleteId, showOnBoard);
     });
   }

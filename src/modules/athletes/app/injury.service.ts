@@ -108,7 +108,7 @@ export class InjuryService {
 
   /** Escrita exige a autorização `health` vigente: o treinador pelo gate, o aluno por `assertOwnConsent`. O administrador nunca chega aqui. */
   private async writeGrant(actor: Actor, athleteIdParam: string): Promise<AccessGrant> {
-    const grant = await this.gate.forAthlete(actor, athleteIdParam, { link: true, consent: ['health'] }, 'injury.write');
+    const grant = await this.gate.forAthlete(actor, athleteIdParam, { link: true, consent: ['health'], write: true }, 'injury.write');
     if (grant.kind === 'self') await this.gate.assertOwnConsent(actor, 'health');
     return grant;
   }

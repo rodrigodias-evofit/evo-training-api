@@ -47,7 +47,7 @@ export class MarksService {
   /** Rota 32. `now` entra por parâmetro: os testes passam um valor fixo. */
   put(actor: Actor, athleteIdParam: string, exerciseId: string, input: PutMarkInput, now: Date = new Date()): Promise<MarkDto> {
     return this.db.transaction(async () => {
-      const grant = await this.gate.forAthlete(actor, athleteIdParam, { link: true }, 'athlete.marks');
+      const grant = await this.gate.forAthlete(actor, athleteIdParam, { link: true, write: true }, 'athlete.marks');
       const [exercise] = await this.catalog.byIds([exerciseId], { includeArchived: true });
       const reason = !exercise ? 'not_found' : exercise.archived ? 'archived' : exercise.kind !== 'strength' ? 'not_strength' : null;
       if (reason || !exercise) throw new AppError('MARK_EXERCISE_INVALID', 422, [{ reason }]);

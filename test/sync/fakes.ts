@@ -4,12 +4,26 @@ import type { Actor } from '../../src/platform/tenancy/index.js';
 
 export const ACTOR: Actor = { userId: '0192f3a0-0000-7000-8000-000000000001', sessionId: '0192f3a0-0000-7000-8000-000000000002', roles: { admin: false, coach: false, athlete: true } };
 
-/** Banco falso: registra quantas transações abriu, quais terminaram em desfazer e deixa o teste ver se uma transação estava aberta durante `apply`. */
+/**
+ * Banco falso: registra quantas transações abriu, quais terminaram em desfazer e deixa o teste ver se uma transação estava aberta durante `apply`.
+ * `client().$queryRaw` responde só à trava da linha do aluno (`holdActiveUser`): uma linha com `userStatus = 'active'`, nenhuma nos outros casos.
+ */
 export class FakeDb {
   opened = 0;
   committed = 0;
   rolledBack = 0;
   open = false;
+  userStatus: 'active' | 'erasing' | 'erased' = 'active';
+  /** Travas pedidas: se a transação estava aberta e o SQL usado. */
+  readonly locks: Array<{ inTx: boolean; sql: string }> = [];
+  client() {
+    return {
+      $queryRaw: async (strings: TemplateStringsArray): Promise<Array<{ one: number }>> => {
+        this.locks.push({ inTx: this.open, sql: strings.join('?') });
+        return this.userStatus === 'active' ? [{ one: 1 }] : [];
+      },
+    };
+  }
   async transaction<T>(fn: () => Promise<T>): Promise<T> {
     this.opened += 1;
     this.open = true;
