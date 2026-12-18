@@ -3177,7 +3177,7 @@ const doc = {
           syncRejectionCodes,
           'PARENT_MISSING (retry): o registro pai não existe, foi apagado, é de outro aluno ou a versão da semana não vale. ' +
             'VALIDATION (give_up): dado fora do formato, seq repetido, fim antes do início ou exercício ou item que não pertence. ' +
-            'PERMISSION (give_up): o aluno não pode gravar isto. ' +
+            'PERMISSION (give_up): o aluno não pode gravar isto, ou a conta dele está em apagamento (nada foi gravado). ' +
             'CONSENT_REQUIRED (retry_after_consent): falta a autorização do aluno na versão vigente do texto; nada foi gravado. ' +
             'DUPLICATE_RESULT (give_up): já existe um registro ativo igual naquela posição; o aparelho decide por entidade se guarda ou descarta o valor local. ' +
             'ID_CONFLICT (retry_with_new_id): o id pertence a outro registro. ' +
@@ -3584,7 +3584,7 @@ const doc = {
         createdAt: dateTime,
         expiresAt: desc(nullable(dateTime), 'Só em ready (e depois): 48 horas depois de ficar pronta.'),
         bytes: desc(nullable({ type: 'integer', minimum: 0 }), 'Tamanho do arquivo, só depois de pronta.'),
-        failureCode: desc(nullable({ type: 'string', maxLength: 40 }), 'Só em failed: EXPORT_TOO_LARGE (passou de 300 MB), ACCOUNT_ERASING (o apagamento da conta começou), STUCK (o preparo parou três vezes) ou o nome da etapa que falhou.'),
+        failureCode: desc(nullable({ type: 'string', maxLength: 40 }), 'Só em failed: EXPORT_TOO_LARGE (passou de 300 MB), ACCOUNT_ERASING (o apagamento da conta começou), EXPORT_FAILED (erro inesperado no preparo; o aluno pode pedir de novo na hora), STUCK (o preparo parou três vezes) ou o nome da etapa que falhou.'),
       }),
       ExportsResponse: obj(['items'], { items: desc({ type: 'array', maxItems: 10, items: ref('ExportDto') }, 'As 10 últimas, da mais nova para a mais antiga.') }),
       PasswordRequest: strictObj(['password'], { password: desc({ type: 'string', maxLength: 128 }, 'A senha atual do usuário.') }),
