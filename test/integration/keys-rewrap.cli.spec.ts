@@ -7,7 +7,6 @@ import { commands } from '../../src/cli/commands.js';
 import { rewrapKeys } from '../../src/cli/keys-rewrap.js';
 import { ENV } from '../../src/platform/config/config.module.js';
 import { open, seal, type KeyRing } from '../../src/platform/crypto/index.js';
-import { Db, GateService } from '../../src/platform/db/index.js';
 import { createTestApp } from '../support/app.js';
 import { connect, createTestDatabase, type TestDatabase } from '../support/db.js';
 import { seedFull, type TeamSeed } from '../support/seed-full.js';
@@ -66,7 +65,7 @@ describe('keys:rewrap', () => {
     const pa = await insertPhoto(A, plain, ring1);
     const pb = await insertPhoto(B, plain, ring1);
     const ea = await insertExport(A, plain, ring1);
-    const r = await rewrapKeys(app.get(Db), app.get(GateService), ring2);
+    const r = await rewrapKeys(app, ring2);
     expect(r).toEqual({ photos: 2, exports: 1, failed: 0, version: 2 });
     const only2: KeyRing = { current: 2, keys: new Map([[2, k2]]) };
     for (const [table, x] of [['photos', pa], ['photos', pb], ['export_requests', ea]] as const) {
@@ -76,7 +75,7 @@ describe('keys:rewrap', () => {
       expect(open({ ciphertext: x.ciphertext, nonce: row.nonce, dekWrapped: row.dek_wrapped, keyVersion: row.key_version }, x.id, only2).equals(plain)).toBe(true);
     }
     // Segunda rodada: nada a fazer.
-    expect(await rewrapKeys(app.get(Db), app.get(GateService), ring2)).toEqual({ photos: 0, exports: 0, failed: 0, version: 2 });
+    expect(await rewrapKeys(app, ring2)).toEqual({ photos: 0, exports: 0, failed: 0, version: 2 });
   });
 
   it('o comando está na lista; chave gravada numa versão fora do anel conta como falha, sai com 1 e fica como está; as outras seguem', async () => {

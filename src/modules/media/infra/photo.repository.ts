@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { WrappedKeyRow } from '../../../platform/crypto/index.js';
 import { Db } from '../../../platform/db/index.js';
 import type { PhotoPurpose } from '../domain/photo-policy.js';
 
@@ -164,5 +165,19 @@ export class PhotoRepository {
       WHERE p.purpose = 'meal' AND p.status = 'active' AND p.created_at < now() - interval '7 days'
         AND NOT EXISTS (SELECT 1 FROM meals m WHERE m.photo_id = p.id)
       ORDER BY p.created_at LIMIT 500`).map((x) => x.id);
+  }
+
+  /** Rotação da chave mestra: fotos da equipe com versão diferente da atual, em ordem de id, depois de `after`. Só id, DEK e versão. */
+  oldKeys(current: number, after: string, limit: number): Promise<WrappedKeyRow[]> {
+    return this.db.client().$queryRaw<WrappedKeyRow[]>`
+      SELECT id, dek_wrapped, key_version::int AS key_version FROM photos
+      WHERE key_version <> ${current}::smallint AND id > ${after}::uuid ORDER BY id LIMIT ${limit}`;
+  }
+
+  /** Troca a DEK embrulhada e a versão só se a linha ainda tem as lidas. Devolve 1 ou 0. */
+  replaceKey(id: string, oldVersion: number, oldDek: Buffer, dek: Buffer, version: number): Promise<number> {
+    return this.db.client().$executeRaw`
+      UPDATE photos SET dek_wrapped = ${dek}, key_version = ${version}::smallint
+      WHERE id = ${id}::uuid AND key_version = ${oldVersion}::smallint AND dek_wrapped = ${oldDek}`;
   }
 }

@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { open, seal, sha256, type KeyRing } from '../../../platform/crypto/index.js';
+import { open, rewrapBatch, seal, sha256, type KeyBatch, type KeyRing } from '../../../platform/crypto/index.js';
 import { Db } from '../../../platform/db/index.js';
 import { AppError, ConsentRequiredError, NotFoundError } from '../../../platform/errors/index.js';
 import { EXPORT_CONTEXT, type ExportContextPort } from '../../../platform/ports/index.js';
@@ -246,5 +246,17 @@ export class PhotoService {
       throw e;
     }
     return open({ ciphertext, nonce: photo.nonce, dekWrapped: photo.dekWrapped, keyVersion: photo.keyVersion }, photo.id, this.ring);
+  }
+
+  /**
+   * Rotação da chave mestra (comando keys:rewrap): um lote de fotos da equipe do contexto, numa transação curta.
+   * Só a DEK embrulhada e a versão mudam; o arquivo cifrado no armazenamento não é lido.
+   */
+  rewrapKeys(ring: KeyRing, after: string, limit: number): Promise<KeyBatch> {
+    return this.db.transaction(async () =>
+      rewrapBatch(await this.repo.oldKeys(ring.current, after, limit), ring, (r, n) =>
+        this.repo.replaceKey(r.id, r.oldVersion, r.oldDek, n.dekWrapped, n.keyVersion),
+      ),
+    );
   }
 }

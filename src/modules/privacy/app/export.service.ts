@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Clock } from '../../../platform/clock/index.js';
 import { ENV, type Env } from '../../../platform/config/index.js';
-import { open, type KeyRing } from '../../../platform/crypto/index.js';
+import { open, rewrapBatch, type KeyBatch, type KeyRing } from '../../../platform/crypto/index.js';
 import { Db } from '../../../platform/db/index.js';
 import { AppError, NotFoundError } from '../../../platform/errors/index.js';
 import { BossService } from '../../../platform/queue/index.js';
@@ -92,5 +92,14 @@ export class ExportService {
       bytes: r.bytes === null ? null : Number(r.bytes),
       failureCode: r.failure_code,
     };
+  }
+
+  /** Rotação da chave mestra (comando keys:rewrap): um lote de exportações da equipe do contexto, numa transação curta. O ZIP não é lido. */
+  rewrapKeys(ring: KeyRing, after: string, limit: number): Promise<KeyBatch> {
+    return this.db.transaction(async () =>
+      rewrapBatch(await this.repo.oldKeys(ring.current, after, limit), ring, (r, n) =>
+        this.repo.replaceKey(r.id, r.oldVersion, r.oldDek, n.dekWrapped, n.keyVersion),
+      ),
+    );
   }
 }
