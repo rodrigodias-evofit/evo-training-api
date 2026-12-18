@@ -1,5 +1,29 @@
 # Versões
 
+## v0.5.0 | 17/12/2026 | Sprint 4, PDF da semana e treino sem internet
+
+**Entrou**
+- PDF da semana: a aprovação pede o PDF, a fila chama o serviço de PDF com assinatura, e a API guarda o arquivo e o entrega ao treinador e ao aluno (rotas 59 e 60). Erro passageiro tenta de novo até 3 vezes.
+- O PDF nunca leva lesão nem as notas dos itens.
+- Treino do aluno: envio em lote (rota 64), pacote sem internet com ETag (rota 63), sessões (rotas 65 e 66) e fila de alertas de dor (rotas 67 e 68).
+- Alerta de dor só é gravado com a autorização de saúde em vigor. Sem ela, o aparelho guarda o registro e espera.
+- `scripts/verificar --rollback` confere a volta para a v0.4.0 com contagem e soma por tabela.
+
+**Testes:** 2739 testes, na verificação completa do GitHub. Também passou o ciclo completo de ponta a ponta (HIST-ET-020), com API, banco, serviço de PDF, web e aplicativo reais.
+
+**Medidas (MacBook Air M1 com 8 GB, tudo na mesma máquina; não valem como medida de produção)**
+- Proposta da IA falsa até a semana pronta: 1432 ms (limite 90 s).
+- Aprovação até o PDF real pronto: 1956 ms (limite 30 s).
+- Leitura da semana: p95 de 26 ms (limite 500 ms). Envio de série: p95 de 19 ms (limite 800 ms).
+- Aplicativo sem internet: abrir "Hoje" em 32 ms; salvar uma série em até 18 ms.
+
+**Sem teste ou com limite conhecido**
+- Provedor de IA real e armazenamento S3 real.
+- O limite de 30 lotes por minuto vale por instância. Com várias instâncias, o limite real se multiplica.
+- Antes de subir o trabalhador em produção, rode `node scripts/migrate-pgboss.mjs`.
+
+**Como voltar:** `node scripts/migrate-down.mjs v0.4.0 --confirm-data-loss` apaga PDFs, sessões, séries e alertas de dor. Depois, coloque a imagem da v0.4.0.
+
 ## v0.4.0 | 17/12/2026 | Sprint 3, semana do aluno, IA, revisão e aprovação
 
 **Entrou**
