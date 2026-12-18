@@ -109,6 +109,6 @@ describe('formato único de erro', () => {
     const r = await fetch(`${up.base}/_teste/eco`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'x'.repeat(1_100_000) }) });
     expect(r.status).toBe(413);
     const { error } = (await r.json()) as { error: { code: string } };
-    expect(error.code).toBeDefined();
+    expect(error.code).toBe('VALIDATION_FAILED'); // 413 entra no formato único como VALIDATION_FAILED (AllExceptionsFilter)
   });
 });

@@ -75,8 +75,9 @@ describe('isolamento por equipe (RLS)', () => {
     } catch (e) {
       err = e;
     }
-    expect(err).toBeDefined();
-    expect(errText(err)).toMatch(/42501|row-level security/);
+    // SQLSTATE 42501 (insufficient_privilege) com o texto da política: a recusa vem da RLS, não de outro erro.
+    expect(errText(err)).toContain('42501');
+    expect(errText(err)).toContain('new row violates row-level security policy');
     const n = await admin.query('SELECT count(*)::int AS n FROM probe.items WHERE label = $1', ['invasor']);
     expect(n.rows[0].n).toBe(0);
   });
@@ -103,8 +104,9 @@ describe('isolamento por equipe (RLS)', () => {
     } catch (e) {
       err = e;
     }
-    expect(err).toBeDefined();
-    expect(errText(err)).toMatch(/42501|permission denied/);
+    // SQLSTATE 42501 (insufficient_privilege): o papel app não tem TRUNCATE.
+    expect(errText(err)).toContain('42501');
+    expect(errText(err)).toContain('permission denied');
     const n = await admin.query('SELECT count(*)::int AS n FROM probe.items');
     expect(n.rows[0].n).toBe(10);
   });
