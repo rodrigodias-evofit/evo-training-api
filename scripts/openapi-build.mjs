@@ -34,6 +34,8 @@ const invalid = { 400: errorResponse('VALIDATION_FAILED (corpo ou parâmetro inv
 const noContent = { 204: { description: 'sem corpo' } };
 const bearer = [{ bearerAuth: [] }];
 const admin = { 'x-roles': ['admin'] }; // rota só de administrador (@Roles('admin')); src/contract.routes.spec.ts confere
+/** Qualquer usuário logado (`@Roles(...ALL_ROLES)`). Toda rota com token declara os papéis: src/deny-by-default.spec.ts. */
+const anyRole = { 'x-roles': ['admin', 'coach', 'athlete'] };
 const forbidden = { 403: errorResponse('FORBIDDEN (o papel do usuário não pode usar esta rota)') };
 const notFound = (what) => ({ 404: errorResponse(`NOT_FOUND (${what} inexistente ou de outra equipe)`) });
 const idempotencyKey = {
@@ -374,6 +376,7 @@ const doc = {
         operationId: 'logout',
         summary: 'Encerrar a sessão atual',
         security: bearer,
+        ...anyRole,
         responses: { ...noContent, ...authed, ...common },
       },
     },
@@ -382,6 +385,7 @@ const doc = {
         operationId: 'getMe',
         summary: 'Dados do usuário autenticado e termos pendentes',
         security: bearer,
+        ...anyRole,
         responses: { 200: { description: 'ok', content: json(ref('MeResponse')) }, ...authed, ...common },
       },
       // HIST-ET-027, rota 8. Mora no módulo privacy (privacy/api/me.controller.ts).
@@ -394,6 +398,7 @@ const doc = {
           'O e-mail é gravado em minúsculas e é único: e-mail de outro usuário, da mesma equipe ou de outra, responde 409. Ao trocar o e-mail, as outras sessões do usuário deixam de valer e a atual continua. ' +
           'birthDate só vale para aluno e recusa menor de 18 anos sem gravar nada. Objetivo, nível, equipamento e marcas são da ficha e só o treinador os corrige (L-19). A rota não grava auditoria.',
         security: bearer,
+        ...anyRole,
         requestBody: { required: true, content: json(ref('UpdateMeRequest')) },
         responses: {
           200: { description: 'ok', content: json(ref('MeResponse')) },
@@ -411,6 +416,7 @@ const doc = {
         operationId: 'changePassword',
         summary: 'Trocar a senha (revoga as outras sessões)',
         security: bearer,
+        ...anyRole,
         requestBody: { required: true, content: json(ref('ChangePasswordRequest')) },
         responses: {
           ...noContent,
@@ -426,12 +432,14 @@ const doc = {
         operationId: 'listMySessions',
         summary: 'Aparelhos com sessão aberta',
         security: bearer,
+        ...anyRole,
         responses: { 200: { description: 'ok', content: json({ type: 'array', items: ref('SessionItem') }) }, ...authed, ...common },
       },
       delete: {
         operationId: 'revokeOtherSessions',
         summary: 'Encerrar todas as sessões, menos a atual',
         security: bearer,
+        ...anyRole,
         responses: { ...noContent, ...authed, ...common },
       },
     },
@@ -440,6 +448,7 @@ const doc = {
         operationId: 'revokeSession',
         summary: 'Encerrar uma sessão do próprio usuário',
         security: bearer,
+        ...anyRole,
         parameters: [{ name: 'sessionId', in: 'path', required: true, schema: uuid }],
         responses: {
           ...noContent,
@@ -455,6 +464,7 @@ const doc = {
         operationId: 'getMyTerms',
         summary: 'Versão vigente dos termos e o aceite do usuário',
         security: bearer,
+        ...anyRole,
         responses: { 200: { description: 'ok', content: json(ref('TermsResponse')) }, ...authed, ...common },
       },
     },
@@ -463,6 +473,7 @@ const doc = {
         operationId: 'acceptTerms',
         summary: 'Aceitar a versão vigente de um documento',
         security: bearer,
+        ...anyRole,
         requestBody: { required: true, content: json(ref('TermsAcceptanceRequest')) },
         responses: {
           ...noContent,
@@ -533,6 +544,7 @@ const doc = {
         operationId: 'getTeam',
         summary: 'Nome, cor e fuso da equipe do usuário autenticado',
         security: bearer,
+        ...anyRole,
         responses: { 200: { description: 'ok', content: json(ref('TeamResponse')) }, ...authed, ...common },
       },
       patch: {
@@ -691,6 +703,7 @@ const doc = {
         operationId: 'getAthlete',
         summary: 'Resumo do aluno (o AccessGate decide o acesso)',
         security: bearer,
+        ...anyRole,
         parameters: [{ name: 'athleteId', in: 'path', required: true, description: 'UUID do aluno, ou "me" para o próprio aluno. Outro texto devolve 404.', schema: { type: 'string', minLength: 1, maxLength: 64 } }],
         responses: {
           200: { description: 'ok', content: json(ref('AthleteSummary')) },
@@ -766,6 +779,7 @@ const doc = {
         operationId: 'getAthleteProfile',
         summary: 'Ficha do aluno e equipamento (aluno, treinador vinculado ou administrador)',
         security: bearer,
+        ...anyRole,
         parameters: [athleteRefParam],
         responses: {
           200: { description: 'ok; aluno sem ficha recebe campos nulos, complete false e bodyweightOnly true', content: json(ref('AthleteProfile')) },
@@ -901,6 +915,7 @@ const doc = {
         operationId: 'getConsentTexts',
         summary: 'Texto vigente das seis autorizações',
         security: bearer,
+        ...anyRole,
         responses: { 200: { description: 'ok; um texto por tipo, na ordem fixa dos tipos', content: json(ref('ConsentTextsResponse')) }, ...authed, ...common },
       },
     },
@@ -934,6 +949,7 @@ const doc = {
         operationId: 'getFeatures',
         summary: 'Chaves gerais (iguais para todas as equipes)',
         security: bearer,
+        ...anyRole,
         responses: { 200: { description: 'ok', content: json(ref('FeaturesResponse')) }, ...authed, ...common },
       },
     },
@@ -943,6 +959,7 @@ const doc = {
         operationId: 'getCatalogMeta',
         summary: 'Equipamentos, padrões, formatos, intenções e tabelas de conversão (igual para todos os papéis)',
         security: bearer,
+        ...anyRole,
         responses: { 200: { description: 'ok', content: json(ref('CatalogMeta')) }, ...authed, ...common },
       },
     },
@@ -951,6 +968,7 @@ const doc = {
         operationId: 'listExercises',
         summary: 'Exercícios da plataforma e da equipe, por nome sem acento e id',
         security: bearer,
+        ...anyRole,
         parameters: [
           queryParam('q', { type: 'string', minLength: 1, maxLength: 80 }, 'Parte do nome, sem diferenciar acento nem caixa.'),
           queryParam('pattern', lookupCode, 'Código do padrão de movimento.'),
@@ -989,6 +1007,7 @@ const doc = {
         operationId: 'getExercise',
         summary: 'Exercício com os substitutos por equipamento ausente',
         security: bearer,
+        ...anyRole,
         parameters: [pathExerciseId],
         responses: {
           200: { description: 'ok', content: json(ref('ExerciseDetail')) },

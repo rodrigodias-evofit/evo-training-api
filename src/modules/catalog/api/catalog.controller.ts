@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
-import { CurrentActor, NoHealth, Roles } from '../../../platform/http/index.js';
+import { CurrentActor, NoHealth, Roles, ALL_ROLES } from '../../../platform/http/index.js';
 import type { Actor } from '../../../platform/tenancy/index.js';
 import { CatalogMetaService } from '../app/catalog-meta.js';
 import { CatalogService } from '../app/catalog.service.js';
@@ -16,18 +16,21 @@ export class CatalogController {
     private readonly meta: CatalogMetaService,
   ) {}
 
+  @Roles(...ALL_ROLES)
   @Get('meta')
   @HttpCode(200)
   getMeta() {
     return this.meta.get();
   }
 
+  @Roles(...ALL_ROLES)
   @Get('exercises')
   @HttpCode(200)
   list(@CurrentActor() actor: Actor, @Query() query: ExercisesQueryDto) {
     return this.catalog.list(actor, query);
   }
 
+  @Roles(...ALL_ROLES)
   @Get('exercises/:id')
   @HttpCode(200)
   detail(@CurrentActor() actor: Actor, @Param() params: ExerciseIdParamDto) {

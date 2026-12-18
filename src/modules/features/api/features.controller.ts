@@ -1,5 +1,5 @@
 import { Controller, Get, HttpCode } from '@nestjs/common';
-import { NoHealth } from '../../../platform/http/index.js';
+import { NoHealth, ALL_ROLES, Roles } from '../../../platform/http/index.js';
 import { FeaturesService } from '../app/features.service.js';
 
 /** Rota 104, qualquer usuário logado. */
@@ -8,6 +8,7 @@ import { FeaturesService } from '../app/features.service.js';
 export class FeaturesController {
   constructor(private readonly features: FeaturesService) {}
 
+  @Roles(...ALL_ROLES)
   @Get()
   @HttpCode(200)
   all() {

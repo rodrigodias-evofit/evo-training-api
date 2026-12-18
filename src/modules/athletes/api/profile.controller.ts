@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Put } from '@nestjs/common';
-import { CurrentActor, Roles, NoHealth } from '../../../platform/http/index.js';
+import { CurrentActor, Roles, NoHealth, ALL_ROLES } from '../../../platform/http/index.js';
 import type { Actor } from '../../../platform/tenancy/index.js';
 import { ProfileService } from '../app/profile.service.js';
 import { AthleteRefDto, PutProfileDto } from './dto/athlete-profile.dto.js';
@@ -10,6 +10,7 @@ import { AthleteRefDto, PutProfileDto } from './dto/athlete-profile.dto.js';
 export class ProfileController {
   constructor(private readonly profile: ProfileService) {}
 
+  @Roles(...ALL_ROLES)
   @Get(':athleteId/profile')
   @HttpCode(200)
   get(@CurrentActor() actor: Actor, @Param() params: AthleteRefDto) {
