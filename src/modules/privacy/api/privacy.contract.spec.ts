@@ -13,10 +13,10 @@ import {
 const VF = ['VALIDATION_FAILED'];
 const IDEM_422 = ['VALIDATION_FAILED', 'IDEMPOTENCY_KEY_REUSED'];
 const PASSWORD_429 = ['RATE_LIMITED'];
-/** `x-roles` ausente: describeRoutes compara com undefined. */
-const ANY_ROLE = undefined as unknown as string[];
+/** Qualquer papel: toda rota com token declara os papéis (src/deny-by-default.spec.ts). */
+const ANY_ROLE = ['admin', 'coach', 'athlete'];
 const expected: ExpectedRoute[] = [
-  // Rota 8: qualquer papel, por isso o contrato não leva x-roles.
+  // Rota 8: qualquer papel (`@Roles(...ALL_ROLES)`).
   {
     n: 8, key: 'patch /v1/me', roles: ANY_ROLE, success: 200, details: [], idempotency: 'none',
     errors: { 400: VF, 401: AUTH, 409: ['EMAIL_IN_USE'], 422: ['PASSWORD_INVALID', 'AGE_UNDER_18', 'VALIDATION_FAILED'], 429: PASSWORD_429 },

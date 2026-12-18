@@ -1,7 +1,7 @@
 import { Body, Controller, HttpCode, Inject, Patch } from '@nestjs/common';
 import { Db } from '../../../platform/db/index.js';
 import { AppError } from '../../../platform/errors/index.js';
-import { CurrentActor, NoHealth } from '../../../platform/http/index.js';
+import { CurrentActor, NoHealth, ALL_ROLES, Roles } from '../../../platform/http/index.js';
 import { ACCOUNT_LIFECYCLE, type AccountLifecycle } from '../../../platform/ports/index.js';
 import type { Actor } from '../../../platform/tenancy/index.js';
 import { PasswordThrottle } from '../app/password-throttle.js';
@@ -23,6 +23,7 @@ export class PrivacyMeController {
     @Inject(ACCOUNT_LIFECYCLE) private readonly lifecycle: AccountLifecycle,
   ) {}
 
+  @Roles(...ALL_ROLES)
   @Patch()
   @HttpCode(200)
   async update(@CurrentActor() actor: Actor, @Body() body: UpdateMeDto) {

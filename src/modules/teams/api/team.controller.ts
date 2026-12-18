@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Patch } from '@nestjs/common';
-import { Roles, NoHealth } from '../../../platform/http/index.js';
+import { Roles, NoHealth, ALL_ROLES } from '../../../platform/http/index.js';
 import { TeamsService } from '../app/teams.service.js';
 import { UpdateTeamDto } from './dto/team.dto.js';
 
@@ -9,6 +9,7 @@ import { UpdateTeamDto } from './dto/team.dto.js';
 export class TeamController {
   constructor(private readonly teams: TeamsService) {}
 
+  @Roles(...ALL_ROLES)
   @Get()
   @HttpCode(200)
   get() {

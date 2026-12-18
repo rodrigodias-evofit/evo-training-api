@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
-import { CurrentActor, NoHealth, Roles } from '../../../platform/http/index.js';
+import { CurrentActor, NoHealth, Roles, ALL_ROLES } from '../../../platform/http/index.js';
 import type { Actor } from '../../../platform/tenancy/index.js';
 import { AccessService } from '../app/access.service.js';
 import { DecideConsentDto } from './dto/consent.dto.js';
@@ -10,6 +10,7 @@ import { DecideConsentDto } from './dto/consent.dto.js';
 export class ConsentController {
   constructor(private readonly access: AccessService) {}
 
+  @Roles(...ALL_ROLES)
   @Get('consents/texts')
   @HttpCode(200)
   texts() {

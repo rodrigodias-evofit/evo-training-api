@@ -180,6 +180,11 @@
             "bearerAuth": []
           }
         ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
+        ],
         "responses": {
           "204": {
             "description": "sem corpo"
@@ -233,6 +238,11 @@
           {
             "bearerAuth": []
           }
+        ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
         ],
         "responses": {
           "200": {
@@ -293,6 +303,11 @@
           {
             "bearerAuth": []
           }
+        ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
         ],
         "requestBody": {
           "required": true,
@@ -395,6 +410,11 @@
             "bearerAuth": []
           }
         ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -479,6 +499,11 @@
             "bearerAuth": []
           }
         ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
+        ],
         "responses": {
           "200": {
             "description": "ok",
@@ -541,6 +566,11 @@
             "bearerAuth": []
           }
         ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
+        ],
         "responses": {
           "204": {
             "description": "sem corpo"
@@ -594,6 +624,11 @@
           {
             "bearerAuth": []
           }
+        ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
         ],
         "parameters": [
           {
@@ -680,6 +715,11 @@
             "bearerAuth": []
           }
         ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
+        ],
         "responses": {
           "200": {
             "description": "ok",
@@ -740,6 +780,11 @@
           {
             "bearerAuth": []
           }
+        ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
         ],
         "requestBody": {
           "required": true,
@@ -1138,6 +1183,11 @@
           {
             "bearerAuth": []
           }
+        ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
         ],
         "responses": {
           "200": {
@@ -2357,6 +2407,11 @@
             "bearerAuth": []
           }
         ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
+        ],
         "parameters": [
           {
             "name": "athleteId",
@@ -2823,6 +2878,11 @@
           {
             "bearerAuth": []
           }
+        ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
         ],
         "parameters": [
           {
@@ -3855,6 +3915,11 @@
             "bearerAuth": []
           }
         ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
+        ],
         "responses": {
           "200": {
             "description": "ok; um texto por tipo, na ordem fixa dos tipos",
@@ -4113,6 +4178,11 @@
             "bearerAuth": []
           }
         ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
+        ],
         "responses": {
           "200": {
             "description": "ok",
@@ -4174,6 +4244,11 @@
             "bearerAuth": []
           }
         ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
+        ],
         "responses": {
           "200": {
             "description": "ok",
@@ -4234,6 +4309,11 @@
           {
             "bearerAuth": []
           }
+        ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
         ],
         "parameters": [
           {
@@ -4511,6 +4591,11 @@
           {
             "bearerAuth": []
           }
+        ],
+        "x-roles": [
+          "admin",
+          "coach",
+          "athlete"
         ],
         "parameters": [
           {
