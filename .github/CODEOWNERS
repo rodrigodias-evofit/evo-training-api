@@ -1,0 +1,13 @@
+# Dono atual de todo o repositório. Com a proteção do ramo main ligada, toda mudança passa pela revisão do dono.
+* @rodrigodias-evofit
+
+# Caminhos que mudam o CI, a revisão e o comportamento de agentes de IA. Ficam listados à parte para que
+# uma regra nova, mais específica, não tire o dono destes caminhos sem querer.
+/.github/ @rodrigodias-evofit
+/AGENTS.md @rodrigodias-evofit
+/CLAUDE.md @rodrigodias-evofit
+/.claude/ @rodrigodias-evofit
+/.vscode/ @rodrigodias-evofit
+/.cursor/ @rodrigodias-evofit
+/.mcp.json @rodrigodias-evofit
+/.devcontainer/ @rodrigodias-evofit

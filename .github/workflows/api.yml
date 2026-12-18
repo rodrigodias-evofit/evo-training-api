@@ -14,7 +14,8 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        image: postgres:18
+        # Tag de patch e digest: o mesmo banco em toda execução. Atualize os dois juntos.
+        image: postgres:18.7@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1
         env:
           POSTGRES_PASSWORD: ci_postgres
           POSTGRES_DB: evo_dev
@@ -49,5 +50,5 @@ jobs:
       - run: yarn vitest run src scripts --maxWorkers=2
       - run: yarn vitest run test/ --maxWorkers=2
       - run: node scripts/migrate-diff-check.mjs
-      - run: yarn npm audit --severity critical
+      - run: yarn npm audit --severity high
       - run: node scripts/migrate-down.mjs --rehearse

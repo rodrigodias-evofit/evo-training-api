@@ -1,0 +1,31 @@
+# Atualizações de dependência: uma vez por semana, poucos pedidos abertos de cada vez.
+# `cooldown` espera 3 dias depois da publicação, como o npmMinimalAgeGate do .yarnrc.yml (1 dia) com folga.
+version: 2
+updates:
+  - package-ecosystem: npm # o Dependabot usa este nome também para Yarn
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Sao_Paulo
+    open-pull-requests-limit: 3
+    cooldown:
+      default-days: 3
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Sao_Paulo
+    open-pull-requests-limit: 2
+    cooldown:
+      default-days: 3
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Sao_Paulo
+    open-pull-requests-limit: 2
+    cooldown:
+      default-days: 3
