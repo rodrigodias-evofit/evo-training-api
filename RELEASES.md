@@ -1,5 +1,23 @@
 # Versões
 
+## v0.7.0 | 18/12/2026 | Sprint 6, evolução, direitos do titular e fechamento
+
+**Entrou**
+- Peso e medidas (HIST-ET-025): o aluno registra e vê o gráfico e a diferença. O treinador vê só com as autorizações (a) e (f).
+- Álbum de evolução (HIST-ET-026): fotos de frente, lado e costas, cifradas e sem EXIF, com comparação de duas datas. Apagar tira a foto na hora. A estimativa de gordura responde sempre "recurso desligado".
+- Direitos do titular (HIST-ET-027): exportar os dados (JSON e fotos em um arquivo, link de 48 h com senha), apagar a conta com senha (autorizações e auditoria ficam só com identificador), histórico de quem abriu dados de saúde e fotos, aviso de privacidade e `docs/incidente.md`.
+- Fechamento (HIST-ET-028): CSV da auditoria (`audit.export`), ciclo completo com duas equipes, teste com as seis autorizações revogadas, carga TP-15, `docs/rollback.md` e `scripts/reapply-erasures.mjs`, lista de acessibilidade honesta.
+- Apagar a conta tira também a resposta guardada de outro usuário que citava o aluno (por exemplo, o convite).
+
+**Testes:** 1248 testes rápidos e 2470 com banco. Carga: leitura p95 86 ms, escrita p95 239 ms, 0 erro 5xx, 0 dado cruzado. Também passou o teste real do sprint 6, duas vezes seguidas, com API, banco, serviço de PDF, web e aplicativo reais: medidas com (a) e (f), álbum cifrado e sem EXIF, gordura desligada, exportação com senha, apagamento da conta com o banco e o disco conferidos, histórico de acessos, uso de IA e CSV da auditoria, e registros sem dado pessoal.
+
+**Sem teste ou com limite conhecido**
+- Provedor de IA real, armazenamento S3 real e a imagem Docker. Lista completa em `docs/release-v0.7.0.md`, seção "Não feito".
+- O limite por IP vale por instância.
+- A API exige `PRIVACY_CONTACT_EMAIL`, além de `PHOTO_MASTER_KEY` e `PHOTO_LINK_SECRET`.
+
+**Como voltar:** `node scripts/migrate-down.mjs v0.6.0 --confirm-data-loss` apaga medidas, pedidos de exportação e de apagamento. Depois, coloque a imagem da v0.6.0. Depois de restaurar uma cópia antiga, siga `docs/rollback.md` para reaplicar os apagamentos.
+
 ## v0.6.0 | 18/12/2026 | Sprint 5, turmas, WOD, refeições e análise por IA
 
 **Entrou**
