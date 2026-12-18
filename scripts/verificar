@@ -24,7 +24,7 @@ case "$mode" in
     run yarn npm audit --severity critical
     ../.squad/verificar-nomes.sh . | tail -1 | grep -q LIMPO
     ;;
-  --rollback) run node scripts/migrate-down.mjs --rehearse ;;
+  --rollback) node scripts/rollback-check.mjs --prev ;;   # alvo = penúltima chave de release-map.json (sem prev-tag.mjs); o script usa heavy só no migrate
   *) echo "uso: verificar --fast|--full|--rollback"; exit 2 ;;
 esac
 echo "verificar $mode: ok"
