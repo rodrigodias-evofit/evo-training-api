@@ -1,0 +1,28 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(**/.env)",
+      "Read(**/.env.local)",
+      "Read(**/.env.*.local)",
+      "Read(**/.env.production)",
+      "Read(**/.env.development)",
+      "Read(**/.env.test)",
+      "Read(**/.dev/secrets.env)",
+      "Read(//Volumes/Dados/Projetos/Evo-Training/.env)",
+      "Edit(**/.env)",
+      "Edit(**/.dev/secrets.env)",
+      "Bash(* .env)",
+      "Bash(* .env *)",
+      "Bash(*/.env)",
+      "Bash(*/.env *)",
+      "Bash(*secrets.env*)",
+      "Bash(*OPENROUTER_API_KEY*)",
+      "Bash(printenv*)",
+      "Bash(env)",
+      "Bash(env |*)",
+      "Bash(export -p*)",
+      "Bash(set)",
+      "Bash(set |*)"
+    ]
+  }
+}
