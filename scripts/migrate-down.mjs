@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // Desce migrações. Uso:
-//   node scripts/migrate-down.mjs <tag> [--confirm-data-loss]
+//   node scripts/migrate-down.mjs <tag> --target-db <banco> [--confirm-data-loss]
 //   node scripts/migrate-down.mjs --rehearse
 // Opções de teste: --migrations-dir <pasta> --map <arquivo release-map.json>
+// Antes de conectar, o script mostra o host e o banco de MIGRATION_DATABASE_URL. `--target-db` precisa ser igual ao banco da URL.
+// Fora de localhost e 127.0.0.1, a descida exige também EVO_DOWN_APPROVED_BY_OWNER=1 (aprovação do dono, docs/rollback.md, seção 8).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -14,6 +16,8 @@ import { dropDatabase } from './lib/drop-db.mjs';
 const root = new URL('..', import.meta.url).pathname;
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
+const VALUE_OPTS = ['--migrations-dir', '--map', '--target-db'];
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 const flag = (name) => args.includes(name);
 const migrationsDir = resolve(opt('--migrations-dir') ?? join(root, 'prisma', 'migrations'));
 const mapFile = resolve(opt('--map') ?? join(root, 'scripts', 'release-map.json'));
@@ -22,6 +26,23 @@ const MARK = '-- evo:destroys-data';
 const stampOf = (name) => name.split('_')[0];
 const fail = (msg) => { console.error(msg); process.exit(1); };
 
+/** Host, porta e banco da URL, sem usuário nem senha. */
+function describeTarget(url) {
+  const u = new URL(url);
+  return { host: u.hostname, port: u.port || '5432', db: decodeURIComponent(u.pathname.replace(/^\//, '')) };
+}
+
+/** Confere o alvo antes de conectar. Devolve a mensagem de recusa, ou null quando pode seguir. */
+function refuseTarget(target, targetDb, env) {
+  if (!target.db) return 'a URL não tem nome de banco. Pare.';
+  if (!targetDb) return `falta --target-db: repita o nome do banco que vai descer (--target-db ${target.db}).`;
+  if (targetDb !== target.db) return `--target-db ${targetDb} é diferente do banco da URL (${target.db}). Pare.`;
+  if (!LOCAL_HOSTS.has(target.host) && env.EVO_DOWN_APPROVED_BY_OWNER !== '1') {
+    return `o host ${target.host} não é local: a descida precisa da aprovação do dono por escrito e de EVO_DOWN_APPROVED_BY_OWNER=1.`;
+  }
+  return null;
+}
+
 function listMigrations() {
   return readdirSync(migrationsDir, { withFileTypes: true })
     .filter((d) => d.isDirectory())
@@ -29,16 +50,25 @@ function listMigrations() {
     .sort();
 }
 
-async function down(tag, confirm) {
+async function down(tag, confirm, targetDb) {
   const map = JSON.parse(readFileSync(mapFile, 'utf8'));
-  let target;
-  if (tag === 'v0.0.0') target = '';
-  else if (map[tag] !== undefined) target = map[tag];
+  let stamp;
+  if (tag === 'v0.0.0') stamp = '';
+  else if (map[tag] !== undefined) stamp = map[tag];
   else fail(`etiqueta desconhecida: ${tag}`);
 
   loadEnv();
   const url = process.env.MIGRATION_DATABASE_URL;
   if (!url) fail('MIGRATION_DATABASE_URL ausente: rode scripts/dev-up.sh');
+  let target;
+  try {
+    target = describeTarget(url);
+  } catch {
+    fail('MIGRATION_DATABASE_URL não é uma URL válida. Pare.');
+  }
+  console.log(`alvo: host ${target.host}:${target.port}, banco ${target.db}`);
+  const refusal = refuseTarget(target, targetDb, process.env);
+  if (refusal) fail(refusal);
   const client = new pg.Client({ connectionString: url });
   await client.connect();
   try {
@@ -46,7 +76,7 @@ async function down(tag, confirm) {
       (await client.query('SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL'))
         .rows.map((r) => r.migration_name),
     );
-    const toDown = listMigrations().filter((m) => stampOf(m) > target).reverse();
+    const toDown = listMigrations().filter((m) => stampOf(m) > stamp).reverse();
     // confere tudo antes de aplicar qualquer coisa
     const plan = [];
     for (const m of toDown) {
@@ -115,7 +145,7 @@ async function rehearse() {
       await c.query("INSERT INTO probe.items VALUES (1,'a'),(2,'b'),(3,'c')");
       return { before, s0: await sum(c) };
     });
-    const r = spawnSync(process.execPath, [join(root, 'scripts', 'migrate-down.mjs'), 'v0.0.0', '--confirm-data-loss'], {
+    const r = spawnSync(process.execPath, [join(root, 'scripts', 'migrate-down.mjs'), 'v0.0.0', '--confirm-data-loss', '--target-db', name], {
       cwd: root, env: { ...process.env, MIGRATION_DATABASE_URL: url }, encoding: 'utf8',
     });
     check(r.status === 0, `a descida falhou: ${r.stderr}`);
@@ -142,7 +172,7 @@ async function rehearse() {
 
 if (flag('--rehearse')) await rehearse();
 else {
-  const tag = args.find((a) => !a.startsWith('--') && a !== opt('--migrations-dir') && a !== opt('--map'));
-  if (!tag) fail('uso: migrate-down.mjs <tag> [--confirm-data-loss] | --rehearse');
-  await down(tag, flag('--confirm-data-loss'));
+  const tag = args.find((a, i) => !a.startsWith('--') && !VALUE_OPTS.includes(args[i - 1]));
+  if (!tag) fail('uso: migrate-down.mjs <tag> --target-db <banco> [--confirm-data-loss] | --rehearse');
+  await down(tag, flag('--confirm-data-loss'), opt('--target-db'));
 }

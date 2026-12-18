@@ -13,7 +13,7 @@ let td: TestDatabase;
 let c: pg.Client;
 
 const down = (...args: string[]) =>
-  spawnSync(process.execPath, [script, ...args], { cwd: root, encoding: 'utf8', env: { ...process.env, MIGRATION_DATABASE_URL: td.adminUrl } });
+  spawnSync(process.execPath, [script, ...args, '--target-db', td.name], { cwd: root, encoding: 'utf8', env: { ...process.env, MIGRATION_DATABASE_URL: td.adminUrl } });
 const funcs = async () =>
   (await c.query("SELECT proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' ORDER BY 1")).rows.map((r) => r.proname as string);
 const sonda = async () =>

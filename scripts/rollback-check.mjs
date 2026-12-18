@@ -135,7 +135,8 @@ function prismaDeploy(url) {
 }
 
 function migrateDown(url, tag, confirm) {
-  const args = [join(root, 'scripts', 'migrate-down.mjs'), tag, ...(confirm ? ['--confirm-data-loss'] : [])];
+  const db = decodeURIComponent(new URL(url).pathname.slice(1)); // banco descartável deste ensaio: o script exige o nome repetido
+  const args = [join(root, 'scripts', 'migrate-down.mjs'), tag, '--target-db', db, ...(confirm ? ['--confirm-data-loss'] : [])];
   return spawnSync(process.execPath, args, { cwd: root, env: { ...process.env, MIGRATION_DATABASE_URL: url }, encoding: 'utf8' });
 }
 

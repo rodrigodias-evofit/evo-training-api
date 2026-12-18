@@ -1,5 +1,5 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -30,5 +30,57 @@ describe('scan-secrets', () => {
     const d = mkdtempSync(join(tmpdir(), 'sec-'));
     writeFileSync(join(d, 'x.ts'), 'export const a = 1;\n');
     expect(scan(d).status).toBe(0);
+  });
+});
+
+// Auditoria final: o modo --history varre `git log -p --all` e sai só com tipo, commit e arquivo, nunca o valor.
+describe('scan-secrets --history', () => {
+  const git = (d, ...a) => execFileSync('git', ['-c', 'user.name=Teste', '-c', 'user.email=teste@exemplo.test', '-c', 'commit.gpgsign=false', ...a], { cwd: d, encoding: 'utf8' });
+  const history = (cwd) => spawnSync(process.execPath, [script, '--history'], { cwd, encoding: 'utf8' });
+
+  it('acha o segredo que entrou e saiu do histórico; a árvore atual passa', () => {
+    const d = mkdtempSync(join(tmpdir(), 'sec-hist-'));
+    try {
+      git(d, 'init', '-q');
+      const fake = ['gh', 'p_', 'c'.repeat(36)].join(''); // montado em partes: não é segredo real
+      writeFileSync(join(d, 'deploy.ts'), `const t = '${fake}';\n`);
+      git(d, 'add', '.');
+      git(d, 'commit', '-q', '-m', 'um');
+      const sha = git(d, 'rev-parse', 'HEAD').trim().slice(0, 12);
+      writeFileSync(join(d, 'deploy.ts'), 'const t = process.env.T;\n');
+      git(d, 'commit', '-q', '-am', 'dois');
+      expect(scan(d).status).toBe(0);
+      const r = history(d);
+      expect(r.status).toBe(1);
+      expect(r.stderr.trim()).toBe(`github_token ${sha} deploy.ts`);
+      expect(r.stdout + r.stderr).not.toContain('cccc');
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
+  });
+
+  it('histórico limpo passa; pasta sem git sai com 2', () => {
+    const d = mkdtempSync(join(tmpdir(), 'sec-hist-'));
+    try {
+      git(d, 'init', '-q');
+      writeFileSync(join(d, 'a.ts'), 'export const a = 1;\n');
+      git(d, 'add', '.');
+      git(d, 'commit', '-q', '-m', 'um');
+      const ok = history(d);
+      expect([ok.status, ok.stdout.trim()]).toEqual([0, 'scan-secrets --history: ok']);
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
+    const semGit = mkdtempSync(join(tmpdir(), 'sec-nogit-'));
+    try {
+      expect(history(semGit).status).toBe(2);
+    } finally {
+      rmSync(semGit, { recursive: true, force: true });
+    }
+  });
+
+  it('--self-test passa', () => {
+    const r = spawnSync(process.execPath, [script, '--self-test'], { encoding: 'utf8' });
+    expect([r.status, r.stdout.trim()]).toEqual([0, 'scan-secrets --self-test: ok']);
   });
 });

@@ -9,7 +9,9 @@
 // O livro guarda só `id`, `tenant_id`, `user_id` e `completed_at` dos pedidos `done` (nenhum nome, e-mail, `cleanup` nem texto livre).
 // Um backup mais antigo que o pedido perde a linha de `deletion_requests`; por isso o livro fica fora do banco.
 //
-// Conexão: REAPPLY_DATABASE_URL, ou DATABASE_URL (papel `app`, como a API), ou a do `.dev/secrets.env`.
+// Conexão: só REAPPLY_DATABASE_URL (papel `app`). Sem ela, a do `.dev/secrets.env` (banco local de desenvolvimento).
+// DATABASE_URL do ambiente NUNCA é usada: num servidor ela aponta para o banco vivo, e este script precisa de alvo explícito.
+// Antes de qualquer leitura ou escrita, o script mostra o host e o banco (sem usuário nem senha).
 // O papel `app` lê cada equipe dentro de uma transação com `app.tenant_id` (a RLS vale); `evo_ops` não lê tabelas de equipe (L-120).
 // As equipes vêm de `gate_active_tenants()`: pedido de equipe suspensa não entra no livro.
 // Em produção, só com a aprovação do dono (docs/rollback.md, seção 8).
@@ -113,8 +115,15 @@ export async function applyLedger(c, ledger, { confirm = false, boss = null, req
   return out;
 }
 
-function databaseUrl() {
-  return process.env.REAPPLY_DATABASE_URL ?? process.env.DATABASE_URL ?? buildUrls().DATABASE_URL;
+/** URL de conexão: REAPPLY_DATABASE_URL ou o padrão local de desenvolvimento. Nunca DATABASE_URL. */
+export function databaseUrl(env = process.env, devDefault = () => buildUrls().DATABASE_URL) {
+  return env.REAPPLY_DATABASE_URL || devDefault();
+}
+
+/** `host:porta/banco`, sem usuário nem senha. */
+export function describeTarget(url) {
+  const u = new URL(url);
+  return `host ${u.hostname}:${u.port || '5432'}, banco ${decodeURIComponent(u.pathname.replace(/^\//, ''))}`;
 }
 
 async function main(argv) {
@@ -132,9 +141,18 @@ async function main(argv) {
   }
   const url = databaseUrl();
   if (!url) {
-    console.error('sem conexão: defina REAPPLY_DATABASE_URL ou DATABASE_URL (papel app)');
+    console.error('sem conexão: defina REAPPLY_DATABASE_URL (papel app). DATABASE_URL não é usada.');
     return 1;
   }
+  let target;
+  try {
+    target = describeTarget(url);
+  } catch {
+    console.error('REAPPLY_DATABASE_URL não é uma URL válida');
+    return 1;
+  }
+  const mode = exportTo ? 'exportar o livro (só lê)' : confirm ? 'reaplicar (--confirm, escreve)' : 'conferir (modo seco, não escreve)';
+  console.log(`alvo: ${target}; modo: ${mode}`);
   const c = new pg.Client({ connectionString: url });
   await c.connect();
   let boss = null;

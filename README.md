@@ -38,6 +38,7 @@ As variáveis da API estão em `.env.example` (só os nomes).
 scripts/verificar --fast       # instala, lint, generate, tsc, limites, RLS, segredos, testes unitários
 scripts/verificar --full       # --fast + testes de integração + diferença do esquema + audit + nomes
 scripts/verificar --rollback   # ensaio: desce a 0001, sobe de novo, compara a sonda
-node scripts/migrate-down.mjs <tag> [--confirm-data-loss]
+node scripts/migrate-down.mjs <tag> --target-db <banco> [--confirm-data-loss]
 ```
+`migrate-down.mjs` mostra o host e o banco de `MIGRATION_DATABASE_URL` antes de agir. `--target-db` precisa ser igual ao banco da URL. Fora de `localhost` e `127.0.0.1`, a descida exige também `EVO_DOWN_APPROVED_BY_OWNER=1`, depois da aprovação do dono por escrito (`docs/rollback.md`, seção 8).
 Não rode `scripts/verificar` dentro de `heavy`: ele já usa a fila em cada passo pesado.

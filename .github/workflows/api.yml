@@ -45,6 +45,7 @@ jobs:
       - run: node scripts/check-boundaries.mjs
       - run: node scripts/check-rls.mjs
       - run: node scripts/scan-secrets.mjs
+      - run: node scripts/scan-secrets.mjs --history   # no GitHub o checkout é raso: só o último commit
       - run: yarn vitest run src scripts --maxWorkers=2
       - run: yarn vitest run test/ --maxWorkers=2
       - run: node scripts/migrate-diff-check.mjs
