@@ -33,12 +33,15 @@ Pergunte: o dado estava cifrado (foto e exportação estão)? Quem recebeu pode 
 ## 4. Prazos de comunicação
 - Comunicar a Autoridade Nacional de Proteção de Dados (ANPD) e os titulares afetados em até 3 dias úteis do conhecimento do incidente, quando houver risco ou dano relevante. Conferir o prazo e o formulário vigentes no site da ANPD e no Diário Oficial da União antes de enviar, porque a regra pode mudar.
 - Avisar os clientes controladores (as equipes de treino) o mais cedo possível, antes do prazo da ANPD.
+- Canal oficial: a comunicação à ANPD é enviada pelo peticionamento eletrônico do SUPER.BR, com o formulário de comunicação de incidente de segurança vigente. Guarde o número do protocolo no registro (seção 6). Antes do primeiro incidente, o encarregado precisa ter o cadastro de usuário externo ativo no SUPER.BR.
+- Comunicação complementar: quando a primeira comunicação sai sem todas as informações, as que faltam vão numa comunicação complementar, pelo mesmo canal e no mesmo processo. A Resolução CD/ANPD nº 15/2024 dá 20 dias úteis, contados da comunicação inicial. Conferir o prazo vigente da comunicação complementar antes de enviar, como no prazo principal.
 
 ## 5. O que dizer
 A comunicação à ANPD e aos titulares informa: a descrição do incidente e dos dados envolvidos; os titulares afetados; as medidas técnicas e de segurança usadas; os riscos; os motivos de eventual demora; as medidas adotadas para reverter ou mitigar; o contato do encarregado. Use linguagem simples, sem culpa e sem termo técnico desnecessário.
 
 ## 6. Registro
 Mantenha o registro do incidente por 5 anos, com: data e hora, quem relatou, descrição, dados e titulares afetados, medidas tomadas, comunicações enviadas (data, destinatário), causa raiz e ações para evitar repetição.
+Onde fica o registro: numa pasta ou num sistema de acesso restrito, a definir pelo dono antes de usar em produção. Só o encarregado e o plantão técnico acessam. O registro não fica no repositório de código nem no servidor da aplicação, e é guardado por pelo menos 5 anos, mesmo quando a ANPD não for comunicada.
 Modelo de registro:
 - Identificador:
 - Data e hora do conhecimento:
