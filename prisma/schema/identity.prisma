@@ -48,6 +48,8 @@ model User {
   // HIST-ET-023: foto e refeição do aluno.
   photos              Photo[]            @relation("PhotoAthlete")
   meals               Meal[]             @relation("MealAthlete")
+  // HIST-ET-025: medidas corporais do aluno.
+  measurements        BodyMeasurement[]  @relation("MeasurementAthlete")
 
   @@unique([tenantId, id], map: "users_tenant_id_id_uq")
   @@index([tenantId, status], map: "users_tenant_status_idx")

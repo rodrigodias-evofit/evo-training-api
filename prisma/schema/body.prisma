@@ -1,0 +1,23 @@
+// HIST-ET-025. Medida corporal do aluno (dado de saúde, L-3). O id vem do aparelho pela operação `measurement` da sincronização.
+// As faixas (CHECK) ficam só no SQL: o Prisma não declara CHECK. Apagar remove a linha; `deletedAt` fica sem uso.
+model BodyMeasurement {
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  clientRev  Int       @default(1) @map("client_rev")
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz(3)
+  receivedAt DateTime  @default(now()) @map("received_at") @db.Timestamptz(3)
+  athleteId  String    @map("athlete_id") @db.Uuid
+  measuredOn DateTime  @map("measured_on") @db.Date
+  weightKg   Decimal   @map("weight_kg") @db.Decimal(5, 1)
+  waistCm    Decimal?  @map("waist_cm") @db.Decimal(4, 1)
+  hipCm      Decimal?  @map("hip_cm") @db.Decimal(4, 1)
+  chestCm    Decimal?  @map("chest_cm") @db.Decimal(4, 1)
+  armCm      Decimal?  @map("arm_cm") @db.Decimal(4, 1)
+  thighCm    Decimal?  @map("thigh_cm") @db.Decimal(4, 1)
+  athlete    User      @relation("MeasurementAthlete", fields: [tenantId, athleteId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenantId, id])
+  @@index([athleteId, measuredOn(sort: Desc)], map: "body_measurements_athlete_date")
+  @@map("body_measurements")
+}

@@ -261,3 +261,24 @@ describe('HIST-ET-023: operação meal depois da revogação de health_diary', (
     expect((await send(id)).body.results[0]).toMatchObject({ result: 'applied' });
   });
 });
+
+// ---- HIST-ET-025: a operação `measurement` da sincronização (rota 64 é @NoHealth; quem decide é o tratador) ----
+describe('HIST-ET-025: operação measurement depois da revogação de health_diary', () => {
+  it('com (f): applied; revogada: rejected CONSENT_REQUIRED e nada gravado; apagar continua; concedida de novo: applied', async () => {
+    const { randomUUID } = await import('node:crypto');
+    const data = { measuredOn: '2026-11-08', weightKg: 78.9, waistCm: 82, hipCm: null, chestCm: null, armCm: null, thighCm: null };
+    const send = (id: string, over: Record<string, unknown> = {}) =>
+      api<any>(w.app, 'POST', '/v1/sync/batch', { token: w.athleteToken, body: { ops: [{ seq: 1, entity: 'measurement', id, rev: 1, deleted: false, data, ...over }] } });
+    await w.decide('health_diary', 'granted');
+    const kept = randomUUID();
+    expect((await send(kept)).body.results[0]).toMatchObject({ result: 'applied' });
+    await w.decide('health_diary', 'revoked');
+    const id = randomUUID();
+    expect((await send(id)).body.results[0]).toMatchObject({ result: 'rejected', code: 'CONSENT_REQUIRED' });
+    expect(await q('SELECT 1 FROM body_measurements WHERE id = $1', [id])).toHaveLength(0);
+    expect((await send(kept, { rev: 2, deleted: true, data: {} })).body.results[0]).toMatchObject({ result: 'applied', serverRev: 2 });
+    expect(await q('SELECT 1 FROM body_measurements WHERE id = $1', [kept])).toHaveLength(0);
+    await w.decide('health_diary', 'granted');
+    expect((await send(id)).body.results[0]).toMatchObject({ result: 'applied' });
+  });
+});

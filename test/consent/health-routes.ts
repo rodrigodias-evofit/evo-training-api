@@ -35,16 +35,17 @@ export const healthRoutes: Record<string /* 'GET /v1/...' */, (w: ConsentWorld) 
   }),
   'POST /v1/athletes/me/meals/:mealId/analysis/confirm': (w) => ({
     method: 'POST', path: `/v1/athletes/me/meals/${w.A.ids.mealId}/analysis/confirm`, as: 'athlete', body: { kcal: 465, proteinG: 38, carbsG: 52, fatG: 9 },
-  }),
+  }),  // HIST-ET-025: medidas (92), lidas pelo treinador vinculado com (a) e (f). A operação `measurement` da sincronização (rota 64, @NoHealth) é conferida
+  // à parte em consent-revoke.spec.ts, porque quem decide é o tratador.
+  'GET /v1/athletes/:athleteId/measurements': (w) => ({ method: 'GET', path: `/v1/athletes/${w.athleteId}/measurements` }),
 };
 
 /**
  * Rotas de saúde que ainda respondem 501 (o corpo vem com a história dona). O teste exige o 501 e reprova quando a rota deixa de ser 501 sem
- * entrar em `healthRoutes`. Lista curta: as histórias 018, 023, 024, 025 e 026 a esvaziam.
+ * entrar em `healthRoutes`. Lista curta: as histórias 018, 023, 024, 025 e 026 a esvaziam (a 025 tirou a rota 92).
  */
 export const pendingHealthRoutes: Record<string, (w: ConsentWorld) => RequestSpec> = {
-  // Contrato do sprint 6. HIST-ET-025: medidas (92), lidas pelo treinador vinculado. HIST-ET-026: álbum (93) pelo treinador e comparação (94) só pelo aluno.
-  'GET /v1/athletes/:athleteId/measurements': (w) => ({ method: 'GET', path: `/v1/athletes/${w.athleteId}/measurements` }),
+  // Contrato do sprint 6. HIST-ET-026: álbum (93) pelo treinador e comparação (94) só pelo aluno.
   'GET /v1/athletes/:athleteId/album': (w) => ({ method: 'GET', path: `/v1/athletes/${w.athleteId}/album` }),
   'GET /v1/athletes/me/album/compare': () => ({
     method: 'GET', path: `/v1/athletes/me/album/compare?a=${randomUUID()}&b=${randomUUID()}`, as: 'athlete',

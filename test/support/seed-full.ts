@@ -312,3 +312,15 @@ async function seedMealAnalyses(c: pg.Client, t: TeamSeed): Promise<void> {
   t.ids.mealAnalysisId = a.rows[0].id;
 }
 seedSteps.push(seedMealAnalyses);
+
+// ---- HIST-ET-025 ----
+/** Uma medida corporal por equipe (fixture de isolamento). Peso e cintura diferentes entre as equipes. */
+async function seedMeasurements(c: pg.Client, t: TeamSeed): Promise<void> {
+  const a = t.name.endsWith('A');
+  const r = await c.query(
+    `INSERT INTO body_measurements (tenant_id, athlete_id, measured_on, weight_kg, waist_cm) VALUES ($1, $2, '2027-01-04', $3, $4) RETURNING id`,
+    [t.tenantId, t.athleteId, a ? 80.0 : 70.0, a ? 85.0 : 75.0],
+  );
+  t.ids.measurementId = r.rows[0].id;
+}
+seedSteps.push(seedMeasurements);
