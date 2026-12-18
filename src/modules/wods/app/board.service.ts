@@ -5,6 +5,7 @@ import type { Actor } from '../../../platform/tenancy/index.js';
 import { BoardOptInReader } from '../domain/athlete-ports.js';
 import { groupRows } from '../domain/board-order.js';
 import type { BoardDto } from '../domain/wod.types.js';
+import { CohortRepository } from '../infra/cohort.repository.js';
 import { ResultRepository, type ResultRow } from '../infra/result.repository.js';
 import { WodRepository } from '../infra/wod.repository.js';
 
@@ -15,12 +16,13 @@ export class BoardService {
     private readonly wods: WodRepository,
     private readonly results: ResultRepository,
     private readonly optIn: BoardOptInReader,
+    private readonly cohorts: CohortRepository,
   ) {}
 
   /**
-   * Treinador: todas as linhas do WOD, com nome, em qualquer estado.
-   * Aluno: só o WOD publicado e visível a ele; vê a própria linha e a de quem ativou "aparecer no quadro". As outras linhas
-   * saem antes de qualquer contagem ou nome, e a posição numera só as linhas que ele vê.
+   * Treinador: o WOD em qualquer estado; vê as linhas de quem ativou "aparecer no quadro" e as dos alunos com vínculo ativo com ele.
+   * Aluno: só o WOD publicado e visível a ele; vê a própria linha e a de quem ativou "aparecer no quadro".
+   * Nos dois casos, as outras linhas saem antes de qualquer contagem ou nome, e a posição numera só as linhas que a pessoa vê.
    */
   get(actor: Actor, wodId: string): Promise<BoardDto> {
     return this.db.transaction(async () => {
@@ -28,7 +30,7 @@ export class BoardService {
       const wod = asCoach ? await this.wods.byId(wodId) : await this.wods.publishedVisibleTo(actor.userId, wodId);
       if (!wod) throw new NotFoundError();
       const all = await this.results.forWod(wodId);
-      const shown = asCoach ? all : await this.visibleToAthlete(actor.userId, all);
+      const shown = await this.visible(actor.userId, asCoach, all);
       const rows = shown.map((r) => ({
         r,
         scale: r.scale,
@@ -60,9 +62,12 @@ export class BoardService {
     });
   }
 
-  private async visibleToAthlete(me: string, rows: ResultRow[]): Promise<ResultRow[]> {
+  /** Linhas que `me` vê: a própria, as de quem ativou o quadro e, para o treinador, as dos alunos com vínculo ativo com ele. */
+  private async visible(me: string, asCoach: boolean, rows: ResultRow[]): Promise<ResultRow[]> {
     const others = [...new Set(rows.map((r) => r.athlete_id).filter((id) => id !== me))];
-    const allowed = others.length > 0 ? await this.optIn.optedIn(others) : new Set<string>();
-    return rows.filter((r) => r.athlete_id === me || allowed.has(r.athlete_id));
+    if (others.length === 0) return rows.filter((r) => r.athlete_id === me);
+    const opted = await this.optIn.optedIn(others);
+    const linked = asCoach ? await this.cohorts.linkedTo(others, me) : new Set<string>();
+    return rows.filter((r) => r.athlete_id === me || opted.has(r.athlete_id) || linked.has(r.athlete_id));
   }
 }
