@@ -42,7 +42,7 @@ async function addUser(c, tenantId, { id, email, name, isAdmin = false, isCoach 
     [id, tenantId, email, name, isAdmin, isCoach, isAthlete, isAthlete ? '1990-01-01' : null],
   );
   for (const kind of ['terms', 'privacy']) {
-    await c.query('INSERT INTO terms_acceptances (tenant_id, user_id, doc_kind, version) VALUES ($1, $2, $3, 1)', [tenantId, id, kind]);
+    await c.query('INSERT INTO terms_acceptances (tenant_id, user_id, doc_kind, version) VALUES ($1, $2, $3, (SELECT max(version) FROM consent_texts WHERE kind = $3))', [tenantId, id, kind]);
   }
 }
 
@@ -176,7 +176,7 @@ export async function seedTp15(url, log = () => undefined) {
           `INSERT INTO users (id, tenant_id, email, name, password_hash, is_admin, is_coach, is_athlete, birth_date) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
           [id, tenantId, email, name, hash, roles.admin ?? false, roles.coach ?? false, roles.athlete ?? false, roles.athlete ? '1990-01-01' : null],
         );
-        await c.query(`INSERT INTO terms_acceptances (tenant_id, user_id, doc_kind, version) VALUES ($1, $2, 'terms', 1), ($1, $2, 'privacy', 1)`, [tenantId, id]);
+        await c.query(`INSERT INTO terms_acceptances (tenant_id, user_id, doc_kind, version) VALUES ($1, $2, 'terms', (SELECT max(version) FROM consent_texts WHERE kind = 'terms')), ($1, $2, 'privacy', (SELECT max(version) FROM consent_texts WHERE kind = 'privacy'))`, [tenantId, id]);
       };
       await user(adminId, `admin${n}@exemplo.test`, `Administrador Exemplo ${n}`, { admin: true });
       await user(coachId, `treinador${n}@exemplo.test`, `Treinador Exemplo ${n}`, { coach: true });
@@ -197,7 +197,7 @@ export async function seedTp15(url, log = () => undefined) {
         await user(id, `aluno${m}@exemplo.test`, `Aluno Exemplo ${m}`, { athlete: true });
         await c.query('INSERT INTO athlete_links (tenant_id, athlete_id, coach_id, created_by) VALUES ($1, $2, $3, $4)', [tenantId, id, coachId, adminId]);
         await c.query(
-          `INSERT INTO consents (tenant_id, athlete_id, kind, text_version, decision) VALUES ($1, $2, 'health', 1, 'granted'), ($1, $2, 'health_diary', 1, 'granted')`,
+          `INSERT INTO consents (tenant_id, athlete_id, kind, text_version, decision) VALUES ($1, $2, 'health', (SELECT max(version) FROM consent_texts WHERE kind = 'health'), 'granted'), ($1, $2, 'health_diary', (SELECT max(version) FROM consent_texts WHERE kind = 'health_diary'), 'granted')`,
           [tenantId, id],
         );
         const week = await addWeek(c, ctx, id, monday);

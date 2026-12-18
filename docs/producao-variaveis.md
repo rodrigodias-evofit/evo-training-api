@@ -32,6 +32,12 @@ A API envia chave, senha ou corpo assinado para estes endereços. Em produção,
 
 Fora de produção, nenhuma destas regras vale: os testes usam o servidor falso local e o banco local sem TLS.
 
+## Versão do aviso de privacidade
+
+`PRIVACY_NOTICE_VERSION` é o número que a rota pública `GET /v1/privacy/notice` mostra. O padrão é `2`. O valor precisa ser igual à maior versão do texto `privacy` na tabela `consent_texts`, que hoje é 2 (migração `202701010033_aviso_v2`). Se o `.env` do servidor ainda tiver `PRIVACY_NOTICE_VERSION=1`, apague a linha ou escreva `2`.
+
+O que mudou da versão 1 para a 2: o aviso passou a dizer que o Evo Training é só para maiores de 18 anos, a explicar o envio da foto da refeição para análise por IA fora do Brasil, a dizer por quanto tempo cada tipo de dado fica guardado e a mostrar os direitos do treinador e do administrador. O dono decidiu que todos aceitem de novo. Por isso a migração publica a versão 2 do aviso e das seis autorizações. Quem aceitou só a versão 1 vê o aviso pendente (`termsPending`), e as autorizações da versão 1 ficam vencidas (`stale`): a API responde `CONSENT_REQUIRED` até o novo aceite. As decisões da versão 1 não são apagadas e ficam como prova do aceite anterior.
+
 ## Reserva de custo da IA
 
 `AI_EST_WEEK_MICRO` e `AI_EST_MEAL_MICRO` são a reserva por pedido, em milionésimos de dólar. O mínimo é 1. Com 0, a API não sobe.

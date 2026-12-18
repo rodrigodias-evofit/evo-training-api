@@ -6,7 +6,7 @@ import { CONSENT_KINDS } from '../../src/modules/access/index.js';
 import { parseNotice } from '../../src/modules/privacy/app/notice.service.js';
 import { noticeSchema } from '../../src/modules/privacy/api/privacy.dto.js';
 import { api, createTestApp } from '../support/app.js';
-import { createTestDatabase, type TestDatabase } from '../support/db.js';
+import { connect, createTestDatabase, type TestDatabase } from '../support/db.js';
 
 let td: TestDatabase;
 let app: INestApplication;
@@ -26,7 +26,7 @@ describe('aviso de privacidade (critério 14)', () => {
     expect(r.status).toBe(200);
     expect(r.headers.get('cache-control')).toBe('public, max-age=300');
     expect(noticeSchema.parse(r.body)).toEqual(r.body);
-    expect(r.body.version).toBe('1');
+    expect(r.body.version).toBe('2');
     expect(r.body.contact).toEqual({ name: 'Contato Exemplo', email: 'privacidade@exemplo.test' });
     expect(r.body.sections.length).toBeGreaterThanOrEqual(5);
     expect(r.body.sections[0].title).toBe('Quem trata os seus dados');
@@ -54,6 +54,19 @@ describe('aviso de privacidade (critério 14)', () => {
     }
     expect(guarda).not.toContain('pelo menos 5 anos');
     expect(sec('Os seus direitos')).toMatch(/treinador e o administrador escrevem ao encarregado pelo contato de privacidade/);
+  });
+
+  // Aviso versão 2: o número da rota é o mesmo do texto 'privacy' vigente no banco, e o aviso diz o que mudou.
+  it('a versão da rota é a do texto privacy vigente no banco e a seção "O que mudou nesta versão" fala da versão 2', async () => {
+    const r = await api<any>(app, 'GET', '/v1/privacy/notice');
+    const c = await connect(td.adminUrl);
+    try {
+      const v = (await c.query(`SELECT max(version)::int AS v FROM consent_texts WHERE kind = 'privacy'`)).rows[0].v as number;
+      expect(r.body.version).toBe(String(v));
+    } finally {
+      await c.end();
+    }
+    expect(r.body.sections.find((s: any) => s.title === 'O que mudou nesta versão')?.body).toMatch(/^Versão 2: .*aceite o aviso e as suas autorizações de novo/);
   });
 
   it('os números do aviso são os do código (link da foto, exportação, pedidos de IA)', async () => {

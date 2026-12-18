@@ -101,13 +101,13 @@ describe('com a autorização em vigor, depois da revogação e do texto antigo'
     expect((await one(w, op('pain_alert', painData(w.A, sid)), me.token)).result).toBe('applied');
     const before = await total();
 
-    await w.admin.query(`INSERT INTO consent_texts (kind, version, body_pt, body_sha256) VALUES ('health', 2, 'Texto novo', sha256(convert_to('Texto novo', 'UTF8')))`);
+    await w.admin.query(`INSERT INTO consent_texts (kind, version, body_pt, body_sha256) VALUES ('health', 3, 'Texto novo', sha256(convert_to('Texto novo', 'UTF8')))`);
     const stale = await one(w, op('pain_alert', painData(w.A, sid, { note: 'dor com texto antigo' })), me.token);
     expect(stale).toMatchObject({ result: 'rejected', code: 'CONSENT_REQUIRED', action: 'retry_after_consent' });
     expect(await total()).toBe(before);
     expect(await textsEverywhere('texto antigo')).toBe(0);
 
-    expect((await decideHealth(w, me.token, 'granted', { textVersion: 2 })).status).toBe(200);
+    expect((await decideHealth(w, me.token, 'granted', { textVersion: 3 })).status).toBe(200);
     expect((await one(w, op('pain_alert', painData(w.A, sid, { note: 'dor com texto novo' })), me.token)).result).toBe('applied');
     expect(await total()).toBe(before + 1);
   });

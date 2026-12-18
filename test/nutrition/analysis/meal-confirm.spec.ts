@@ -119,7 +119,7 @@ describe('critério 11: apagar e revogar', () => {
   it('revogar (f) com eraseData remove as análises; revogar (b) apaga a estimativa das análises abertas', async () => {
     const a = await student(w);
     const m1 = await readyMeal(a);
-    expect((await api<any>(w.app, 'POST', '/v1/athletes/me/consents', { token: a.token, body: { kind: 'health_diary', textVersion: 1, decision: 'revoked', eraseData: true } })).status).toBe(200);
+    expect((await api<any>(w.app, 'POST', '/v1/athletes/me/consents', { token: a.token, body: { kind: 'health_diary', textVersion: 2, decision: 'revoked', eraseData: true } })).status).toBe(200);
     expect(await analysisRows(w, m1.mealId)).toEqual([]);
 
     const b = await student(w);
@@ -128,7 +128,7 @@ describe('critério 11: apagar e revogar', () => {
     expect((await analyze(w, b.token, pending.mealId)).status).toBe(202);
     const confirmed = await readyMeal(b);
     expect((await confirm(w, b.token, confirmed.mealId, { kcal: 465, proteinG: 38, carbsG: 52, fatG: 9 })).status).toBe(200);
-    expect((await api<any>(w.app, 'POST', '/v1/athletes/me/consents', { token: b.token, body: { kind: 'meal_ai', textVersion: 1, decision: 'revoked' } })).status).toBe(200);
+    expect((await api<any>(w.app, 'POST', '/v1/athletes/me/consents', { token: b.token, body: { kind: 'meal_ai', textVersion: 2, decision: 'revoked' } })).status).toBe(200);
     for (const id of [ready.mealId, pending.mealId]) {
       expect((await analysisRows(w, id))[0]).toMatchObject({ status: 'discarded', failure_code: 'CONSENT_REVOKED', kcal_est: null, foods: null, margin_pct: null });
     }

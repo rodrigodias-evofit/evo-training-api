@@ -21,7 +21,7 @@ export async function student(w: ConsentWorld, coachId: string | null = w.A.coac
   return {
     id,
     token,
-    decide: (kind, decision, extra = {}) => api<any>(w.app, 'POST', '/v1/athletes/me/consents', { token, body: { kind, textVersion: 1, decision, ...extra } }),
+    decide: (kind, decision, extra = {}) => api<any>(w.app, 'POST', '/v1/athletes/me/consents', { token, body: { kind, textVersion: 2, decision, ...extra } }),
   };
 }
 

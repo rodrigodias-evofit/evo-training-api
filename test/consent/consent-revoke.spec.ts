@@ -42,7 +42,7 @@ async function student() {
   const id = await newLinkedAthlete(w);
   const { token, hash } = newToken(w.A.tenantId);
   await w.admin.query(`INSERT INTO sessions (tenant_id, user_id, token_hash, client, expires_at) VALUES ($1, $2, $3, 'web', now() + interval '1 day')`, [w.A.tenantId, id, hash]);
-  const decide = (kind: string, decision: string, extra: object = {}) => api<any>(w.app, 'POST', '/v1/athletes/me/consents', { token, body: { kind, textVersion: 1, decision, ...extra } });
+  const decide = (kind: string, decision: string, extra: object = {}) => api<any>(w.app, 'POST', '/v1/athletes/me/consents', { token, body: { kind, textVersion: 2, decision, ...extra } });
   return { id, token, decide };
 }
 
@@ -195,7 +195,7 @@ describe('critério 10: tratadores de revogação', () => {
     await s.decide('album', 'granted');
     events.length = 0;
     expect((await s.decide('album', 'revoked', { eraseData: true })).body.state).toBe('revoked');
-    expect(events).toEqual([{ tenantId: w.A.tenantId, athleteId: s.id, kind: 'album', textVersion: 1, eraseData: true }]);
+    expect(events).toEqual([{ tenantId: w.A.tenantId, athleteId: s.id, kind: 'album', textVersion: 2, eraseData: true }]);
     events.length = 0;
     await s.decide('meal_ai', 'granted');
     await s.decide('meal_ai', 'revoked'); // o tratador deste teste não ouve meal_ai (o da análise, HIST-ET-024, não grava em `events`)

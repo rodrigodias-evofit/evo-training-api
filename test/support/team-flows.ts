@@ -53,7 +53,7 @@ export const acceptBody = (token: string, over: Record<string, unknown> = {}) =>
   password: 'senha-nova-bem-longa',
   acceptedDocs: [
     { docKind: 'terms', version: 1 },
-    { docKind: 'privacy', version: 1 },
+    { docKind: 'privacy', version: 2 },
   ],
   client: 'web',
   ...over,

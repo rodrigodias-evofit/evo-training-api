@@ -84,7 +84,7 @@ describe('critério 2: aceite, uso único, vencimento e reenvio', () => {
     const ins = await api<any>(app, 'POST', '/v1/auth/invites/inspect', { body: { token } });
     expect(ins.status).toBe(200);
     expect(ins.body).toMatchObject({ teamName: A.name, roles: COACH_ROLES, emailMasked: 'a***@exemplo.test' });
-    expect(ins.body.documents.map((d: any) => [d.docKind, d.version]).sort()).toEqual([['privacy', 1], ['terms', 1]]);
+    expect(ins.body.documents.map((d: any) => [d.docKind, d.version]).sort()).toEqual([['privacy', 2], ['terms', 1]]);
     expect(ins.text).not.toContain('aceita1@');
 
     const r = await accept(token);
@@ -96,7 +96,7 @@ describe('critério 2: aceite, uso único, vencimento e reenvio', () => {
     expect(u.tenant_id).toBe(A.tenantId);
     expect(u.password_hash).toMatch(/^\$argon2id\$/);
     const terms = await admin.query('SELECT doc_kind, version FROM terms_acceptances WHERE user_id = $1 ORDER BY doc_kind', [u.id]);
-    expect(terms.rows).toEqual([{ doc_kind: 'privacy', version: 1 }, { doc_kind: 'terms', version: 1 }]);
+    expect(terms.rows).toEqual([{ doc_kind: 'privacy', version: 2 }, { doc_kind: 'terms', version: 1 }]);
     expect((await admin.query('SELECT used_at FROM invites WHERE email = $1', ['aceita1@exemplo.test'])).rows[0].used_at).not.toBeNull();
     const aud = await admin.query(`SELECT action FROM audit_log WHERE subject_user_id = $1 OR actor_user_id = $1 ORDER BY occurred_at`, [u.id]);
     expect(aud.rows.map((x) => x.action)).toEqual(expect.arrayContaining(['invite.accept', 'auth.login']));

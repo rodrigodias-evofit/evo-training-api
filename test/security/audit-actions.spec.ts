@@ -178,7 +178,7 @@ const closeInjuries = async () => { await admin.query("UPDATE injuries SET statu
 
 const decideConsent = (kind: string, decision: 'granted' | 'declined' | 'revoked', o: { eraseData?: boolean } = {}) =>
   call('POST', '/v1/athletes/me/consents', w.B.tokens.athlete, // aluno da equipe B: a sessão do aluno A é encerrada por outros fluxos
-     { kind, textVersion: 1, decision, ...o });
+     { kind, textVersion: 2, decision, ...o });
 
 describe('matriz de ações', () => {
   it('toda ação de AUDIT_ACTIONS tem linha na matriz e toda linha é uma ação declarada', () => {

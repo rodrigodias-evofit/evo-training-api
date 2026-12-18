@@ -75,6 +75,8 @@ const steps: { name: string; tables: string[]; funcs: string[] }[] = [
     tables: ['access_ip_log'],
     funcs: ['access_ip_log_guard', 'gate_retention_access', 'gate_retention_audit', 'gate_retention_audit_operator', 'gate_retention_proofs', 'proof_retention_guard'],
   },
+  // Aviso de privacidade versão 2: só textos novos em consent_texts
+  { name: '202701010033_aviso_v2', tables: [], funcs: [] },
 ];
 /** Última migração de cada etiqueta, do mesmo arquivo que o script usa. */
 const releases = JSON.parse(readFileSync(`${root}scripts/release-map.json`, 'utf8')) as Record<string, string>;

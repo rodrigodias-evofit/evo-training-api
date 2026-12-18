@@ -81,7 +81,7 @@ describe('texto de autorização antigo conta como faltando (L-41)', () => {
     const athleteId = await newAthlete(w, { health: true, injuryRegion: 'knee' });
     const c = await newCase(w, { athleteId });
     expect((await validate(w, c.versionId, kneeBody())).body.errors.map((e: any) => e.rule)).toContain('R03');
-    await w.admin.query(`INSERT INTO consent_texts (kind, version, body_pt, body_sha256) VALUES ('health', 2, 'Texto novo', sha256(convert_to('Texto novo', 'UTF8')))`);
+    await w.admin.query(`INSERT INTO consent_texts (kind, version, body_pt, body_sha256) VALUES ('health', 3, 'Texto novo', sha256(convert_to('Texto novo', 'UTF8')))`);
     const before = await reads(athleteId);
     const r = await validate(w, c.versionId, kneeBody());
     expect(r.body.errors.map((e: any) => e.rule)).not.toContain('R03');

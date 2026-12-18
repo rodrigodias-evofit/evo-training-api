@@ -79,7 +79,7 @@ export const grantHealth = (w: MediaWorld, t: TeamSeed = w.A): Promise<void> => 
 
 /** Decisão do aluno pela rota 39 (caminho real, com o despacho de revogação). */
 export const decide = (w: MediaWorld, token: string, kind: string, decision: 'granted' | 'revoked', opts: { eraseData?: boolean; textVersion?: number } = {}) =>
-  api<any>(w.app, 'POST', '/v1/athletes/me/consents', { token, body: { kind, textVersion: opts.textVersion ?? 1, decision, ...(opts.eraseData === undefined ? {} : { eraseData: opts.eraseData }) } });
+  api<any>(w.app, 'POST', '/v1/athletes/me/consents', { token, body: { kind, textVersion: opts.textVersion ?? 2, decision, ...(opts.eraseData === undefined ? {} : { eraseData: opts.eraseData }) } });
 
 export const photoRow = async (w: MediaWorld, id: string): Promise<{ status: string; storage_key: string } | undefined> =>
   (await w.admin.query('SELECT status, storage_key FROM photos WHERE id = $1', [id])).rows[0];

@@ -93,9 +93,10 @@ export const EnvSchema = z
     PHOTO_LINK_SECRET: blank(z.string().min(32, 'PHOTO_LINK_SECRET precisa de pelo menos 32 caracteres').optional()),
     // HIST-ET-027: contato e versão do aviso de privacidade (rota 103) e limite do arquivo de exportação. Sem PRIVACY_CONTACT_EMAIL o módulo
     // de privacidade recusa a partida. Nenhum é segredo. EXPORT_MAX_BYTES padrão: 300 MB.
+    // PRIVACY_NOTICE_VERSION precisa ser igual à maior versão do texto 'privacy' em consent_texts (hoje 2, migração 202701010033).
     PRIVACY_CONTACT_NAME: z.string().min(1).max(120).default('Encarregado de dados'),
     PRIVACY_CONTACT_EMAIL: blank(z.email().max(254).optional()),
-    PRIVACY_NOTICE_VERSION: z.string().min(1).max(40).default('1'),
+    PRIVACY_NOTICE_VERSION: z.string().min(1).max(40).default('2'),
     EXPORT_MAX_BYTES: blank(z.coerce.number().int().min(1024).max(1024 * 1024 * 1024).default(300 * 1024 * 1024)),
     // Prazos de guarda (trabalho diário ops.retention). O padrão é o mínimo aprovado; valor menor derruba a partida.
     RETENTION_ACCESS_MONTHS: blank(z.coerce.number().int().min(RETENTION_MIN.accessMonths).max(120).default(RETENTION_MIN.accessMonths)),

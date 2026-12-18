@@ -51,7 +51,7 @@ async function seedIdentity(c: pg.Client, t: TeamSeed): Promise<void> {
     );
     t.sessionIds[role] = s.rows[0].id;
     for (const kind of ['terms', 'privacy']) {
-      await c.query('INSERT INTO terms_acceptances (tenant_id, user_id, doc_kind, version) VALUES ($1, $2, $3, 1)', [t.tenantId, id, kind]);
+      await c.query('INSERT INTO terms_acceptances (tenant_id, user_id, doc_kind, version) VALUES ($1, $2, $3, (SELECT max(version) FROM consent_texts WHERE kind = $3))', [t.tenantId, id, kind]);
     }
   }
   await c.query(
@@ -96,7 +96,7 @@ async function seedLinks(c: pg.Client, t: TeamSeed): Promise<void> {
       t.tenantId, id, tokenHash,
     ]);
     for (const kind of ['terms', 'privacy']) {
-      await c.query('INSERT INTO terms_acceptances (tenant_id, user_id, doc_kind, version) VALUES ($1, $2, $3, 1)', [t.tenantId, id, kind]);
+      await c.query('INSERT INTO terms_acceptances (tenant_id, user_id, doc_kind, version) VALUES ($1, $2, $3, (SELECT max(version) FROM consent_texts WHERE kind = $3))', [t.tenantId, id, kind]);
     }
     t.ids[`${key}Id`] = id;
     t.ids[`${key}Token`] = token;
@@ -127,7 +127,7 @@ async function seedCatalogRows(c: pg.Client, t: TeamSeed): Promise<void> {
 
 /** Grava uma decisão de autorização como evo_migrator (ignora a RLS). Cada chamada fica depois da anterior do mesmo tipo. */
 export async function grantConsent(
-  c: pg.Client, tenantId: string, athleteId: string, kind: string, decision: 'granted' | 'declined' | 'revoked' = 'granted', textVersion = 1,
+  c: pg.Client, tenantId: string, athleteId: string, kind: string, decision: 'granted' | 'declined' | 'revoked' = 'granted', textVersion = 2,
 ): Promise<void> {
   await c.query(
     `INSERT INTO consents (tenant_id, athlete_id, kind, text_version, decision, decided_at)

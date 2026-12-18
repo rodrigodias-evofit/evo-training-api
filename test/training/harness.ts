@@ -61,7 +61,7 @@ export const count = async (w: TrainingWorld, sql: string, args: unknown[] = [])
 /** Concede a autorização `health` ao aluno pela rota 39 (o caminho real) com a versão de texto vigente. */
 export const decideHealth = (w: TrainingWorld, token: string, decision: 'granted' | 'revoked', opts: { eraseData?: boolean; textVersion?: number } = {}) =>
   api<any>(w.app, 'POST', '/v1/athletes/me/consents', {
-    token, body: { kind: 'health', textVersion: opts.textVersion ?? 1, decision, ...(opts.eraseData === undefined ? {} : { eraseData: opts.eraseData }) },
+    token, body: { kind: 'health', textVersion: opts.textVersion ?? 2, decision, ...(opts.eraseData === undefined ? {} : { eraseData: opts.eraseData }) },
   });
 
 /** Aluno novo da equipe, vinculado ao treinador, com token próprio. A autorização `health` fica a cargo do teste. */
