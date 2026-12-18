@@ -431,7 +431,7 @@
             }
           },
           "422": {
-            "description": "PASSWORD_INVALID (senha atual errada) ou PASSWORD_WEAK (nova senha fora de 10 a 128 caracteres)",
+            "description": "PASSWORD_INVALID (senha atual errada) ou PASSWORD_WEAK (nova senha fora de 10 a 128 caracteres ou senha comum)",
             "content": {
               "application/json": {
                 "schema": {
@@ -917,7 +917,7 @@
             }
           },
           "422": {
-            "description": "PASSWORD_WEAK (nova senha fora de 10 a 128 caracteres)",
+            "description": "PASSWORD_WEAK (nova senha fora de 10 a 128 caracteres ou senha comum)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1092,7 +1092,7 @@
             }
           },
           "422": {
-            "description": "AGE_UNDER_18 (aluno menor de 18 anos), PASSWORD_WEAK (senha fora de 10 a 128 caracteres) ou VALIDATION_FAILED (documentos vigentes não aceitos ou aluno sem birthDate)",
+            "description": "AGE_UNDER_18 (aluno menor de 18 anos), PASSWORD_WEAK (senha fora de 10 a 128 caracteres ou senha comum) ou VALIDATION_FAILED (documentos vigentes não aceitos ou aluno sem birthDate)",
             "content": {
               "application/json": {
                 "schema": {

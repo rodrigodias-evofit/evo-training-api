@@ -4,6 +4,7 @@ import { Semaphore } from '../../../platform/crypto/index.js';
 import { AppError } from '../../../platform/errors/index.js';
 import { currentContext } from '../../../platform/tenancy/index.js';
 import { OpenTxDuringExternalCall } from '../../../platform/tenancy/index.js';
+import { isCommonPassword } from '../domain/common-passwords.js';
 
 export const ARGON2_OPTIONS = { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 } as const;
 
@@ -34,8 +35,9 @@ export class PasswordService {
     });
   }
 
+  /** De 10 a 128 caracteres e fora da lista de senhas comuns (domain/common-passwords.ts). */
   isStrong(plain: string): boolean {
-    return plain.length >= 10 && plain.length <= 128;
+    return plain.length >= 10 && plain.length <= 128 && !isCommonPassword(plain);
   }
 
   assertStrong(plain: string): void {

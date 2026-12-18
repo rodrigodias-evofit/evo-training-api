@@ -53,6 +53,9 @@ describe('critério 8: POST /v1/me/password', () => {
     const weak = await api<Err>(app, 'POST', '/v1/me/password', { token, body: { currentPassword: TEST_PASSWORD, newPassword: '123456789' } });
     expect(weak.status).toBe(422);
     expect(weak.body.error.code).toBe('PASSWORD_WEAK');
+    // Senha comum com 10 caracteres ou mais também é fraca (auditoria final, v0.7.0).
+    const common = await api<Err>(app, 'POST', '/v1/me/password', { token, body: { currentPassword: TEST_PASSWORD, newPassword: 'qwertyuiop' } });
+    expect([common.status, common.body.error.code]).toEqual([422, 'PASSWORD_WEAK']);
     const hash = (await admin.query('SELECT password_hash FROM users WHERE email = $1', [email])).rows[0].password_hash;
     expect(await argon2.verify(hash, TEST_PASSWORD)).toBe(true); // nada mudou
   });

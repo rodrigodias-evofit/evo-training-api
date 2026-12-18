@@ -46,9 +46,9 @@ describe('PasswordService (Argon2)', () => {
   });
 
   it('assertStrong aceita 10 a 128 caracteres e recusa o resto com PASSWORD_WEAK 422', () => {
-    expect(() => svc.assertStrong('x'.repeat(10))).not.toThrow();
-    expect(() => svc.assertStrong('x'.repeat(128))).not.toThrow();
-    for (const bad of ['x'.repeat(9), '', 'x'.repeat(129)]) {
+    expect(() => svc.assertStrong('xy'.repeat(5))).not.toThrow();
+    expect(() => svc.assertStrong('xy'.repeat(64))).not.toThrow();
+    for (const bad of ['xy'.repeat(4) + 'x', '', 'xy'.repeat(64) + 'x']) {
       try {
         svc.assertStrong(bad);
         expect.unreachable();
@@ -71,5 +71,20 @@ describe('PasswordService (Argon2)', () => {
     expect(spyV).not.toHaveBeenCalled();
     spy.mockRestore();
     spyV.mockRestore();
+  });
+
+  it('senha comum da lista, com qualquer caixa e espaço nas pontas, ou um caractere só repetido: PASSWORD_WEAK 422', () => {
+    for (const bad of ['1234567890', 'QWERTYUIOP', ' senha123456 ', 'Password123', 'aaaaaaaaaaaa', '1111111111']) {
+      try {
+        svc.assertStrong(bad);
+        expect.unreachable(bad);
+      } catch (e) {
+        expect((e as AppError).code, bad).toBe('PASSWORD_WEAK');
+        expect((e as AppError).status).toBe(422);
+      }
+    }
+    // Parecida com uma comum, mas fora da lista: vale.
+    expect(() => svc.assertStrong('1234567890-cavalo-azul')).not.toThrow();
+    expect(svc.isStrong('qwertyuiop')).toBe(false);
   });
 });
