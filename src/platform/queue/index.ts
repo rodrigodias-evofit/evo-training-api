@@ -6,3 +6,4 @@ export { SweepRunner } from './sweep-runner.js';
 export { TenantJob, JobPayloadSchema, type JobPayload, type JobHandler } from './tenant-job.js';
 export { QUEUES, queueOptions, type QueueName, type QueueSpec } from './queues.js';
 export { enqueueInTx } from './enqueue.js';
+export { mediaPurgeWorker, type MediaPurgeDeps } from './workers/media-purge.js';

@@ -118,6 +118,13 @@ export class AccessGate {
   }
 
   private async recordAccess(kinds: ConsentKind[], why: AccessReason, athleteId: string): Promise<void> {
+    if (why === 'photo.link' || why === 'photo.content') {
+      // HIST-ET-023 (L-44, critério 5): abrir foto grava só `access.photo_view` com a finalidade (uma linha no link e outra no conteúdo),
+      // sem `access.health_read` a mais. Assim a foto de refeição aparece no histórico do aluno como foto.
+      if (kinds.includes('health_diary')) await this.audit.record('access.photo_view', { subjectUserId: athleteId, meta: { purpose: 'meal' } });
+      if (kinds.some((k) => k === 'album' || k === 'album_coach')) await this.audit.record('access.photo_view', { subjectUserId: athleteId, meta: { purpose: 'album' } });
+      return;
+    }
     if (kinds.some((k) => HEALTH_READ_KINDS.includes(k))) {
       await this.audit.record('access.health_read', { subjectUserId: athleteId, meta: { consents: kinds, reason: why } });
     }

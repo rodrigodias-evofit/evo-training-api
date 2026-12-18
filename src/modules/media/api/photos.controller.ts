@@ -1,21 +1,34 @@
-import { Controller, Delete, Get, HttpCode, Param, Post } from '@nestjs/common';
-import { notImplemented } from '../../../platform/errors/index.js';
-import { HealthRouteMark, NoHealth, Public, Roles } from '../../../platform/http/index.js';
-import { PhotoIdParamDto } from './photo.dto.js';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Req, Res, StreamableFile, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import type { Response } from 'express';
+import { AppError, NotFoundError } from '../../../platform/errors/index.js';
+import { CurrentActor, HealthRouteMark, NoHealth, Public, Roles, SignedLinkGuard, type SignedLinkRequest } from '../../../platform/http/index.js';
+import type { Actor } from '../../../platform/tenancy/index.js';
+import { parsePhotoLink } from '../app/photo-link.service.js';
+import { PhotoService } from '../app/photo.service.js';
+import { PhotoFileInterceptor, PhotoUploadRateInterceptor } from './photo-upload.interceptor.js';
+import { PHOTO_CONTENT_HEADERS, PhotoIdParamDto, uploadPhotoFieldsSchema } from './photo.dto.js';
+
+/** A guarda da rota 90: assinatura, validade e usuário ativo; depois o serviço repete a checagem de acesso. */
+const PhotoLinkGuard = SignedLinkGuard({ parse: parsePhotoLink, secret: 'PHOTO_LINK_SECRET' });
 
 /**
- * Rotas 88 a 91 (HIST-ET-023). Contrato do sprint 5: respondem 501 até a etapa 2.
- * A foto de refeição é dado de saúde (L-3). As marcas seguem a história: 88 `health_diary`; 89 e 90 `health_diary` e `album`; 91 sem marca de saúde.
+ * Rotas 88 a 91 (HIST-ET-023). A foto de refeição é dado de saúde (L-3). As marcas seguem a história:
+ * 88 `health_diary`; 89 e 90 `health_diary` e `album`; 91 sem marca de saúde.
  */
 @Controller('v1')
 export class PhotosController {
-  /** Rota 88. O corpo é multipart (`file`, `purpose`, `angle`, `takenOn`); a leitura do multipart entra na etapa 2. */
+  constructor(private readonly photos: PhotoService) {}
+
+  /** Rota 88. Multipart: `file`, `purpose`, `angle`, `takenOn`. Sem a autorização, a foto não é processada nem gravada. */
   @HealthRouteMark('health_diary')
   @Roles('athlete')
   @Post('athletes/me/photos')
   @HttpCode(201)
-  upload() {
-    return notImplemented();
+  @UseInterceptors(PhotoUploadRateInterceptor, PhotoFileInterceptor)
+  upload(@CurrentActor() actor: Actor, @Body() body: unknown, @UploadedFile() file: { buffer?: Buffer } | undefined) {
+    const f = uploadPhotoFieldsSchema.safeParse(body ?? {});
+    if (!f.success) throw new AppError('VALIDATION_FAILED', 400, f.error.issues.map((i) => ({ path: i.path.join('.'), code: i.code })));
+    return this.photos.store(actor, { file: file?.buffer, purpose: f.data.purpose, angle: f.data.angle, takenOn: f.data.takenOn });
   }
 
   /** Rota 89. */
@@ -23,28 +36,33 @@ export class PhotosController {
   @Roles('athlete', 'coach')
   @Get('photos/:photoId/link')
   @HttpCode(200)
-  link(@Param() p: PhotoIdParamDto) {
-    return notImplemented(p);
+  link(@CurrentActor() actor: Actor, @Param() p: PhotoIdParamDto) {
+    return this.photos.issueLink(actor, p.photoId);
   }
 
   /**
-   * Rota 90: link assinado, sem `Authorization`. Por isso `@Public()`: quem autentica é a guarda do link (etapa 2), que confere a assinatura
-   * antes de tudo e responde 404 para qualquer valor alterado. Aqui não há validação de parâmetro: um 400 diria mais que o 404 do contrato.
+   * Rota 90: link assinado, sem `Authorization`. Por isso `@Public()`: quem autentica é a guarda do link, que confere a assinatura
+   * antes de tudo e responde 404 para qualquer valor alterado. Sem validação de parâmetro aqui: um 400 diria mais que o 404 do contrato.
    */
   @HealthRouteMark('health_diary', 'album')
   @Public()
+  @UseGuards(PhotoLinkGuard)
   @Get('photos/:photoId/content')
   @HttpCode(200)
-  content() {
-    return notImplemented();
+  async content(@Req() req: SignedLinkRequest, @Param('photoId') photoId: string, @Res({ passthrough: true }) res: Response) {
+    const actor = req.evoCtx?.actor;
+    if (!actor || !req.signedLink) throw new NotFoundError();
+    const bytes = await this.photos.readContent(actor, photoId);
+    res.set({ 'Content-Type': PHOTO_CONTENT_HEADERS.contentType, 'Cache-Control': PHOTO_CONTENT_HEADERS.cacheControl, 'X-Content-Type-Options': PHOTO_CONTENT_HEADERS.noSniff });
+    return new StreamableFile(bytes, { type: PHOTO_CONTENT_HEADERS.contentType });
   }
 
-  /** Rota 91. Apagar não exige autorização: apagar protege o aluno. */
+  /** Rota 91. Apagar não exige autorização: apagar protege o aluno. Só a própria foto; outra dá 404. */
   @NoHealth()
   @Roles('athlete')
   @Delete('photos/:photoId')
   @HttpCode(204)
-  remove(@Param() p: PhotoIdParamDto) {
-    return notImplemented(p);
+  async remove(@CurrentActor() actor: Actor, @Param() p: PhotoIdParamDto): Promise<void> {
+    await this.photos.deleteOwn(actor, p.photoId);
   }
 }

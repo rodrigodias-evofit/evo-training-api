@@ -190,3 +190,45 @@ describe('nota de lesão e marca de 1RM fora do registro', () => {
     expect(err.text).not.toContain('SENTINELA');
   });
 });
+
+// ---- HIST-ET-023: texto de refeição, valores e id de foto nunca entram em registro nem em `meta` de auditoria ----
+describe('HIST-ET-023: refeição e foto fora do registro', () => {
+  const S_MEAL = 'refeicao-sentinela-7f3a';
+  it('criar, listar, resumir, abrir foto e apagar não deixam descrição nem id de foto em linha de registro nem em meta de auditoria', async () => {
+    const { randomUUID } = await import('node:crypto');
+    const sharp = (await import('sharp')).default;
+    const { baseUrl } = await import('../support/app.js');
+    const { newToken } = await import('../../src/platform/crypto/token.js');
+    const fresh = async (userId: string): Promise<string> => { // sessões novas: os blocos acima encerram as do seed
+      const { token, hash } = newToken(A.tenantId);
+      await admin.query(`INSERT INTO sessions (tenant_id, user_id, token_hash, client, expires_at) VALUES ($1, $2, $3, 'web', now() + interval '1 day')`, [A.tenantId, userId, hash]);
+      return token;
+    };
+    const athlete = await fresh(A.athleteId);
+    const coach = await fresh(A.coachId);
+    await grantConsent(admin, A.tenantId, A.athleteId, 'health');
+    const from = lines.length;
+    const jpeg = await sharp({ create: { width: 64, height: 48, channels: 3, background: '#a52' } }).jpeg().toBuffer();
+    const fd = new FormData();
+    fd.append('purpose', 'meal');
+    fd.append('file', new Blob([new Uint8Array(jpeg)], { type: 'image/jpeg' }), 'foto.jpg');
+    const up = await fetch(`${baseUrl(app)}/v1/athletes/me/photos`, { method: 'POST', headers: { authorization: `Bearer ${athlete}` }, body: fd });
+    expect(up.status).toBe(201);
+    const photoId = ((await up.json()) as any).id as string;
+    const mealId = randomUUID();
+    const op = (rev: number, deleted: boolean) => ({ seq: rev, entity: 'meal', id: mealId, rev, deleted,
+      data: deleted ? {} : { eatenAt: '2027-01-04T12:00:00.000Z', kind: 'lunch', description: S_MEAL, kcal: 777, proteinG: 33.3, carbsG: 44.4, fatG: 11.1, photoId } });
+    expect((await api<any>(app, 'POST', '/v1/sync/batch', { token: athlete, body: { ops: [op(1, false)] } })).body.results[0].result).toBe('applied');
+    expect((await api<any>(app, 'GET', `/v1/athletes/${A.athleteId}/meals`, { token: coach })).status).toBe(200);
+    expect((await api<any>(app, 'GET', '/v1/athletes/me/meals/summary?date=2027-01-04', { token: athlete })).status).toBe(200);
+    const l = await api<any>(app, 'GET', `/v1/photos/${photoId}/link`, { token: coach });
+    expect((await fetch(`${baseUrl(app)}${l.body.url}`)).status).toBe(200);
+    await api<any>(app, 'POST', '/v1/sync/batch', { token: athlete, body: { ops: [op(2, true)] } });
+    expect((await api<any>(app, 'DELETE', `/v1/photos/${photoId}`, { token: athlete })).status).toBe(404); // já foi com a refeição
+    const mine = lines.slice(from);
+    expect(mine.length).toBeGreaterThan(5);
+    for (const s of [S_MEAL, photoId, '777', '33.3']) expect(mine.filter((x) => x.includes(s)), s).toEqual([]);
+    const metas = (await admin.query(`SELECT meta::text AS m FROM audit_log WHERE meta::text LIKE $1 OR meta::text LIKE $2`, [`%${S_MEAL}%`, `%${photoId}%`])).rows;
+    expect(metas).toEqual([]);
+  });
+});

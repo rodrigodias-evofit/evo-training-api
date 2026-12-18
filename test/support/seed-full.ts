@@ -265,3 +265,22 @@ export async function seedFull(adminUrl: string): Promise<{ teamA: TeamSeed; tea
   }
   return { teamA, teamB };
 }
+
+// ---- HIST-ET-023 ----
+/** Uma foto de refeição `active` e uma refeição com ela, por equipe (fixture de isolamento). O objeto não existe no armazenamento: ninguém o lê aqui. */
+async function seedMediaMeals(c: pg.Client, t: TeamSeed): Promise<void> {
+  const photoId = randomUUID();
+  await c.query(
+    `INSERT INTO photos (id, tenant_id, athlete_id, purpose, storage_key, bytes, width, height, sha256, dek_wrapped, nonce, key_version, status)
+     VALUES ($1, $2, $3, 'meal', $4, 1000, 100, 80, $5, $6, $7, 1, 'active')`,
+    [photoId, t.tenantId, t.athleteId, `${t.tenantId}/photos/${photoId}.bin`, Buffer.alloc(32, 1), Buffer.alloc(60, 2), Buffer.alloc(12, 3)],
+  );
+  const meal = await c.query(
+    `INSERT INTO meals (tenant_id, athlete_id, eaten_at, kind, description, kcal, protein_g, carbs_g, fat_g, photo_id)
+     VALUES ($1, $2, '2027-01-04T12:00:00Z', 'lunch', 'Refeição de exemplo', 600, 30, 70, 20, $3) RETURNING id`,
+    [t.tenantId, t.athleteId, photoId],
+  );
+  t.ids.photoId = photoId;
+  t.ids.mealId = meal.rows[0].id;
+}
+seedSteps.push(seedMediaMeals);

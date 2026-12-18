@@ -1,0 +1,28 @@
+// HIST-ET-023. Foto cifrada: o arquivo guardado é só o texto cifrado (AES-256-GCM), e a chave do arquivo fica embrulhada pela chave mestra.
+// Os índices parciais `photos_deleting` e `photos_pending` ficam só no SQL: o Prisma não declara índice parcial.
+model Photo {
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  athleteId  String    @map("athlete_id") @db.Uuid
+  purpose    String
+  angle      String?
+  takenOn    DateTime? @map("taken_on") @db.Date
+  storageKey String    @unique @map("storage_key")
+  mime       String    @default("image/jpeg")
+  bytes      Int
+  width      Int       @db.SmallInt
+  height     Int       @db.SmallInt
+  sha256     Bytes
+  dekWrapped Bytes     @map("dek_wrapped")
+  nonce      Bytes
+  keyVersion Int       @map("key_version") @db.SmallInt
+  status     String    @default("pending")
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz(3)
+  athlete    User      @relation("PhotoAthlete", fields: [tenantId, athleteId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  meals      Meal[]
+
+  @@unique([tenantId, id])
+  @@index([athleteId, purpose, takenOn(sort: Desc)], map: "photos_athlete_purpose")
+  @@map("photos")
+}

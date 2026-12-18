@@ -69,6 +69,9 @@ for (const file of walk(SRC)) {
   if (/gate_user_by_email|gate_active_tenants/.test(src) &&
       !(file.includes(`${sep}platform${sep}db${sep}gate.ts`) || (zone.kind === 'module' && zone.name === 'identity')))
     add(file, 'BR-7', 'função de porta fora de identity e platform/db/gate.ts');
+  // HIST-ET-023 (L-62): a foto decifrada para a exportação só sai por `media` e `privacy`.
+  if (/\.readForOwnExport\(/.test(src) && !(zone.kind === 'module' && (zone.name === 'media' || zone.name === 'privacy')) && !/\.spec\.ts$/.test(file))
+    add(file, 'BR-8', 'readForOwnExport fora de media e privacy');
 }
 // ciclos (BR-2)
 const state = new Map();
