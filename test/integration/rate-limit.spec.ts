@@ -53,6 +53,22 @@ describe('limitador (L-82)', () => {
     expect((await api(app, 'GET', '/v1/me', { token: t2, ip })).status).toBe(200);
   }, 60_000);
 
+  it('pedidos com token não gastam o limite sem token do mesmo IP (L-127)', async () => {
+    const ip = '192.0.2.30';
+    // O teste anterior gastou os 120 do token do treinador neste minuto; aqui entram o do aluno e o do admin.
+    const [t1, t2] = [A.tokens.athlete, A.tokens.admin];
+    for (let i = 0; i < 100; i++) expect((await api(app, 'GET', '/v1/me', { token: t1, ip })).status).toBe(200);
+    for (let i = 0; i < 30; i++) expect((await api(app, 'GET', '/v1/me', { token: t2, ip })).status).toBe(200);
+    // 130 pedidos com token no minuto. O link de foto (sem token) ainda passa pelo limitador e cai na guarda da assinatura.
+    const link = '/v1/photos/00000000-0000-4000-8000-000000000000/content?exp=4102444800&u=x.y&sig=' + '0'.repeat(64);
+    expect((await api(app, 'GET', link, { ip })).status).not.toBe(429);
+    // O limite sem token continua valendo: 120 por minuto por IP.
+    const anon: number[] = [];
+    for (let i = 0; i < 121; i++) anon.push((await api(app, 'GET', link, { ip: '192.0.2.31' })).status);
+    expect(anon.slice(0, 120).includes(429)).toBe(false);
+    expect(anon[120]).toBe(429);
+  }, 60_000);
+
   it('a chave do limite por token é o hash, nunca o token', async () => {
     // O armazenamento do limitador é em memória: o token não pode aparecer como chave. Confere pela função de rastreio.
     const { THROTTLERS } = await import('../../src/platform/http/http.module.js');

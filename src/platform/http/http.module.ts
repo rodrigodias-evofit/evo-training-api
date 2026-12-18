@@ -24,8 +24,11 @@ const generateKey = (_ctx: ExecutionContext, tracker: string, name: string) => `
 export const THROTTLERS: ThrottlerOptions[] = [
   { name: 'auth', ttl: 60_000, limit: 30, skipIf: (c: ExecutionContext) => !isAuthRoute(c), getTracker: (r) => rateLimitIp(r as Req), generateKey },
   {
+    // Com e sem token são duas contagens. Numa só, os pedidos com token de um IP compartilhado (o Wi-Fi do box) esgotavam
+    // os 120 sem token e travavam o link de foto (rota 90, sem `Authorization`). Achado do teste real do S5 (L-127).
     name: 'ip', ttl: 60_000, limit: (c: ExecutionContext) => (bearer(c) ? 1200 : 120),
-    skipIf: isAuthRoute, getTracker: (r) => rateLimitIp(r as Req), generateKey,
+    skipIf: isAuthRoute, getTracker: (r) => rateLimitIp(r as Req),
+    generateKey: (c: ExecutionContext, tracker: string, name: string) => `${name}:${bearer(c) ? 'com-token' : 'sem-token'}:${tracker}`,
   },
   {
     name: 'token', ttl: 60_000, limit: 120, skipIf: (c: ExecutionContext) => isAuthRoute(c) || !bearer(c),
