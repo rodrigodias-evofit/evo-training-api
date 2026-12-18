@@ -223,6 +223,32 @@ describe('critério 10: tratadores de revogação', () => {
     expect(await q(`SELECT 1 FROM consents WHERE athlete_id = $1 AND decision = 'revoked'`, [s.id])).toHaveLength(2);
     expect((await q(`SELECT meta FROM audit_log WHERE action = 'consent.revoke' AND subject_user_id = $1 ORDER BY occurred_at, id`, [s.id])).map((x: any) => x.meta.eraseData)).toEqual([false, true]);
   });
+  it('auditoria final: repetir 10 vezes a revogação com apagamento grava no máximo 1 linha em consents e 1 em audit_log', async () => {
+    const s = await student();
+    const counts = async () => [
+      (await q(`SELECT count(*)::int AS n FROM consents WHERE athlete_id = $1 AND kind = 'album'`, [s.id]))[0].n as number,
+      (await q(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'consent.revoke' AND subject_user_id = $1`, [s.id]))[0].n as number,
+    ];
+    // (1) revogou já apagando: repetir não grava nada
+    await s.decide('album', 'granted');
+    await s.decide('album', 'revoked', { eraseData: true });
+    events.length = 0;
+    const before = await counts();
+    for (let i = 0; i < 10; i++) {
+      const r = await s.decide('album', 'revoked', { eraseData: true });
+      expect([r.status, r.body.state]).toEqual([200, 'revoked']);
+    }
+    expect(await counts()).toEqual(before);
+    expect(events).toEqual([]);
+    // (2) revogou mantendo o guardado: o primeiro pedido de apagamento grava e apaga; os 9 seguintes não gravam
+    await s.decide('album', 'granted');
+    await s.decide('album', 'revoked');
+    events.length = 0;
+    const kept = await counts();
+    for (let i = 0; i < 10; i++) expect((await s.decide('album', 'revoked', { eraseData: true })).status).toBe(200);
+    expect(await counts()).toEqual([kept[0]! + 1, kept[1]! + 1]);
+    expect(events.map((e) => [e.kind, e.eraseData])).toEqual([['album', true]]);
+  });
   it('tratador que lança erro desfaz a revogação: estado anterior, nenhuma linha nova, nenhuma auditoria', async () => {
     const s = await student();
     await s.decide('album_coach', 'granted');

@@ -1819,7 +1819,7 @@ const doc = {
     '/v1/wods/{wodId}/board': {
       get: {
         operationId: 'getWodBoard',
-        summary: 'Quadro de resultados: Rx antes de escalado. O treinador vê todos com nome; o aluno vê o próprio e quem ativou aparecer no quadro',
+        summary: 'Quadro de resultados: Rx antes de escalado. O treinador vê todos com nome; o aluno vê o próprio e quem ativou aparecer no quadro, sem o id dos colegas',
         security: bearer,
         'x-roles': ['coach', 'athlete'],
         parameters: [pathWodId],
@@ -3402,7 +3402,7 @@ const doc = {
               type: 'array',
               items: obj(['position', 'athleteId', 'athleteName', 'isMe', 'timeMs', 'rounds', 'extraReps', 'loadKg', 'performedAt'], {
                 position: { type: 'integer', minimum: 1 },
-                athleteId: uuid,
+                athleteId: desc(nullable(uuid), 'O treinador recebe o id de todos. O aluno recebe o próprio id (isMe true) e null nas linhas dos colegas.'),
                 athleteName: nullable({ type: 'string' }),
                 isMe: { type: 'boolean' },
                 timeMs: nullable({ type: 'integer' }),

@@ -9879,7 +9879,7 @@
     "/v1/wods/{wodId}/board": {
       "get": {
         "operationId": "getWodBoard",
-        "summary": "Quadro de resultados: Rx antes de escalado. O treinador vê todos com nome; o aluno vê o próprio e quem ativou aparecer no quadro",
+        "summary": "Quadro de resultados: Rx antes de escalado. O treinador vê todos com nome; o aluno vê o próprio e quem ativou aparecer no quadro, sem o id dos colegas",
         "security": [
           {
             "bearerAuth": []
@@ -19979,8 +19979,12 @@
                         "minimum": 1
                       },
                       "athleteId": {
-                        "type": "string",
-                        "format": "uuid"
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid",
+                        "description": "O treinador recebe o id de todos. O aluno recebe o próprio id (isMe true) e null nas linhas dos colegas."
                       },
                       "athleteName": {
                         "type": [

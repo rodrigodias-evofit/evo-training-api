@@ -30,6 +30,18 @@ export class ConsentRepository {
     await this.db.client().$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${athleteId}::uuid::text || ':' || ${kind}::text, 0))`;
   }
 
+  /**
+   * A última revogação deste tipo já pediu o apagamento? Lê a linha `consent.revoke` mais recente da auditoria (a única que guarda
+   * `eraseData`). Sem linha (por exemplo, depois da limpeza da auditoria): `false`, e o pedido de apagamento é atendido.
+   */
+  async lastRevokeErased(athleteId: string, kind: ConsentKind): Promise<boolean> {
+    const r = await this.db.client().$queryRaw<{ erased: boolean | null }[]>`
+      SELECT (a.meta->>'eraseData')::boolean AS erased FROM audit_log a
+       WHERE a.tenant_id = app_tenant_id() AND a.action = 'consent.revoke' AND a.subject_user_id = ${athleteId}::uuid AND a.meta->>'kind' = ${kind}
+       ORDER BY a.occurred_at DESC, a.id DESC LIMIT 1`;
+    return r[0]?.erased === true;
+  }
+
   /** Última decisão de cada tipo (por `decided_at DESC, id DESC`). */
   async latest(athleteId: string): Promise<ConsentRow[]> {
     return this.db.client().$queryRaw<ConsentRow[]>`

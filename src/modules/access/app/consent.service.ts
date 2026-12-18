@@ -106,7 +106,9 @@ export class ConsentService {
     if (kind === 'bodyfat' && decision === 'granted' && !(await this.flags.isEnabled('body_fat_estimate'))) throw new AppError('FEATURE_DISABLED', 403);
 
     // Quem revogou e manteve o guardado pode pedir o apagamento depois: grava de novo e chama os tratadores. Sem isso, a API diria "ok" sem apagar.
-    const write = this.transition(cur, decision) || erase;
+    // Se a última revogação já apagou, repetir não grava linha nem auditoria: com a autorização revogada, nada novo do tipo foi guardado depois.
+    const changes = this.transition(cur, decision);
+    const write = changes || (erase && !(await this.repo.lastRevokeErased(athleteId, kind)));
     if (!write) return cur;
 
     await this.repo.insert(athleteId, kind, input.textVersion, decision);

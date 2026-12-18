@@ -46,7 +46,8 @@ describe('opt-in do nome no quadro (critério 7)', () => {
     const r = await board(a1.token);
     const list = entries(r.body);
     expect(list).toHaveLength(2); // conta as linhas: nenhuma anônima do aluno 3
-    expect(list.map((e: any) => [e.athleteId, e.isMe, e.athleteName])).toEqual([[a2.id, false, a2.name], [a1.id, true, a1.name]]);
+    expect(list.map((e: any) => [e.athleteId, e.isMe, e.athleteName])).toEqual([[null, false, a2.name], [a1.id, true, a1.name]]);
+    expect(r.text).not.toContain(a2.id); // auditoria final: o aluno não recebe o id do colega
     expect(r.text).not.toContain(a3.id);
     expect(r.text).not.toContain(a3.name);
     expect(r.text.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, '')).not.toContain('50000'); // ids aleatórios ficam fora da checagem
@@ -55,7 +56,7 @@ describe('opt-in do nome no quadro (critério 7)', () => {
     env.optIn.on.clear();
     env.optIn.on.add(a2.id);
     const r = await board(a1.token);
-    expect(entries(r.body).map((e: any) => [e.athleteId, e.position])).toEqual([[a2.id, 1], [a1.id, 2]]);
+    expect(entries(r.body).map((e: any) => [e.athleteName, e.athleteId, e.position])).toEqual([[a2.name, null, 1], [a1.name, a1.id, 2]]);
   });
   it('o treinador vê os três, com nome, mesmo sem ninguém autorizado', async () => {
     env.optIn.on.clear();
@@ -72,6 +73,17 @@ describe('opt-in do nome no quadro (critério 7)', () => {
     const r = await board(a1.token);
     expect(entries(r.body).map((e: any) => e.athleteId)).toEqual([a1.id]);
     expect(r.text).not.toContain(a2.name);
+  });
+  it('auditoria final: o aluno recebe athleteId só na própria linha; o treinador recebe o id de todos', async () => {
+    env.optIn.on.clear();
+    env.optIn.on.add(a1.id);
+    env.optIn.on.add(a2.id);
+    env.optIn.on.add(a3.id);
+    const asAthlete = entries((await board(a2.token)).body);
+    expect(asAthlete.map((e: any) => [e.athleteName, e.isMe, e.athleteId])).toEqual([[a3.name, false, null], [a2.name, true, a2.id], [a1.name, false, null]]);
+    const asCoach = entries((await board(coach())).body);
+    expect(asCoach.map((e: any) => e.athleteId)).toEqual([a3.id, a2.id, a1.id]);
+    env.optIn.on.clear();
   });
   it('o aluno com a opção desligada continua vendo a própria linha (com nome)', async () => {
     env.optIn.on.clear();
