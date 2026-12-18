@@ -19,7 +19,8 @@ Faça as duas cópias antes de qualquer passo seguinte e confira que os arquivos
 - Confira a cópia do banco antes de seguir: `pg_restore --list backup-AAAA-MM-DD.dump > /dev/null` precisa terminar sem erro, e a lista precisa ter linhas `TABLE DATA` e `POLICY`. Arquivo que não abre não é cópia.
 - Guarde as duas cópias fora do servidor, com acesso restrito: elas têm dado de saúde.
 - Guarde `PHOTO_MASTER_KEY`, `PHOTO_MASTER_KEY_VERSION` e `PHOTO_MASTER_KEYS_OLD` num cofre de segredos separado das cópias. Sem a chave, as fotos e as exportações da cópia não abrem. Com a chave junto da cópia, quem pega a cópia abre as fotos.
-- Tempo de guarda das cópias, cópia automática diária e recuperação a um ponto no tempo (PITR) no provedor do banco: a definir pelo dono.
+- Cópia automática diária do banco: feita neste Mac às 03:00, cifrada, com as 14 cópias mais novas (`docs/backup.md`). Antes de uma descida, faça mesmo assim a cópia manual acima: a diária pode ter até 24 horas.
+- Recuperação a um ponto no tempo (PITR) no provedor do banco: a definir pelo dono.
 Antes de restaurar uma cópia, leia as seções 9 e 10.
 
 ## 3. Descer o banco
