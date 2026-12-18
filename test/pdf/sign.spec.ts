@@ -39,14 +39,14 @@ describe('sign() produz os vetores fixos do serviço de PDF', () => {
 const sibling = ['evo-training-pdf', 'evo-training-pdf-w016'].map((n) => new URL(`../../../${n}/src/evo_pdf/auth.py`, import.meta.url)).find((u) => existsSync(u));
 const py = spawnSync('python3', ['-I', '-c', 'print(1)'], { encoding: 'utf8' });
 describe('contra o código do serviço de PDF', () => {
-  it.skipIf(!sibling || py.status !== 0)('a função sign do serviço (Python) devolve o mesmo valor, para corpo com acento', () => {
+  it.skipIf(!sibling || py.status !== 0)('a função sign_digest do serviço (Python), a mesma que verify usa, devolve o mesmo valor, para corpo com acento', () => {
     // `from __future__ import annotations` deixa o arquivo do serviço rodar em Python anterior ao 3.10; o resto do arquivo não muda.
     const code = [
-      'import sys',
+      'import hashlib, sys',
       'p = sys.argv[1]',
       "ns = {}",
       "exec(compile('from __future__ import annotations\\n' + open(p).read(), p, 'exec'), ns)",
-      "print(ns['sign'](sys.argv[2].encode(), int(sys.argv[3]), sys.argv[4].encode()))",
+      "print(ns['sign_digest'](sys.argv[2].encode(), int(sys.argv[3]), hashlib.sha256(sys.argv[4].encode()).hexdigest()))",
     ].join('\n');
     for (const v of VECTORS) {
       const r = spawnSync('python3', ['-I', '-c', code, sibling!.pathname, SECRET.toString(), String(v.ts), v.body], { encoding: 'utf8' });

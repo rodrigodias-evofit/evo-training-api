@@ -13,7 +13,7 @@ describe('SECURITY.md', () => {
   const doc = read('SECURITY.md');
 
   it('tem canal de relato, prazo de resposta e o que não fazer', () => {
-    expect(sections(doc)).toEqual(['Como relatar', 'Prazo de resposta', 'O que não fazer', 'Versões cobertas', 'Proteção a quem relata de boa-fé']);
+    expect(sections(doc)).toEqual(['Como relatar', 'Prazo de resposta', 'O que não fazer', 'Versões cobertas', 'Proteção a quem relata de boa-fé', 'Desenvolvimento seguro']);
   });
 
   it('o canal é o encarregado pelas variáveis do ambiente, sem e-mail fixo; o contato final fica com o dono', () => {

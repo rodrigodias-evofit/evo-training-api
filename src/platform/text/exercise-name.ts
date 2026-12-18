@@ -1,11 +1,11 @@
 /**
- * Nome de exercício: letras (com acento, também em forma decomposta), números, espaço comum e a pontuação . , ; : ! ? ( ) ' / -.
+ * Nome de exercício: letras de qualquer alfabeto (com acento, também em forma decomposta), números, espaço comum e a pontuação . , ; : ! ? ( ) ' / -.
  * Sem quebra de linha, tabulação, caractere de controle, aspas duplas, chaves ou sinais de marcação. O nome vai à IA como dado
  * (`allowed[].name`), então o cadastro (rotas 43 e 44), o arquivo do catálogo base e o pedido à IA usam esta mesma regra.
  */
-export const EXERCISE_NAME_RE = /^[A-Za-z\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u00ff\u0300-\u036f0-9 .,;:!?()'/-]+$/;
+export const EXERCISE_NAME_RE = /^[\p{L}\p{M}\p{N} .,;:!?()'/-]+$/u;
 
-const OUTSIDE = /[^A-Za-z\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u00ff\u0300-\u036f0-9 .,;:!?()'/-]+/g;
+const OUTSIDE = /[^\p{L}\p{M}\p{N} .,;:!?()'/-]+/gu;
 
 /**
  * Nome como vai à IA: o que estiver fora da regra vira espaço, espaços seguidos viram um e o total fica em 80 caracteres.
