@@ -74,7 +74,12 @@ export type ErrorCode =
   | 'STORAGE_UNAVAILABLE'
   // HIST-ET-026 (álbum) e 027 (direitos do titular): contrato do sprint 6. EXPORT_TOO_LARGE só aparece em failureCode da exportação.
   | 'COMPARE_INVALID'
-  | 'EXPORT_TOO_LARGE';
+  | 'EXPORT_TOO_LARGE'
+  // Auditoria final (correções de abuso): teto de fotos, exportação da auditoria em andamento e limite de convites.
+  | 'PHOTO_LIMIT_REACHED'
+  | 'AUDIT_EXPORT_BUSY'
+  | 'INVITE_LIMIT_REACHED'
+  | 'INVITE_RESEND_TOO_SOON';
 // as histórias seguintes acrescentam códigos a esta união e a messages.pt-BR.ts
 
 export class AppError extends Error {

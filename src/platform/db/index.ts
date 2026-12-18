@@ -5,3 +5,4 @@ export { tableRegistry, type TableEntry, type Scope } from './table-registry.js'
 export { GateService, type GateUser } from './gate.js';
 export { SideTransaction } from './side-transaction.js';
 export { dbErrorText, isUniqueViolation, raisedText } from './pg-error.js';
+export { SessionLocks, type HeldLock } from './session-lock.js';

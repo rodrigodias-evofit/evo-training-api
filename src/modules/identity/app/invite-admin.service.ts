@@ -9,7 +9,14 @@ import { InviteService } from './invite.service.js';
 
 type Roles = { admin: boolean; coach: boolean; athlete: boolean };
 
-/** Rotas 19 a 22 (administrador). O e-mail sai depois de a transação fechar; falha do envio deixa o convite gravado. */
+/** Limites das rotas 19 e 21: espera entre reenvios do mesmo convite e teto diário de convites mais reenvios por equipe. */
+export const INVITE_LIMITS = { resendCooldownSec: 60, perTeamPerDay: 50 } as const;
+
+/**
+ * Rotas 19 a 22 (administrador). O e-mail sai depois de a transação fechar; falha do envio deixa o convite gravado.
+ * Criar e reenviar contam no teto diário da equipe (429 `INVITE_LIMIT_REACHED`); reenviar o mesmo convite antes de 60 s do último reenvio
+ * responde 429 `INVITE_RESEND_TOO_SOON`. O comando do operador (`team:create`, `team:invite-admin`) não passa por aqui.
+ */
 @Injectable()
 export class InviteAdminService {
   constructor(
@@ -21,6 +28,7 @@ export class InviteAdminService {
 
   async create(actor: Actor, body: { email: string; roles: Roles; coachId?: string }) {
     const { invite, token, teamName } = await this.db.transaction(async () => {
+      await this.assertDailyQuota();
       const r = await this.service.create({
         email: body.email,
         roles: { isAdmin: body.roles.admin, isCoach: body.roles.coach, isAthlete: body.roles.athlete },
@@ -38,6 +46,9 @@ export class InviteAdminService {
       const old = await this.invites.byId(inviteId, true);
       if (!old) throw new AppError('NOT_FOUND', 404);
       if (old.state === 'used') throw new AppError('CONFLICT', 409);
+      const wait = await this.invites.resendWaitSec(old.email, INVITE_LIMITS.resendCooldownSec);
+      if (wait > 0) throw new AppError('INVITE_RESEND_TOO_SOON', 429, [], wait);
+      await this.assertDailyQuota();
       // O treinador do aluno pode ter sido desativado desde o primeiro convite: o novo convite segue sem vínculo.
       const coachId = old.coach_id && (await this.invites.isActiveCoach(old.coach_id)) ? old.coach_id : null;
       const r = await this.service.create(
@@ -48,6 +59,12 @@ export class InviteAdminService {
     });
     await this.mailer.send(teamName, invite.email, token);
     return invite;
+  }
+
+  /** Na transação aberta. A trava da cota vale até o fim dela: o convite gravado em seguida entra na conta do próximo pedido. */
+  private async assertDailyQuota(): Promise<void> {
+    const q = await this.invites.lockAndCountLastDay();
+    if (q.n >= INVITE_LIMITS.perTeamPerDay) throw new AppError('INVITE_LIMIT_REACHED', 429, [], q.retryAfterSec);
   }
 
   revoke(inviteId: string): Promise<void> {

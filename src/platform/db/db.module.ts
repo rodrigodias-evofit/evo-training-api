@@ -4,6 +4,7 @@ import type { Env } from '../config/config.schema.js';
 import { Db } from './db.js';
 import { GateService } from './gate.js';
 import { PrismaService } from './prisma.service.js';
+import { SessionLocks } from './session-lock.js';
 import { SideTransaction } from './side-transaction.js';
 
 @Global()
@@ -17,8 +18,9 @@ import { SideTransaction } from './side-transaction.js';
     Db,
     GateService,
     SideTransaction,
+    SessionLocks,
   ],
-  exports: [PrismaService, Db, GateService, SideTransaction],
+  exports: [PrismaService, Db, GateService, SideTransaction, SessionLocks],
 })
 export class DbModule implements OnApplicationShutdown {
   onApplicationShutdown() {

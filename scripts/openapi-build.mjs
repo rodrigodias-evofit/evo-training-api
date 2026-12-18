@@ -602,6 +602,7 @@ const doc = {
       post: {
         operationId: 'createInvite',
         summary: 'Convidar administrador, treinador ou aluno (envia o e-mail; a resposta nunca traz o token)',
+        description: 'Criar e reenviar somam no teto de 50 convites por equipe em 24 horas (429 INVITE_LIMIT_REACHED).',
         security: bearer,
         ...admin,
         parameters: [idempotencyKey],
@@ -615,6 +616,7 @@ const doc = {
           422: idempotent422('ROLE_INVALID (combinação de papéis ou coachId inválido), '),
           502: errorResponse('MAIL_FAILED (o convite ficou gravado; reenvie)'),
           ...common,
+          429: errorResponse('INVITE_LIMIT_REACHED (a equipe criou ou reenviou 50 convites nas últimas 24 horas; nada foi gravado) ou RATE_LIMITED; retryAfterSec e Retry-After dizem quando tentar de novo', true),
         },
       },
       get: {
@@ -630,6 +632,9 @@ const doc = {
       post: {
         operationId: 'resendInvite',
         summary: 'Reenviar convite: revoga o aberto e cria outro',
+        description:
+          'O primeiro reenvio sai na hora (por exemplo, depois de MAIL_FAILED). Reenviar de novo o convite do mesmo e-mail exige 60 segundos desde o último reenvio (429 INVITE_RESEND_TOO_SOON). ' +
+          'Criar e reenviar somam no teto de 50 convites por equipe em 24 horas (429 INVITE_LIMIT_REACHED).',
         security: bearer,
         ...admin,
         parameters: [pathParam('inviteId'), idempotencyKey],
@@ -643,6 +648,7 @@ const doc = {
           422: idempotent422(''),
           502: errorResponse('MAIL_FAILED (o novo convite ficou gravado; reenvie)'),
           ...common,
+          429: errorResponse('INVITE_RESEND_TOO_SOON (menos de 60 segundos desde o último reenvio do convite deste e-mail), INVITE_LIMIT_REACHED (50 convites da equipe nas últimas 24 horas) ou RATE_LIMITED; nada foi gravado; retryAfterSec e Retry-After dizem quando tentar de novo', true),
         },
       },
     },
@@ -746,7 +752,8 @@ const doc = {
         description:
           'Só o administrador, e só linhas da própria equipe. from e to são dias (AAAA-MM-DD) no fuso da equipe, os dois inclusive. Os filtros opcionais têm os mesmos nomes da rota 25. ' +
           'O arquivo é UTF-8 com BOM, separador ponto e vírgula e fim de linha CRLF. A primeira linha traz as colunas data_hora, ator_id, ator_papel, acao, aluno_id, tipo_objeto, objeto_id e requisicao. data_hora vem no fuso da equipe (AAAA-MM-DD HH:mm:ss). Nenhuma coluna traz meta. ' +
-          'Valor que começa com =, +, -, @, tabulação ou retorno de carro sai com apóstrofo na frente. A rota lê em lotes de 1000 linhas e escreve em fluxo; um erro no meio corta o arquivo. Cada exportação grava a ação audit.export na auditoria, com os filtros e sem conteúdo.',
+          'Valor que começa com =, +, -, @, tabulação ou retorno de carro sai com apóstrofo na frente. A rota lê em lotes de 1000 linhas e escreve em fluxo; um erro no meio corta o arquivo. Cada exportação grava a ação audit.export na auditoria, com os filtros e sem conteúdo. ' +
+          'Limites: um arquivo por equipe de cada vez (409 AUDIT_EXPORT_BUSY enquanto outro estiver saindo) e até 10 arquivos por administrador por hora (429 RATE_LIMITED). O pedido recusado não grava audit.export.',
         security: bearer,
         ...admin,
         parameters: [
@@ -768,8 +775,10 @@ const doc = {
           400: errorResponse('VALIDATION_FAILED (from ou to ausentes ou mal escritos, actorId ou subjectId que não são uuid, ou ação desconhecida)'),
           ...authed,
           ...forbidden,
+          409: errorResponse('AUDIT_EXPORT_BUSY (outra exportação da auditoria desta equipe ainda está em andamento; tente quando ela terminar)'),
           422: errorResponse('VALIDATION_FAILED (to antes de from, ou intervalo maior que 366 dias)'),
           ...common,
+          429: errorResponse('RATE_LIMITED (o administrador já baixou 10 arquivos na última hora, ou limite comum de pedidos; retryAfterSec e Retry-After dizem quando tentar de novo)', true),
         },
       },
     },
@@ -2011,7 +2020,8 @@ const doc = {
           'O servidor reprocessa a imagem (sem metadados nem local, orientação aplicada, lado maior até 1600 px, sempre jpeg), cifra o arquivo e só então a foto passa a existir. ' +
           'A foto de refeição não leva mealId: o aparelho envia a foto e depois liga a foto à refeição pela entidade meal da sincronização (campo photoId). Foto de refeição sem refeição por mais de 7 dias é apagada. ' +
           'A foto de álbum (HIST-ET-026) exige album em vigor, angle (front, side ou back) e takenOn (dia real, de 2000-01-01 até amanhã, UTC); sem angle ou takenOn, ou com valor inválido, a rota responde 422. ' +
-          'A regra de cada finalidade vale só para ela: x-health lista as duas autorizações, e a foto de refeição não exige album nem a de álbum exige health_diary. Limite: 10 fotos por minuto por usuário.',
+          'A regra de cada finalidade vale só para ela: x-health lista as duas autorizações, e a foto de refeição não exige album nem a de álbum exige health_diary. Limite: 10 fotos por minuto por usuário. ' +
+          'Teto por aluno: 200 fotos de álbum e 2000 fotos de refeição guardadas (contam as pendentes e as ativas). No teto, a rota responde 409 PHOTO_LIMIT_REACHED; apagar uma foto libera a vaga.',
         security: bearer,
         'x-roles': ['athlete'],
         'x-health': ['health_diary', 'album'],
@@ -2022,6 +2032,10 @@ const doc = {
           ...authed,
           403: consentFor('a foto de refeição exige health_diary em vigor; a foto de álbum, album em vigor'),
           413: errorResponse('FILE_TOO_LARGE (arquivo acima de 10 MB ou imagem acima de 50 milhões de pixels)'),
+          409: withDetails(
+            errorResponse('PHOTO_LIMIT_REACHED (o aluno já tem 200 fotos de álbum ou 2000 fotos de refeição; nada foi guardado; apague uma foto para enviar outra)'),
+            obj(['purpose', 'limit'], { purpose: { type: 'string', enum: ['meal', 'album'] }, limit: { type: 'integer' } }),
+          ),
           415: errorResponse('FILE_TYPE_INVALID (o arquivo não é imagem jpeg, png ou webp, ou está corrompido)'),
           422: errorResponse('VALIDATION_FAILED (finalidade sem regra registrada, ou angle e takenOn ausentes ou inválidos na foto de álbum)'),
           ...common,
