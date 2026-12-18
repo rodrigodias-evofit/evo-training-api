@@ -33,8 +33,15 @@ export class UserRepository {
     await this.db.client().$executeRaw`UPDATE users SET password_hash = ${hash} WHERE id = ${userId}::uuid`;
   }
 
+  /** Login conta como atividade (retenção, conta parada): `last_login_at` e `last_active_at` recebem a hora do banco. */
   async touchLogin(userId: string): Promise<void> {
-    await this.db.client().$executeRaw`UPDATE users SET last_login_at = now() WHERE id = ${userId}::uuid`;
+    await this.db.client().$executeRaw`UPDATE users SET last_login_at = now(), last_active_at = now() WHERE id = ${userId}::uuid`;
+  }
+
+  /** Registro de acesso (Marco Civil, art. 15): IP, usuário e hora, na transação atual. Guardado 6 meses (trabalho ops.retention). */
+  async recordAccessIp(userId: string, ip: string): Promise<void> {
+    await this.db.client().$executeRaw`
+      INSERT INTO access_ip_log (tenant_id, user_id, ip) SELECT tenant_id, id, ${ip}::inet FROM users WHERE id = ${userId}::uuid`;
   }
 
   /** Usuário ativo com senha, para a redefinição. */

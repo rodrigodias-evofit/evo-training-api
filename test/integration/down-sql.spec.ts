@@ -67,6 +67,12 @@ const steps: { name: string; tables: string[]; funcs: string[] }[] = [
   { name: '202701010027_s6_privacy_rights', tables: ['deletion_requests', 'export_requests'], funcs: [] },
   // Correção da auditoria final: varredura de privacidade também nas equipes desativadas
   { name: '202701010028_s6_sweep_tenants', tables: [], funcs: ['gate_sweep_tenants'] },
+  // Retenção: registro de acesso, guardas de prazo e funções de porta da limpeza diária
+  {
+    name: '202701010030_s6_retencao',
+    tables: ['access_ip_log'],
+    funcs: ['access_ip_log_guard', 'gate_retention_access', 'gate_retention_audit', 'gate_retention_audit_operator', 'gate_retention_proofs', 'proof_retention_guard'],
+  },
 ];
 /** Última migração de cada etiqueta, do mesmo arquivo que o script usa. */
 const releases = JSON.parse(readFileSync(`${root}scripts/release-map.json`, 'utf8')) as Record<string, string>;

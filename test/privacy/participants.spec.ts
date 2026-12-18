@@ -46,16 +46,16 @@ function problems(registry: readonly TableEntry[], ps: readonly PersonalDataPart
 }
 
 describe('todo dado de aluno tem dono (critério 1)', () => {
-  it('as 45 tabelas do registro estão em exatamente uma lista, com 12 participantes de ordem única', () => {
-    expect(tableRegistry).toHaveLength(45);
+  it('as 46 tabelas do registro estão em exatamente uma lista, com 12 participantes de ordem única', () => {
+    expect(tableRegistry).toHaveLength(46);
     expect(participants.map((p) => p.module)).toEqual(['nutrition', 'body', 'media', 'ai', 'wods', 'training', 'pdf', 'weeks', 'athletes', 'access', 'identity', 'privacy']);
     expect(problems(tableRegistry, participants, NOT_PERSONAL)).toEqual([]);
     const total = participants.reduce((n, p) => n + p.tables.length + p.keeps.length, 0) + Object.keys(NOT_PERSONAL).length;
-    expect(total).toBe(45);
+    expect(total).toBe(46);
   });
 
   it('as tabelas que ficam são as da L-8', () => {
-    expect(participants.flatMap((p) => p.keeps).sort()).toEqual(['ai_requests', 'audit_log', 'consents', 'deletion_requests', 'terms_acceptances', 'users']);
+    expect(participants.flatMap((p) => p.keeps).sort()).toEqual(['access_ip_log', 'ai_requests', 'audit_log', 'consents', 'deletion_requests', 'terms_acceptances', 'users']);
   });
 
   it('reprova tabela nova sem destino, tabela em dois destinos, motivo vazio, nome inexistente e ordem repetida', () => {

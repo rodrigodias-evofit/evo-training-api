@@ -4,7 +4,7 @@ import { ENV, type Env } from '../../platform/config/index.js';
 import { ringFromEnv } from '../../platform/crypto/index.js';
 import { EXPORT_CONTEXT } from '../../platform/ports/index.js';
 import { PersonalDataRegistry } from '../../platform/privacy/index.js';
-import { JobRegistry, SweepRegistry } from '../../platform/queue/index.js';
+import { JobRegistry, RetentionRegistry, SweepRegistry } from '../../platform/queue/index.js';
 import { AuditModule } from '../audit/index.js';
 import { PrivacyMeController } from './api/me.controller.js';
 import { PrivacyController } from './api/privacy.controller.js';
@@ -18,9 +18,11 @@ import { ExportService, PRIVACY_KEYRING } from './app/export.service.js';
 import { NoticeService } from './app/notice.service.js';
 import { PasswordThrottle } from './app/password-throttle.js';
 import { PrivacyPrivacyParticipant } from './app/privacy.participant.js';
+import { RetentionSweep } from './app/retention.service.js';
 import { PrivacySweep } from './app/sweep.service.js';
 import { DeletionRepository } from './infra/deletion.repository.js';
 import { ExportRepository } from './infra/export.repository.js';
+import { RetentionRepository } from './infra/retention.repository.js';
 
 /**
  * Direitos do titular (HIST-ET-027): exportar, apagar a conta, histórico de acesso, aviso e a rota 8.
@@ -44,7 +46,7 @@ import { ExportRepository } from './infra/export.repository.js';
     PersonalDataRegistry,
     { provide: EXPORT_CONTEXT, useClass: ExportContextImpl },
     ExportRepository, DeletionRepository, PasswordThrottle, ExportService, ExportJob, EraseService, EraseOrchestrator, EraseJob,
-    AccessHistoryService, NoticeService, PrivacySweep, PrivacyPrivacyParticipant,
+    AccessHistoryService, NoticeService, PrivacySweep, PrivacyPrivacyParticipant, RetentionRepository, RetentionSweep,
   ],
   exports: [PersonalDataRegistry, EXPORT_CONTEXT],
 })
@@ -57,9 +59,11 @@ export class PrivacyModule implements OnModuleInit {
     private readonly exportJob: ExportJob,
     private readonly eraseJob: EraseJob,
     private readonly sweep: PrivacySweep,
+    private readonly daily: RetentionRegistry,
+    private readonly retention: RetentionSweep,
   ) {}
 
-  /** Registro por método (L-27): o participante, os dois trabalhadores e as três funções da limpeza periódica. */
+  /** Registro por método (L-27): o participante, os dois trabalhadores, as três funções da limpeza periódica e as da retenção diária. */
   onModuleInit(): void {
     this.personalData.register(this.participant);
     this.jobs.register('privacy.export', (p) => this.exportJob.handle(p));
@@ -67,5 +71,9 @@ export class PrivacyModule implements OnModuleInit {
     this.sweeps.register('privacy.exports', () => this.sweep.exports_());
     this.sweeps.register('privacy.erasures', () => this.sweep.erasures());
     this.sweeps.register('privacy.expired', () => this.sweep.expired());
+    this.daily.register('privacy.retention.access_audit', () => this.retention.accessAndAudit());
+    this.daily.register('privacy.retention.inactive', () => this.retention.inactive());
+    this.daily.register('privacy.retention.proofs', () => this.retention.proofs());
+    this.daily.registerGlobal('privacy.retention.audit_operator', () => this.retention.auditOperator());
   }
 }

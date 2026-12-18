@@ -65,15 +65,16 @@ describe('append-only', () => {
     await expect(admin.query('DELETE FROM audit_log')).rejects.toThrow(/só de acréscimo/);
   });
 
-  it('DELETE de linha com menos de 5 anos falha mesmo como evo_migrator', async () => {
+  // Prazo de 6 meses aprovado pelo dono (migração 030; antes eram 5 anos).
+  it('DELETE de linha com menos de 6 meses falha mesmo como evo_migrator', async () => {
     const { rows } = await insertRow(A.tenantId);
     await expect(admin.query('DELETE FROM audit_log WHERE id = $1', [rows[0].id])).rejects.toThrow(/só de acréscimo/);
-    await admin.query(`INSERT INTO audit_log (tenant_id, occurred_at, actor_kind, action) VALUES ($1, now() - interval '4 years 11 months', 'system', 'auth.logout')`, [A.tenantId]);
-    await expect(admin.query(`DELETE FROM audit_log WHERE occurred_at < now() - interval '4 years'`)).rejects.toThrow(/só de acréscimo/);
+    await admin.query(`INSERT INTO audit_log (tenant_id, occurred_at, actor_kind, action) VALUES ($1, now() - interval '5 months 20 days', 'system', 'auth.logout')`, [A.tenantId]);
+    await expect(admin.query(`DELETE FROM audit_log WHERE occurred_at < now() - interval '5 months'`)).rejects.toThrow(/só de acréscimo/);
   });
 
-  it('DELETE de linha de 6 anos funciona como evo_migrator', async () => {
-    const id = (await admin.query(`INSERT INTO audit_log (tenant_id, occurred_at, actor_kind, action) VALUES ($1, now() - interval '6 years', 'system', 'auth.logout') RETURNING id`, [A.tenantId])).rows[0].id;
+  it('DELETE de linha de 7 meses funciona como evo_migrator', async () => {
+    const id = (await admin.query(`INSERT INTO audit_log (tenant_id, occurred_at, actor_kind, action) VALUES ($1, now() - interval '7 months', 'system', 'auth.logout') RETURNING id`, [A.tenantId])).rows[0].id;
     expect((await admin.query('DELETE FROM audit_log WHERE id = $1', [id])).rowCount).toBe(1);
   });
 

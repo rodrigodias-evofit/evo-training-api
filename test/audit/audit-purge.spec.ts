@@ -1,4 +1,4 @@
-// HIST-ET-007: audit:purge. Mínimo de 5 anos no comando e no gatilho; só evo_migrator apaga.
+// HIST-ET-007: audit:purge. Mínimo de 5 anos no comando; o gatilho deixa o evo_migrator apagar linha com mais de 6 meses (migração 030).
 // Auditoria final: sem --confirm o comando só conta; com --confirm apaga e grava `audit.purge` (operador, tenant_id nulo).
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -151,12 +151,12 @@ describe('quem pode apagar audit_log', () => {
     }
   });
 
-  it('evo_migrator: linha de 1.000 dias é barrada pelo gatilho; a de 2.000 dias passa', async () => {
-    await insert(1000, 1, 'nova');
-    await insert(2000, 1, 'velha');
-    const young = await admin.query(`SELECT id FROM audit_log WHERE occurred_at < now() - interval '900 days' AND occurred_at > now() - interval '1100 days' LIMIT 1`);
+  it('evo_migrator: linha de 100 dias é barrada pelo gatilho; a de 200 dias passa (prazo de 6 meses, migração 030)', async () => {
+    await insert(100, 1, 'nova');
+    await insert(200, 1, 'velha');
+    const young = await admin.query(`SELECT id FROM audit_log WHERE occurred_at < now() - interval '90 days' AND occurred_at > now() - interval '110 days' LIMIT 1`);
     await expect(admin.query('DELETE FROM audit_log WHERE id = $1', [young.rows[0].id])).rejects.toMatchObject({ code: '42501' });
-    const old = await admin.query(`SELECT id FROM audit_log WHERE occurred_at < now() - interval '1900 days' LIMIT 1`);
+    const old = await admin.query(`SELECT id FROM audit_log WHERE occurred_at < now() - interval '190 days' LIMIT 1`);
     const del = await admin.query('DELETE FROM audit_log WHERE id = $1', [old.rows[0].id]);
     expect(del.rowCount).toBe(1);
   });

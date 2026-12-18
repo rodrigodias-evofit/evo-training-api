@@ -18,7 +18,7 @@ Guardamos o seu nome, o seu e-mail, a sua data de nascimento, o seu treino, os s
 Usamos os dados para montar o seu treino, para o seu treinador acompanhar a sua evolução e para manter a sua conta segura. Dado de saúde só é usado com a autorização daquele tipo, e você pode revogá-la a qualquer momento.
 
 ## Quem vê os seus dados
-O seu treinador e os administradores da sua equipe veem o que a sua autorização permite. Cada vez que alguém abre os seus dados de saúde ou as suas fotos, o acesso fica registrado, e você pode ver quem acessou na tela "Quem acessou meus dados".
+O seu treinador e os administradores da sua equipe veem o que a sua autorização permite. Cada vez que alguém abre os seus dados de saúde ou as suas fotos, o acesso fica registrado, e você pode ver quem acessou nos últimos 6 meses na tela "Quem acessou meus dados".
 
 ## Análise por inteligência artificial e envio para fora do Brasil
 A análise da foto de refeição por IA só acontece com a autorização "Análise de refeição por IA" e com a autorização "Diário de saúde" em vigor, e só quando a função está ligada na plataforma. Sem as duas autorizações, a foto não sai do Evo Training.
@@ -29,14 +29,19 @@ O mecanismo jurídico que autoriza esse envio para fora do Brasil está a defini
 
 ## Por quanto tempo guardamos
 Conta, treino, refeições, medidas e fotos: enquanto a sua conta existir. Ao apagar a conta, esses dados são apagados.
+Conta parada: se ninguém usar a sua conta por 12 meses, enviamos um aviso para o seu e-mail. Usar a conta é entrar no aplicativo ou abrir o aplicativo com a conta já conectada. Se a conta continuar sem uso por 30 dias depois do aviso, nós a apagamos do mesmo jeito que um pedido seu de apagamento. Se você entrar no aplicativo nesse prazo, a conta fica.
+A conta do último administrador da equipe não é apagada por falta de uso. Nesse caso, a nossa equipe técnica recebe um alerta e fala com a sua equipe.
+Endereço IP e data e hora de cada acesso: guardados por 6 meses, como pede o Marco Civil da Internet (Lei 12.965/2014, art. 15). Depois disso, são apagados. Esse registro continua guardado depois que a conta é apagada, até completar os 6 meses.
+Registro de auditoria (quem fez o quê e quando, inclusive quem abriu os seus dados de saúde e as suas fotos, com identificadores e datas, sem nome nem e-mail): guardado por 6 meses e depois apagado.
+Registro das autorizações e do aceite deste aviso e dos termos de uso: guardado enquanto a conta existir e por mais 5 anos depois que a conta é apagada. Depois disso, esse registro é apagado junto com o que ainda sobrava da conta.
 Cópia dos seus dados que você pedir: fica disponível por 48 horas e depois é apagada.
 Link para abrir uma foto: vale 5 minutos. Depois disso, o link não abre mais.
-Registro de auditoria (quem fez o quê e quando, com identificadores e datas, sem nome nem e-mail): guardado por pelo menos 5 anos. O banco de dados não deixa apagar antes disso.
 Registro dos pedidos feitos à IA: apagado depois de 13 meses, salvo quando está ligado a uma análise de refeição ou a uma semana de treino que ainda existe.
 Sessões de acesso: apagadas 90 dias depois de vencidas ou encerradas. Convites e pedidos de nova senha: apagados 7 dias depois de vencidos.
+Registro de incidente de segurança: guardado por 5 anos, fora do aplicativo.
 
 ## Os seus direitos
-Você pode baixar uma cópia dos seus dados, corrigir o seu nome, e-mail e data de nascimento, revogar uma autorização e apagar a sua conta. Ao apagar a conta, apagamos treinos, refeições, medidas, fotos e a conta. Ficam só o registro das autorizações e o histórico de acesso, com identificadores e datas.
+Você pode baixar uma cópia dos seus dados, corrigir o seu nome, e-mail e data de nascimento, revogar uma autorização e apagar a sua conta. Ao apagar a conta, apagamos treinos, refeições, medidas, fotos e a conta. Ficam só o registro das autorizações (por 5 anos), o histórico de acesso e o registro de IP (por 6 meses), com identificadores e datas.
 Treinador e administrador também podem corrigir o próprio nome e o próprio e-mail. Para pedir acesso, cópia ou apagamento dos próprios dados, o treinador e o administrador escrevem ao encarregado pelo contato de privacidade mostrado nesta tela.
 
 ## Segurança

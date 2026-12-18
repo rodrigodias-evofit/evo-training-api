@@ -58,6 +58,8 @@ async function seedIdentity(c: pg.Client, t: TeamSeed): Promise<void> {
     `INSERT INTO audit_log (tenant_id, actor_kind, actor_user_id, action, meta) VALUES ($1, 'user', $2, 'auth.logout', $3)`,
     [t.tenantId, t.adminId, JSON.stringify({ sessionId: t.sessionIds.admin })],
   );
+  // Registro de acesso (migração 030). 192.0.2.0/24 é faixa de documentação (RFC 5737), nunca um IP real.
+  await c.query(`INSERT INTO access_ip_log (tenant_id, user_id, ip) VALUES ($1, $2, '192.0.2.10')`, [t.tenantId, t.adminId]);
 }
 
 async function seedTeamsInvites(c: pg.Client, t: TeamSeed): Promise<void> {

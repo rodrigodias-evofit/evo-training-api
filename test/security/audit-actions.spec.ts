@@ -14,6 +14,7 @@ import { flagSet } from '../../src/cli/flag-set.js';
 import { AuditService } from '../../src/modules/audit/index.js';
 import { AuditRepository } from '../../src/modules/audit/infra/audit.repository.js';
 import { SideTransaction } from '../../src/platform/db/index.js';
+import { SweepRunner } from '../../src/platform/queue/index.js';
 import { api } from '../support/app.js';
 import { grantConsent, TEST_PASSWORD, type TeamSeed } from '../support/seed-full.js';
 import { acceptBody, ATHLETE_ROLES, brasiliaDate, COACH_ROLES, createInvite, inviteTokenOf, mailsTo, newMailDir, resetTokenOf } from '../support/team-flows.js';
@@ -150,6 +151,14 @@ const triggers: Record<string, () => Promise<void>> = {
       await m.prisma.onModuleDestroy();
     }
   },
+  // Trabalho diário ops.retention (prazo de 6 meses): a linha de 7 meses da equipe A sai e a ação grava quantas linhas saíram.
+  async 'audit.retention'() {
+    await admin.query(
+      `INSERT INTO audit_log (tenant_id, occurred_at, actor_kind, action, meta) VALUES ($1, now() - interval '7 months', 'system', 'auth.password_reset', '{"phase":"requested"}')`,
+      [A.tenantId],
+    );
+    expect(await app.get(SweepRunner).runDaily()).toMatchObject({ skipped: false, failed: 0 });
+  },
   // Rota 56: aprovar publica a versão.
   async 'week.approve'() {
     await relink();
@@ -188,7 +197,7 @@ describe('matriz de ações', () => {
   it('há um fluxo para cada ação implemented e nenhum para ação pendente', () => {
     const implemented = Object.entries(matrix).filter(([, s]) => s === 'implemented').map(([a]) => a).sort();
     expect(Object.keys(triggers).sort()).toEqual(implemented);
-    expect(implemented).toHaveLength(21);
+    expect(implemented).toHaveLength(22);
   });
 
   for (const action of Object.keys(matrix).filter((a) => matrix[a] === 'implemented')) {

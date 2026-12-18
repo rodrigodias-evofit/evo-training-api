@@ -7,12 +7,13 @@ import type { ErasePhase, ExportEntry, PersonalDataParticipant } from '../../../
  * Fase `rest`: sessões, reinícios de senha, convites do e-mail do aluno ou feitos por ele e chaves de idempotência dele ou cuja resposta guardada
  * cita o id ou o e-mail dele (a resposta guardada pode ter dado).
  * Ficam (L-8): `users` (vira marcador por ACCOUNT_LIFECYCLE.markErased, chamado pelo orquestrador), `terms_acceptances` e `audit_log` (só ids e datas).
+ * Fica também `access_ip_log` (registro de acesso, Marco Civil, art. 15): obrigação legal de 6 meses; o trabalho diário `ops.retention` apaga depois.
  */
 @Injectable()
 export class IdentityPrivacyParticipant implements PersonalDataParticipant {
   readonly module = 'identity';
   readonly tables = ['sessions', 'password_resets', 'invites', 'idempotency_keys'] as const;
-  readonly keeps = ['users', 'terms_acceptances', 'audit_log'] as const;
+  readonly keeps = ['users', 'terms_acceptances', 'audit_log', 'access_ip_log'] as const;
   readonly order = 110;
 
   constructor(private readonly db: Db) {}

@@ -56,7 +56,8 @@ export class DbAccountLifecycle implements AccountLifecycle {
   }
 
   async beginErase(userId: string): Promise<boolean> {
-    const n = await this.db.client().$executeRaw`UPDATE users SET status = 'erasing' WHERE id = ${userId}::uuid AND status = 'active'`;
+    // 'disabled' também: a conta desativada e parada há 12 meses é apagada pelo trabalho de retenção (a rota 101 só vê conta ativa).
+    const n = await this.db.client().$executeRaw`UPDATE users SET status = 'erasing' WHERE id = ${userId}::uuid AND status IN ('active', 'disabled')`;
     await this.db.client().$executeRaw`
       UPDATE sessions SET revoked_at = now(), revoked_reason = 'account_erase' WHERE user_id = ${userId}::uuid AND revoked_at IS NULL`;
     return n === 1;
@@ -66,7 +67,7 @@ export class DbAccountLifecycle implements AccountLifecycle {
     return this.db.transaction(async () => {
       await this.db.client().$executeRaw`
         UPDATE users SET status = 'erased', name = ${ERASED_NAME}, email = 'erased-' || id::text || '@invalid', password_hash = NULL,
-                         birth_date = NULL, last_login_at = NULL
+                         birth_date = NULL, last_login_at = NULL, last_active_at = NULL, inactivity_notice_at = NULL
         WHERE id = ${userId}::uuid AND status IN ('erasing', 'erased')`;
       await this.db.client().$executeRaw`DELETE FROM sessions WHERE user_id = ${userId}::uuid`;
       await this.db.client().$executeRaw`DELETE FROM password_resets WHERE user_id = ${userId}::uuid`;

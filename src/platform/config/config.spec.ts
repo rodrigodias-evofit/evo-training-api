@@ -170,6 +170,16 @@ describe('config', () => {
     expect(parseEnv({ ...dev, AI_EST_WEEK_MICRO: '1', AI_EST_MEAL_MICRO: '1' })).toMatchObject({ AI_EST_WEEK_MICRO: 1, AI_EST_MEAL_MICRO: 1 });
     expect(parseEnv(dev)).toMatchObject({ AI_EST_WEEK_MICRO: 150000, AI_EST_MEAL_MICRO: 30000 });
   });
+  it('prazos de guarda: o padrão é o mínimo aprovado; valor menor derruba a partida; valor maior vale', () => {
+    const dev = { DATABASE_URL: 'x', AUTH_HMAC_KEY: prodOk.AUTH_HMAC_KEY };
+    expect(parseEnv(dev)).toMatchObject({
+      RETENTION_ACCESS_MONTHS: 6, RETENTION_AUDIT_MONTHS: 6, RETENTION_INACTIVE_MONTHS: 12, RETENTION_INACTIVE_GRACE_DAYS: 30, RETENTION_PROOF_YEARS: 5,
+    });
+    for (const [k, low] of [['RETENTION_ACCESS_MONTHS', '5'], ['RETENTION_AUDIT_MONTHS', '5'], ['RETENTION_INACTIVE_MONTHS', '11'], ['RETENTION_INACTIVE_GRACE_DAYS', '29'], ['RETENTION_PROOF_YEARS', '4']]) {
+      expect(() => parseEnv({ ...dev, [k!]: low }), k).toThrow(new RegExp(k!));
+    }
+    expect(parseEnv({ ...dev, RETENTION_ACCESS_MONTHS: '12', RETENTION_PROOF_YEARS: '' })).toMatchObject({ RETENTION_ACCESS_MONTHS: 12, RETENTION_PROOF_YEARS: 5 });
+  });
   it('desenvolvimento aceita padrões', () => {
     const env = parseEnv({ DATABASE_URL: 'x', AUTH_HMAC_KEY: prodOk.AUTH_HMAC_KEY });
     expect(env.AI_PROVIDER).toBe('fake');

@@ -23,5 +23,6 @@
   "export.download": "pending:HIST-ET-027",
   "account.erase": "pending:HIST-ET-027",
   "audit.export": "implemented",
-  "audit.purge": "implemented"
+  "audit.purge": "implemented",
+  "audit.retention": "implemented"
 }

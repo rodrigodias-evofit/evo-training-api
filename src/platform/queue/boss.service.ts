@@ -10,6 +10,9 @@ import { TenantJob, type JobPayload } from './tenant-job.js';
 import { currentContext } from '../tenancy/index.js';
 
 export const SWEEP_CRON = '*/5 * * * *';
+/** Retenção diária (prazos de guarda): 03:30 no horário de Brasília. */
+export const RETENTION_CRON = '30 3 * * *';
+export const RETENTION_TZ = 'America/Sao_Paulo';
 export const START_RETRY_MS = 5_000;
 
 /**
@@ -60,6 +63,7 @@ export class BossService implements OnApplicationBootstrap, OnModuleDestroy {
     if (this.env.EVO_ROLE === 'api' || this.env.NODE_ENV === 'test') return;
     await this.startWorkers();
     await this.boss.schedule('ops.sweep', SWEEP_CRON);
+    await this.boss.schedule('ops.retention', RETENTION_CRON, null, { tz: RETENTION_TZ });
   }
 
   /** Enfileira na transação atual. Exige transação e equipe no contexto. */
@@ -79,12 +83,15 @@ export class BossService implements OnApplicationBootstrap, OnModuleDestroy {
     await this.boss.work('ops.sweep', { batchSize: 1, localConcurrency: 1, pollingIntervalSeconds: 30 }, async () => {
       await this.runner.runAll();
     });
+    await this.boss.work('ops.retention', { batchSize: 1, localConcurrency: 1, pollingIntervalSeconds: 60 }, async () => {
+      await this.runner.runDaily();
+    });
   }
 
   async stopWorkers(): Promise<void> {
     if (!this.workersOn) return;
     this.workersOn = false;
-    for (const queue of [...this.jobs.entries().map(([q]) => q), 'ops.sweep']) await this.boss.offWork(queue, { wait: true });
+    for (const queue of [...this.jobs.entries().map(([q]) => q), 'ops.sweep', 'ops.retention']) await this.boss.offWork(queue, { wait: true });
   }
 
   /** Só em teste: trata agora os trabalhos pendentes, espera acabar e para os trabalhadores (nenhum relógio decide). */
