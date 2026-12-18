@@ -1,4 +1,4 @@
-import type { Intent, Phase } from '../../../method/index.js';
+import { pdfSafeText, type Intent, type Phase } from '../../../method/index.js';
 import type { TreeBlock, TreeDay, TreeItem } from '../domain/week.types.js';
 
 // Corpo do contrato `pdf-render.v1` para a semana (HIST-ET-017). Função pura: sem banco, sem rede, sem relógio.
@@ -20,8 +20,8 @@ export const PHASE_LABEL: Record<Phase, string> = {
 
 const VIDEO_QUERY_RE = /^[a-z0-9 ]{3,80} execucao$/;
 const cut = (s: string, n: number): string => (s.length > n ? s.slice(0, n) : s);
-/** Tira emoji, ideograma e caractere de controle (L-100) e junta os espaços. */
-export const clean = (s: string): string => s.replace(/[\p{Extended_Pictographic}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Cc}\p{Cf}]/gu, ' ').replace(/\s+/g, ' ').trim();
+/** Tira emoji, ideograma e caractere de controle (L-100) e junta os espaços. A função única mora em src/method (o WOD usa a mesma). */
+export const clean = pdfSafeText;
 const text = (s: string | null | undefined, max: number, fallback: string): string => cut(clean(s ?? ''), max).trim() || fallback;
 const optional = (s: string | null | undefined, max: number): string | null => cut(clean(s ?? ''), max).trim() || null;
 

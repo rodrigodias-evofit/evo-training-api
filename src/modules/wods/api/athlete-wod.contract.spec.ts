@@ -7,7 +7,7 @@ import {
 } from './athlete-wod.dto.js';
 import { wodBoardSchema } from './wod.dto.js';
 
-// Rotas 81 a 83 (HIST-ET-022): contrato do sprint 5. Os controladores respondem 501 até a etapa 2 (pendingS5 em test/authz/matrix.ts).
+// Rotas 81 a 83 (HIST-ET-022): contrato do sprint 5, implementado na etapa 2 (matriz em test/authz/matrix.ts).
 const VF = ['VALIDATION_FAILED'];
 const expected: ExpectedRoute[] = [
   {

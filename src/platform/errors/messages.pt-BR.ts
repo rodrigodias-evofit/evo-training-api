@@ -77,3 +77,16 @@ export const wodTexts = {
   pairAlternate: 'Dupla: revezam',
   pairFree: 'Dupla: divisão livre',
 } as const;
+
+// Textos do PDF do WOD (HIST-ET-022). Nenhum traz dado de aluno.
+export const wodPdfTexts = {
+  scaledPrefix: 'Escalada:',
+  modality: { solo: 'Solo', pair: 'Dupla', trio: 'Trio' },
+  /** Nome do exercício quando o catálogo não tem nome (não acontece com exercício visível; protege o contrato, que exige texto). */
+  exerciseFallback: 'Exercício',
+  /** Prescrição quando o movimento não tem repetição, tempo, distância, caloria nem texto (o contrato exige texto). */
+  schemeFallback: 'Livre',
+  filePrefix: 'WOD',
+  teamFallback: 'Equipe',
+  titleFallback: 'WOD',
+} as const;

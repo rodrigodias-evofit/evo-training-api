@@ -1,115 +1,219 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "pdf-render.v1",
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["schema_version", "request_id", "kind", "locale", "file_name", "video_base_url", "expected", "theme", "cover", "index_page", "days", "reference_page", "tracking_page"],
-  "properties": {
-    "schema_version": { "const": 1 },
-    "request_id": { "type": "string", "minLength": 1, "maxLength": 64 },
-    "kind": { "const": "week" },
-    "locale": { "const": "pt-BR" },
-    "file_name": { "type": "string", "pattern": "^[A-Za-z0-9_]{1,80}\\.pdf$" },
-    "video_base_url": { "$ref": "#/$defs/video_base_url" },
-    "expected": {
+  "oneOf": [{ "$ref": "#/$defs/week" }, { "$ref": "#/$defs/wod" }],
+  "$defs": {
+    "week": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["pages", "links"],
+      "required": ["schema_version", "request_id", "kind", "locale", "file_name", "video_base_url", "expected", "theme", "cover", "index_page", "days", "reference_page", "tracking_page"],
       "properties": {
-        "pages": { "type": "integer", "minimum": 1, "maximum": 20 },
-        "links": { "type": "integer", "minimum": 0, "maximum": 400 }
-      }
-    },
-    "theme": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["team_name", "accent_hex"],
-      "properties": {
-        "team_name": { "$ref": "#/$defs/t80" },
-        "accent_hex": { "type": ["string", "null"], "pattern": "^#[0-9A-Fa-f]{6}$" }
-      }
-    },
-    "cover": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["kicker", "title", "athlete_name", "period_label"],
-      "properties": {
-        "kicker": { "$ref": "#/$defs/t80" },
-        "title": { "$ref": "#/$defs/t80" },
-        "athlete_name": { "$ref": "#/$defs/t80" },
-        "period_label": { "$ref": "#/$defs/t80" }
-      }
-    },
-    "index_page": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["summary", "cards", "changes"],
-      "properties": {
-        "summary": { "$ref": "#/$defs/t200" },
-        "cards": {
+        "schema_version": { "const": 1 },
+        "request_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "kind": { "const": "week" },
+        "locale": { "const": "pt-BR" },
+        "file_name": { "type": "string", "pattern": "^[A-Za-z0-9_]{1,80}\\.pdf$" },
+        "video_base_url": { "$ref": "#/$defs/video_base_url" },
+        "expected": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["pages", "links"],
+          "properties": {
+            "pages": { "type": "integer", "minimum": 1, "maximum": 20 },
+            "links": { "type": "integer", "minimum": 0, "maximum": 400 }
+          }
+        },
+        "theme": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["team_name", "accent_hex"],
+          "properties": {
+            "team_name": { "$ref": "#/$defs/t80" },
+            "accent_hex": { "type": ["string", "null"], "pattern": "^#[0-9A-Fa-f]{6}$" }
+          }
+        },
+        "cover": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kicker", "title", "athlete_name", "period_label"],
+          "properties": {
+            "kicker": { "$ref": "#/$defs/t80" },
+            "title": { "$ref": "#/$defs/t80" },
+            "athlete_name": { "$ref": "#/$defs/t80" },
+            "period_label": { "$ref": "#/$defs/t80" }
+          }
+        },
+        "index_page": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["summary", "cards", "changes"],
+          "properties": {
+            "summary": { "$ref": "#/$defs/t200" },
+            "cards": {
+              "type": "array",
+              "maxItems": 4,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["title", "text"],
+                "properties": { "title": { "$ref": "#/$defs/t80" }, "text": { "$ref": "#/$defs/t200" } }
+              }
+            },
+            "changes": { "type": "array", "maxItems": 6, "items": { "$ref": "#/$defs/t200" } }
+          }
+        },
+        "days": {
           "type": "array",
-          "maxItems": 4,
+          "minItems": 1,
+          "maxItems": 7,
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["title", "text"],
-            "properties": { "title": { "$ref": "#/$defs/t80" }, "text": { "$ref": "#/$defs/t200" } }
-          }
-        },
-        "changes": { "type": "array", "maxItems": 6, "items": { "$ref": "#/$defs/t200" } }
-      }
-    },
-    "days": {
-      "type": "array",
-      "minItems": 1,
-      "maxItems": 7,
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["label", "title", "pages", "note"],
-        "properties": {
-          "label": { "$ref": "#/$defs/t80" },
-          "title": { "$ref": "#/$defs/t80" },
-          "note": { "type": ["string", "null"], "maxLength": 200 },
-          "pages": {
-            "type": "array",
-            "minItems": 1,
-            "maxItems": 3,
-            "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["part_label", "blocks"],
-              "properties": {
-                "part_label": { "type": ["string", "null"], "maxLength": 80 },
-                "blocks": {
-                  "type": "array",
-                  "minItems": 1,
-                  "maxItems": 8,
-                  "items": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": ["tag", "name", "badge", "description", "warmup", "rows"],
-                    "properties": {
-                      "tag": { "$ref": "#/$defs/t80" },
-                      "name": { "$ref": "#/$defs/t80" },
-                      "badge": { "type": ["string", "null"], "maxLength": 40 },
-                      "description": { "type": ["string", "null"], "maxLength": 200 },
-                      "warmup": { "type": "boolean" },
-                      "rows": {
-                        "type": "array",
-                        "maxItems": 30,
-                        "items": {
-                          "type": "object",
-                          "additionalProperties": false,
-                          "required": ["label", "name", "scheme", "cond", "video_query"],
-                          "properties": {
-                            "label": { "type": ["string", "null"], "maxLength": 40 },
-                            "name": { "$ref": "#/$defs/t200" },
-                            "scheme": { "type": ["string", "null"], "maxLength": 80 },
-                            "cond": { "type": ["string", "null"], "maxLength": 200 },
-                            "video_query": { "type": ["string", "null"], "pattern": "^[a-z0-9 ]{3,80} execucao$" }
+            "required": ["label", "title", "pages", "note"],
+            "properties": {
+              "label": { "$ref": "#/$defs/t80" },
+              "title": { "$ref": "#/$defs/t80" },
+              "note": { "type": ["string", "null"], "maxLength": 200 },
+              "pages": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 3,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["part_label", "blocks"],
+                  "properties": {
+                    "part_label": { "type": ["string", "null"], "maxLength": 80 },
+                    "blocks": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 8,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["tag", "name", "badge", "description", "warmup", "rows"],
+                        "properties": {
+                          "tag": { "$ref": "#/$defs/t80" },
+                          "name": { "$ref": "#/$defs/t80" },
+                          "badge": { "type": ["string", "null"], "maxLength": 40 },
+                          "description": { "type": ["string", "null"], "maxLength": 200 },
+                          "warmup": { "type": "boolean" },
+                          "rows": {
+                            "type": "array",
+                            "maxItems": 30,
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": ["label", "name", "scheme", "cond", "video_query"],
+                              "properties": {
+                                "label": { "type": ["string", "null"], "maxLength": 40 },
+                                "name": { "$ref": "#/$defs/t200" },
+                                "scheme": { "type": ["string", "null"], "maxLength": 80 },
+                                "cond": { "type": ["string", "null"], "maxLength": 200 },
+                                "video_query": { "type": ["string", "null"], "pattern": "^[a-z0-9 ]{3,80} execucao$" }
+                              }
+                            }
                           }
                         }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "reference_page": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["title", "subtitle", "columns", "rows"],
+          "properties": {
+            "title": { "$ref": "#/$defs/t80" },
+            "subtitle": { "type": ["string", "null"], "maxLength": 200 },
+            "columns": { "type": "array", "minItems": 2, "maxItems": 5, "items": { "$ref": "#/$defs/t80" } },
+            "rows": {
+              "type": "array",
+              "maxItems": 30,
+              "items": { "type": "array", "maxItems": 5, "items": { "type": "string", "maxLength": 80 } }
+            }
+          }
+        },
+        "tracking_page": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["title", "subhead", "lines"],
+          "properties": {
+            "title": { "$ref": "#/$defs/t80" },
+            "subhead": { "type": ["string", "null"], "maxLength": 200 },
+            "lines": { "type": "integer", "minimum": 1, "maximum": 13 }
+          }
+        }
+      }
+    },
+    "wod": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "request_id", "kind", "locale", "file_name", "video_base_url", "expected", "theme", "wod"],
+      "properties": {
+        "schema_version": { "const": 1 },
+        "request_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "kind": { "const": "wod" },
+        "locale": { "const": "pt-BR" },
+        "file_name": { "type": "string", "pattern": "^[A-Za-z0-9_]{1,80}\\.pdf$" },
+        "video_base_url": { "$ref": "#/$defs/video_base_url" },
+        "expected": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["pages", "links"],
+          "properties": {
+            "pages": { "const": 1 },
+            "links": { "type": "integer", "minimum": 0, "maximum": 150 }
+          }
+        },
+        "theme": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["team_name", "accent_hex"],
+          "properties": {
+            "team_name": { "$ref": "#/$defs/t80" },
+            "accent_hex": { "type": ["string", "null"], "pattern": "^#[0-9A-Fa-f]{6}$" }
+          }
+        },
+        "wod": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["title", "format_badge", "time_cap", "modality", "blocks", "footer_split"],
+          "properties": {
+            "title": { "$ref": "#/$defs/t200" },
+            "format_badge": { "type": "string", "maxLength": 200 },
+            "time_cap": { "type": ["string", "null"], "maxLength": 200 },
+            "modality": { "enum": ["Solo", "Dupla", "Trio"] },
+            "footer_split": { "type": ["string", "null"], "maxLength": 1300 },
+            "blocks": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 5,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["name", "description", "rows"],
+                "properties": {
+                  "name": { "type": ["string", "null"], "maxLength": 200 },
+                  "description": { "type": ["string", "null"], "maxLength": 200 },
+                  "rows": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 30,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["name", "scheme", "video_query", "kind", "scaled"],
+                      "properties": {
+                        "name": { "$ref": "#/$defs/t200" },
+                        "scheme": { "$ref": "#/$defs/t200" },
+                        "video_query": { "type": ["string", "null"], "pattern": "^[a-z0-9 ]{3,80} execucao$" },
+                        "kind": { "enum": ["reps", "cond"] },
+                        "scaled": { "type": ["string", "null"], "maxLength": 200 }
                       }
                     }
                   }
@@ -120,33 +224,6 @@
         }
       }
     },
-    "reference_page": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["title", "subtitle", "columns", "rows"],
-      "properties": {
-        "title": { "$ref": "#/$defs/t80" },
-        "subtitle": { "type": ["string", "null"], "maxLength": 200 },
-        "columns": { "type": "array", "minItems": 2, "maxItems": 5, "items": { "$ref": "#/$defs/t80" } },
-        "rows": {
-          "type": "array",
-          "maxItems": 30,
-          "items": { "type": "array", "maxItems": 5, "items": { "type": "string", "maxLength": 80 } }
-        }
-      }
-    },
-    "tracking_page": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["title", "subhead", "lines"],
-      "properties": {
-        "title": { "$ref": "#/$defs/t80" },
-        "subhead": { "type": ["string", "null"], "maxLength": 200 },
-        "lines": { "type": "integer", "minimum": 1, "maximum": 13 }
-      }
-    }
-  },
-  "$defs": {
     "t80": { "type": "string", "minLength": 1, "maxLength": 80 },
     "t200": { "type": "string", "minLength": 1, "maxLength": 200 },
     "video_base_url": { "type": "string", "pattern": "^https://[^\\s\"'<>]{1,200}$" }

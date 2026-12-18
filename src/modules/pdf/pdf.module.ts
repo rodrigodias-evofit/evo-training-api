@@ -23,7 +23,7 @@ export const STUCK_AFTER_SEC = 300;
     { provide: PDF_CLIENT, inject: [ENV], useFactory: createPdfClient },
     PdfArtifactsRepository, PdfPayloadRegistry, PdfArtifactsQuery, PdfRequester, PdfRenderJob, PdfRoutes,
   ],
-  exports: [PdfRequester, PdfPayloadRegistry, PdfArtifactsQuery],
+  exports: [PdfRequester, PdfPayloadRegistry, PdfArtifactsQuery, PdfArtifactsRepository], // o repositório: rotas 81 e 82 e o pedido na publicação do WOD (HIST-ET-022)
 })
 export class PdfModule implements OnModuleInit {
   constructor(

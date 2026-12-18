@@ -48,6 +48,7 @@ model Wod {
   cohort       Cohort?     @relation(fields: [tenantId, cohortId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
   blocks       WodBlock[]
   results      WodResult[]
+  pdfArtifacts PdfArtifact[]
 
   @@unique([tenantId, id])
   @@index([tenantId, state, publishedAt(sort: Desc)], map: "wods_state_published")

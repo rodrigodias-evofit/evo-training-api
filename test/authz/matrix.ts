@@ -260,6 +260,10 @@ export const routeCases: RouteCase[] = [
   { n: 78, contract: 'POST /v1/wods/{wodId}/publish', method: 'POST', build: () => ({ path: `/v1/wods/${GHOST}/publish`, body: {}, headers: idem() }), expect: only(COACHES, 404) },
   { n: 79, contract: 'POST /v1/wods/{wodId}/duplicate', method: 'POST', build: () => ({ path: `/v1/wods/${GHOST}/duplicate` }), expect: only(COACHES, 404) },
   { n: 80, contract: 'GET /v1/wods/{wodId}/board', method: 'GET', build: () => ({ path: `/v1/wods/${GHOST}/board` }), expect: only([...COACHES, 'athlete'], 404) },
+  // PDF do WOD e WOD do aluno (HIST-ET-022). PDF: treinador e aluno leem (WOD inexistente: 404), só o treinador pede; a lista é só do aluno.
+  { n: 81, contract: 'GET /v1/wods/{wodId}/pdf', method: 'GET', build: () => ({ path: `/v1/wods/${GHOST}/pdf?meta=1` }), expect: only([...COACHES, 'athlete'], 404) },
+  { n: 82, contract: 'POST /v1/wods/{wodId}/pdf', method: 'POST', build: () => ({ path: `/v1/wods/${GHOST}/pdf`, body: {}, headers: idem() }), expect: only(COACHES, 404) },
+  { n: 83, contract: 'GET /v1/athletes/me/wods', method: 'GET', build: () => ({ path: '/v1/athletes/me/wods' }), expect: only(['athlete'], 200) },
 ];
 
 /**
@@ -293,9 +297,6 @@ export const pendingS4: string[] = [
  * Cada história tira as suas daqui e põe na matriz (routeCases). A rota 90 não entra: é pública (link assinado) e fica fora da matriz.
  */
 export const pendingS5: Array<{ n: number; contract: string; method: string; path: string; as: Persona; body?: unknown; headers?: Record<string, string> }> = [
-  { n: 81, contract: 'GET /v1/wods/{wodId}/pdf', method: 'GET', path: `/v1/wods/${GHOST}/pdf`, as: 'coach' },
-  { n: 82, contract: 'POST /v1/wods/{wodId}/pdf', method: 'POST', path: `/v1/wods/${GHOST}/pdf`, as: 'coach', headers: { 'idempotency-key': '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f5082' } },
-  { n: 83, contract: 'GET /v1/athletes/me/wods', method: 'GET', path: '/v1/athletes/me/wods', as: 'athlete' },
   { n: 84, contract: 'GET /v1/athletes/{athleteId}/meals', method: 'GET', path: '/v1/athletes/me/meals', as: 'athlete' },
   { n: 85, contract: 'GET /v1/athletes/{athleteId}/meals/summary', method: 'GET', path: '/v1/athletes/me/meals/summary?date=2027-01-04', as: 'athlete' },
   {

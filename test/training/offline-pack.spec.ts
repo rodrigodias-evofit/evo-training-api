@@ -40,7 +40,7 @@ describe('conteúdo', () => {
     const r = await get(a.token);
     expect(r.status).toBe(200);
     const pack = packSchema.parse(r.body);
-    expect(Object.keys(r.body).sort()).toEqual([...RESERVED_PACK_KEYS].sort());
+    expect(Object.keys(r.body).sort()).toEqual([...RESERVED_PACK_KEYS, 'wods'].sort()); // `wods` entra pelo registro (HIST-ET-022)
     expect(pack.schemaVersion).toBe(1);
     expect((pack.weeks.current as any).versionId).toBe(a.cur.versionId);
     expect((pack.weeks.next as any).versionId).toBe(a.next.versionId);
@@ -173,19 +173,21 @@ describe('papéis', () => {
 });
 
 describe('seções de outros módulos (registro)', () => {
-  it('uma seção registrada (wods) entra como pack.wods e muda o ETag; chave reservada ou repetida é recusada', async () => {
+  it('uma seção registrada entra como pack[key] e muda o ETag; chave reservada ou repetida é recusada', async () => {
     const a = await newAthlete(w);
     const before = await get(a.token);
     const reg = w.app.get(OfflinePackRegistry);
     expect(() => reg.register({ key: 'weeks', build: async () => ({}) })).toThrow(/reservada/);
     for (const key of RESERVED_PACK_KEYS) expect(() => reg.register({ key, build: async () => ({}) }), key).toThrow();
-    reg.register({ key: 'wods', build: async (athleteId) => [{ forAthlete: athleteId, title: 'WOD de teste' }] });
+    // `wods` já é a seção real do módulo wods (HIST-ET-022): repetir a chave é recusado. O teste usa uma chave própria.
     expect(() => reg.register({ key: 'wods', build: async () => [] })).toThrow(/duplicada/);
+    reg.register({ key: 'secaoTeste', build: async (athleteId) => [{ forAthlete: athleteId, title: 'Seção de teste' }] });
+    expect(() => reg.register({ key: 'secaoTeste', build: async () => [] })).toThrow(/duplicada/);
     const after = await get(a.token);
-    expect(after.body.wods).toEqual([{ forAthlete: a.id, title: 'WOD de teste' }]);
+    expect(after.body.secaoTeste).toEqual([{ forAthlete: a.id, title: 'Seção de teste' }]);
     expect(after.headers.get('etag')).not.toBe(before.headers.get('etag'));
     expect(packSchema.safeParse(after.body).success).toBe(true);
-    expect(Object.keys(after.body).filter((k) => !(RESERVED_PACK_KEYS as readonly string[]).includes(k))).toEqual(['wods']);
+    expect(Object.keys(after.body).filter((k) => !(RESERVED_PACK_KEYS as readonly string[]).includes(k)).sort()).toEqual(['secaoTeste', 'wods']);
     expect(PACK_CONSENT_KINDS).toHaveLength(6);
   });
 });
