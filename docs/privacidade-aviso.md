@@ -42,5 +42,8 @@ Treinador e administrador também podem corrigir o próprio nome e o próprio e-
 ## Segurança
 As fotos e as cópias dos seus dados ficam cifradas. O acesso à conta pede senha, e as ações sensíveis pedem a senha de novo.
 
+## O que mudou nesta versão
+Versão 2: o aviso agora diz que o Evo Training é só para maiores de 18 anos, explica o envio da foto da refeição para análise por IA fora do Brasil, diz por quanto tempo cada tipo de dado fica guardado e mostra os direitos do treinador e do administrador. Por isso pedimos que você aceite o aviso e as suas autorizações de novo. As decisões que você tomou na versão 1 continuam guardadas como registro.
+
 ## Contato
 Para dúvidas sobre os seus dados, use o contato de privacidade mostrado nesta tela.

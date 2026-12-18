@@ -42,7 +42,7 @@ describe('100 operações com o id de outra equipe no meio', () => {
     expect(r.body.results.filter((x: any) => x.result === 'applied')).toHaveLength(99);
     expect(await rowOf('workout_sessions', w.B.ids.workoutSessionId!)).toEqual(before);
 
-    await w.admin.query(`INSERT INTO consents (tenant_id, athlete_id, kind, text_version, decision) VALUES ($1, $2, 'health', 1, 'granted')`, [w.A.tenantId, w.A.athleteId]);
+    await w.admin.query(`INSERT INTO consents (tenant_id, athlete_id, kind, text_version, decision) VALUES ($1, $2, 'health', 2, 'granted')`, [w.A.tenantId, w.A.athleteId]);
     const s = r.body.results[0].id as string;
     const pain = [op('pain_alert', { sessionId: s, exerciseId: w.A.ids.exerciseId, note: 'x' }, { id: w.B.ids.painAlertId! }), op('pain_alert', { sessionId: s, exerciseId: w.A.ids.exerciseId, note: null })];
     freeLimiter(w);

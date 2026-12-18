@@ -51,7 +51,7 @@ describe('caixa de restrições na aprovação', () => {
   });
 
   it('autorização dada num texto antigo (stale): volta a exigir a caixa', async () => {
-    await w.admin.query(`INSERT INTO consent_texts (kind, version, body_pt, body_sha256) VALUES ('health', 2, 'Texto novo', sha256(convert_to('Texto novo', 'UTF8')))`);
+    await w.admin.query(`INSERT INTO consent_texts (kind, version, body_pt, body_sha256) VALUES ('health', 3, 'Texto novo', sha256(convert_to('Texto novo', 'UTF8')))`);
     const { versionId } = await draft('2028-07-03');
     const r = await approve(w, versionId, { confirmedWarnings: [] });
     expect(r.status).toBe(409);

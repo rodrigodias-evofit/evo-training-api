@@ -104,24 +104,24 @@ describe('critério 2: estado (rotas 37, 38 e 28)', () => {
     const r = await api<any>(w.app, 'GET', '/v1/athletes/me/consents', { token: a.token });
     expect(r.status).toBe(200);
     expect(r.body.consents.map((c: any) => c.kind)).toEqual(KINDS);
-    for (const c of r.body.consents) expect(c).toMatchObject({ state: 'never', decidedAt: null, textVersion: null, currentTextVersion: 1, stale: false });
+    for (const c of r.body.consents) expect(c).toMatchObject({ state: 'never', decidedAt: null, textVersion: null, currentTextVersion: 2, stale: false });
     const t = await api<any>(w.app, 'GET', '/v1/consents/texts', { token: a.token });
-    expect(t.body.texts.map((x: any) => `${x.kind}:${x.version}`)).toEqual(KINDS.map((k) => `${k}:1`));
+    expect(t.body.texts.map((x: any) => `${x.kind}:${x.version}`)).toEqual(KINDS.map((k) => `${k}:2`));
   });
   it('granted e depois revoked; o estado vem da última linha', async () => {
     const a = await newAthleteToken();
-    expect((await decideAs(a.token, { kind: 'health', textVersion: 1, decision: 'granted' })).body).toMatchObject({ kind: 'health', state: 'granted' });
+    expect((await decideAs(a.token, { kind: 'health', textVersion: 2, decision: 'granted' })).body).toMatchObject({ kind: 'health', state: 'granted' });
     const get = async () => (await api<any>(w.app, 'GET', '/v1/athletes/me/consents', { token: a.token })).body.consents.find((c: any) => c.kind === 'health');
     expect((await get()).state).toBe('granted');
-    await decideAs(a.token, { kind: 'health', textVersion: 1, decision: 'revoked' });
+    await decideAs(a.token, { kind: 'health', textVersion: 2, decision: 'revoked' });
     expect((await get()).state).toBe('revoked');
-    await decideAs(a.token, { kind: 'health', textVersion: 1, decision: 'granted' });
+    await decideAs(a.token, { kind: 'health', textVersion: 2, decision: 'granted' });
     expect((await get()).state).toBe('granted');
     expect((await rows(a.id, 'health')).map((r) => r.decision)).toEqual(['granted', 'revoked', 'granted']);
   });
   it('decisões seguidas ficam em ordem estrita no histórico, mesmo com transações que começaram fora de ordem', async () => {
     const a = await newAthleteToken();
-    for (const d of ['granted', 'revoked', 'granted', 'revoked']) await decideAs(a.token, { kind: 'album', textVersion: 1, decision: d });
+    for (const d of ['granted', 'revoked', 'granted', 'revoked']) await decideAs(a.token, { kind: 'album', textVersion: 2, decision: d });
     const r = await q('SELECT decided_at FROM consents WHERE athlete_id = $1 AND kind = $2 ORDER BY id', [a.id, 'album']);
     for (let i = 1; i < r.length; i++) expect(r[i].decided_at.getTime()).toBeGreaterThan(r[i - 1].decided_at.getTime());
   });
@@ -130,7 +130,7 @@ describe('critério 2: estado (rotas 37, 38 e 28)', () => {
     const me = actorOf(a.id, { athlete: true });
     const svc = w.app.get(ConsentService);
     const db = w.app.get(Db);
-    const decide = (decision: 'granted' | 'declined' | 'revoked') => asActor(w, w.A.tenantId, me, () => db.transaction(() => svc.decide(me, { kind: 'health', textVersion: 1, decision })));
+    const decide = (decision: 'granted' | 'declined' | 'revoked') => asActor(w, w.A.tenantId, me, () => db.transaction(() => svc.decide(me, { kind: 'health', textVersion: 2, decision })));
     await decide('granted');
     let go!: () => void;
     const latch = new Promise<void>((r) => (go = r));
@@ -140,7 +140,7 @@ describe('critério 2: estado (rotas 37, 38 e 28)', () => {
     const tx1 = asActor(w, w.A.tenantId, me, () => db.transaction(async () => {
       started();
       await latch;
-      return svc.decide(me, { kind: 'health', textVersion: 1, decision: 'revoked' });
+      return svc.decide(me, { kind: 'health', textVersion: 2, decision: 'revoked' });
     }));
     await hasStarted;
     await new Promise((r) => setTimeout(r, 30));
@@ -167,8 +167,8 @@ describe('critério 2: estado (rotas 37, 38 e 28)', () => {
 describe('critério 4: regras da rota 39', () => {
   it('granted repetido com a mesma versão não grava linha nova', async () => {
     const a = await newAthleteToken();
-    const one = await decideAs(a.token, { kind: 'album', textVersion: 1, decision: 'granted' });
-    const two = await decideAs(a.token, { kind: 'album', textVersion: 1, decision: 'granted' });
+    const one = await decideAs(a.token, { kind: 'album', textVersion: 2, decision: 'granted' });
+    const two = await decideAs(a.token, { kind: 'album', textVersion: 2, decision: 'granted' });
     expect(two.status).toBe(200);
     expect(two.body).toEqual(one.body);
     expect(await rows(a.id, 'album')).toHaveLength(1);
@@ -180,53 +180,53 @@ describe('critério 4: regras da rota 39', () => {
       const r = await decideAs(a.token, body);
       expect([r.status, r.body.error.code]).toEqual([422, 'CONSENT_TRANSITION_INVALID']);
     };
-    await bad({ kind: 'meal_ai', textVersion: 1, decision: 'revoked' }); // revoked sem granted
-    await decideAs(a.token, { kind: 'meal_ai', textVersion: 1, decision: 'declined' });
-    await bad({ kind: 'meal_ai', textVersion: 1, decision: 'revoked' }); // revoked a partir de declined
-    expect((await decideAs(a.token, { kind: 'meal_ai', textVersion: 1, decision: 'declined' })).status).toBe(200); // declined repetido: sem linha
-    await decideAs(a.token, { kind: 'meal_ai', textVersion: 1, decision: 'granted' });
-    await bad({ kind: 'meal_ai', textVersion: 1, decision: 'declined' }); // declined depois de granted
-    await decideAs(a.token, { kind: 'meal_ai', textVersion: 1, decision: 'revoked' });
-    await bad({ kind: 'meal_ai', textVersion: 1, decision: 'declined' }); // declined depois de revoked
+    await bad({ kind: 'meal_ai', textVersion: 2, decision: 'revoked' }); // revoked sem granted
+    await decideAs(a.token, { kind: 'meal_ai', textVersion: 2, decision: 'declined' });
+    await bad({ kind: 'meal_ai', textVersion: 2, decision: 'revoked' }); // revoked a partir de declined
+    expect((await decideAs(a.token, { kind: 'meal_ai', textVersion: 2, decision: 'declined' })).status).toBe(200); // declined repetido: sem linha
+    await decideAs(a.token, { kind: 'meal_ai', textVersion: 2, decision: 'granted' });
+    await bad({ kind: 'meal_ai', textVersion: 2, decision: 'declined' }); // declined depois de granted
+    await decideAs(a.token, { kind: 'meal_ai', textVersion: 2, decision: 'revoked' });
+    await bad({ kind: 'meal_ai', textVersion: 2, decision: 'declined' }); // declined depois de revoked
     expect((await rows(a.id, 'meal_ai')).map((r) => r.decision)).toEqual(['declined', 'granted', 'revoked']);
   });
   it('eraseData: só com revoked de album, health_diary e health', async () => {
     const a = await newAthleteToken();
     const code = async (body: any) => { const r = await decideAs(a.token, body); return [r.status, r.body?.error?.code]; };
-    for (const k of KINDS) await decideAs(a.token, { kind: k, textVersion: 1, decision: k === 'bodyfat' ? 'declined' : 'granted' });
-    expect(await code({ kind: 'album', textVersion: 1, decision: 'granted', eraseData: true })).toEqual([422, 'VALIDATION_FAILED']);
-    for (const k of ['meal_ai', 'album_coach']) expect(await code({ kind: k, textVersion: 1, decision: 'revoked', eraseData: true }), k).toEqual([422, 'VALIDATION_FAILED']);
-    expect(await code({ kind: 'bodyfat', textVersion: 1, decision: 'revoked', eraseData: true })).toEqual([422, 'VALIDATION_FAILED']);
+    for (const k of KINDS) await decideAs(a.token, { kind: k, textVersion: 2, decision: k === 'bodyfat' ? 'declined' : 'granted' });
+    expect(await code({ kind: 'album', textVersion: 2, decision: 'granted', eraseData: true })).toEqual([422, 'VALIDATION_FAILED']);
+    for (const k of ['meal_ai', 'album_coach']) expect(await code({ kind: k, textVersion: 2, decision: 'revoked', eraseData: true }), k).toEqual([422, 'VALIDATION_FAILED']);
+    expect(await code({ kind: 'bodyfat', textVersion: 2, decision: 'revoked', eraseData: true })).toEqual([422, 'VALIDATION_FAILED']);
     expect(await q('SELECT 1 FROM consents WHERE athlete_id = $1 AND decision = $2', [a.id, 'revoked'])).toHaveLength(0);
-    for (const k of ['album', 'health_diary', 'health']) expect(await code({ kind: k, textVersion: 1, decision: 'revoked', eraseData: true }), k).toEqual([200, undefined]);
+    for (const k of ['album', 'health_diary', 'health']) expect(await code({ kind: k, textVersion: 2, decision: 'revoked', eraseData: true }), k).toEqual([200, undefined]);
     const metas = (await audits(a.id, 'consent.revoke')).map((r) => r.meta);
     expect(metas).toHaveLength(3);
     for (const m of metas) expect(m.eraseData).toBe(true);
     // eraseData: false e ausente gravam eraseData false
-    await decideAs(a.token, { kind: 'meal_ai', textVersion: 1, decision: 'revoked' });
-    await decideAs(a.token, { kind: 'album_coach', textVersion: 1, decision: 'revoked', eraseData: false });
+    await decideAs(a.token, { kind: 'meal_ai', textVersion: 2, decision: 'revoked' });
+    await decideAs(a.token, { kind: 'album_coach', textVersion: 2, decision: 'revoked', eraseData: false });
     const last = (await audits(a.id, 'consent.revoke')).slice(3).map((r) => r.meta);
     expect(last.map((m) => m.eraseData)).toEqual([false, false]);
   });
   it('bodyfat: granted com a chave desligada dá FEATURE_DISABLED 403 e não grava; declined é aceito', async () => {
     const a = await newAthleteToken();
-    const r = await decideAs(a.token, { kind: 'bodyfat', textVersion: 1, decision: 'granted' });
+    const r = await decideAs(a.token, { kind: 'bodyfat', textVersion: 2, decision: 'granted' });
     expect([r.status, r.body.error.code]).toEqual([403, 'FEATURE_DISABLED']);
     expect(await rows(a.id, 'bodyfat')).toHaveLength(0);
     expect(await audits(a.id, 'consent.grant')).toHaveLength(0);
-    expect((await decideAs(a.token, { kind: 'bodyfat', textVersion: 1, decision: 'declined' })).status).toBe(200);
+    expect((await decideAs(a.token, { kind: 'bodyfat', textVersion: 2, decision: 'declined' })).status).toBe(200);
   });
   it('treinador, administrador e administrador-treinador recebem 403 na rota 39 e nada é gravado', async () => {
     const before = (await q('SELECT count(*)::int AS n FROM consents'))[0].n;
     for (const t of [w.A.tokens.coach, w.A.tokens.admin, w.A.ids.adminCoachToken!]) {
-      const r = await decideAs(t, { kind: 'album', textVersion: 1, decision: 'granted' });
+      const r = await decideAs(t, { kind: 'album', textVersion: 2, decision: 'granted' });
       expect(r.status).toBe(403);
     }
     expect((await q('SELECT count(*)::int AS n FROM consents'))[0].n).toBe(before);
   });
   it('corpo inválido: tipo desconhecido, decisão desconhecida, texto 0 e campo extra de dado de saúde', async () => {
     const a = await newAthleteToken();
-    for (const body of [{ kind: 'terms', textVersion: 1, decision: 'granted' }, { kind: 'album', textVersion: 1, decision: 'x' }, { kind: 'album', textVersion: 0, decision: 'granted' }, {}]) {
+    for (const body of [{ kind: 'terms', textVersion: 2, decision: 'granted' }, { kind: 'album', textVersion: 2, decision: 'x' }, { kind: 'album', textVersion: 0, decision: 'granted' }, {}]) {
       const r = await decideAs(a.token, body);
       expect([400, 422]).toContain(r.status);
       expect(r.body.error.code).toBe('VALIDATION_FAILED');
@@ -234,7 +234,7 @@ describe('critério 4: regras da rota 39', () => {
   });
   it('dez chamadas simultâneas de granted do mesmo tipo gravam exatamente 1 linha', async () => {
     const a = await newAthleteToken();
-    const rs = await Promise.all(Array.from({ length: 10 }, () => decideAs(a.token, { kind: 'album_coach', textVersion: 1, decision: 'granted' })));
+    const rs = await Promise.all(Array.from({ length: 10 }, () => decideAs(a.token, { kind: 'album_coach', textVersion: 2, decision: 'granted' })));
     expect(rs.map((r) => r.status)).toEqual(Array(10).fill(200));
     expect(await rows(a.id, 'album_coach')).toHaveLength(1);
     expect(await audits(a.id, 'consent.grant')).toHaveLength(1);
@@ -242,12 +242,12 @@ describe('critério 4: regras da rota 39', () => {
   it('granted e revoked simultâneos terminam num estado só, igual à última linha do histórico', async () => {
     for (let i = 0; i < 4; i++) {
       const a = await newAthleteToken();
-      await decideAs(a.token, { kind: 'album', textVersion: 1, decision: 'granted' });
+      await decideAs(a.token, { kind: 'album', textVersion: 2, decision: 'granted' });
       const rs = await Promise.all([
-        decideAs(a.token, { kind: 'album', textVersion: 1, decision: 'revoked' }),
-        decideAs(a.token, { kind: 'album', textVersion: 1, decision: 'granted' }),
-        decideAs(a.token, { kind: 'album', textVersion: 1, decision: 'revoked' }),
-        decideAs(a.token, { kind: 'album', textVersion: 1, decision: 'granted' }),
+        decideAs(a.token, { kind: 'album', textVersion: 2, decision: 'revoked' }),
+        decideAs(a.token, { kind: 'album', textVersion: 2, decision: 'granted' }),
+        decideAs(a.token, { kind: 'album', textVersion: 2, decision: 'revoked' }),
+        decideAs(a.token, { kind: 'album', textVersion: 2, decision: 'granted' }),
       ]);
       for (const r of rs) expect([200, 422]).toContain(r.status);
       const hist = (await rows(a.id, 'album')).map((r) => r.decision);
@@ -261,15 +261,15 @@ describe('critério 4: regras da rota 39', () => {
 describe('critério 5: auditoria', () => {
   it('cada decisão gravada produz uma linha com o aluno como sujeito; a que não grava, nenhuma', async () => {
     const a = await newAthleteToken();
-    await decideAs(a.token, { kind: 'health', textVersion: 1, decision: 'granted' });
-    await decideAs(a.token, { kind: 'health', textVersion: 1, decision: 'granted' }); // repetida
-    await decideAs(a.token, { kind: 'health', textVersion: 1, decision: 'revoked' });
-    await decideAs(a.token, { kind: 'meal_ai', textVersion: 1, decision: 'declined' });
-    await decideAs(a.token, { kind: 'meal_ai', textVersion: 1, decision: 'declined' }); // repetida
-    await decideAs(a.token, { kind: 'album', textVersion: 1, decision: 'revoked' }); // 422
-    expect((await audits(a.id, 'consent.grant')).map((r) => r.meta)).toEqual([{ kind: 'health', textVersion: 1 }]);
-    expect((await audits(a.id, 'consent.revoke')).map((r) => r.meta)).toEqual([{ kind: 'health', textVersion: 1, eraseData: false }]);
-    expect((await audits(a.id, 'consent.decline')).map((r) => r.meta)).toEqual([{ kind: 'meal_ai', textVersion: 1 }]);
+    await decideAs(a.token, { kind: 'health', textVersion: 2, decision: 'granted' });
+    await decideAs(a.token, { kind: 'health', textVersion: 2, decision: 'granted' }); // repetida
+    await decideAs(a.token, { kind: 'health', textVersion: 2, decision: 'revoked' });
+    await decideAs(a.token, { kind: 'meal_ai', textVersion: 2, decision: 'declined' });
+    await decideAs(a.token, { kind: 'meal_ai', textVersion: 2, decision: 'declined' }); // repetida
+    await decideAs(a.token, { kind: 'album', textVersion: 2, decision: 'revoked' }); // 422
+    expect((await audits(a.id, 'consent.grant')).map((r) => r.meta)).toEqual([{ kind: 'health', textVersion: 2 }]);
+    expect((await audits(a.id, 'consent.revoke')).map((r) => r.meta)).toEqual([{ kind: 'health', textVersion: 2, eraseData: false }]);
+    expect((await audits(a.id, 'consent.decline')).map((r) => r.meta)).toEqual([{ kind: 'meal_ai', textVersion: 2 }]);
     const row = (await q(`SELECT actor_kind, actor_user_id, tenant_id FROM audit_log WHERE subject_user_id = $1 AND action = 'consent.grant'`, [a.id]))[0];
     expect(row).toMatchObject({ actor_kind: 'user', actor_user_id: a.id, tenant_id: w.A.tenantId });
   });

@@ -13,9 +13,9 @@ beforeAll(async () => {
 afterAll(async () => { await w?.close(); });
 
 const publish = (kind: string) =>
-  w.admin.query(`INSERT INTO consent_texts (kind, version, body_pt, body_sha256) VALUES ($1, 2, 'Texto novo', sha256(convert_to('Texto novo', 'UTF8')))`, [kind]);
+  w.admin.query(`INSERT INTO consent_texts (kind, version, body_pt, body_sha256) VALUES ($1, 3, 'Texto novo', sha256(convert_to('Texto novo', 'UTF8')))`, [kind]);
 const accept = (s: Student, kind: string) =>
-  api<any>(w.app, 'POST', '/v1/athletes/me/consents', { token: s.token, body: { kind, textVersion: 2, decision: 'granted' } });
+  api<any>(w.app, 'POST', '/v1/athletes/me/consents', { token: s.token, body: { kind, textVersion: 3, decision: 'granted' } });
 const VALUES = { kcal: 465, proteinG: 38, carbsG: 52, fatG: 9 };
 
 describe('critério 4b: texto de autorização antigo', () => {

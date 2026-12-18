@@ -67,6 +67,8 @@ const steps: { name: string; tables: string[]; funcs: string[] }[] = [
   { name: '202701010027_s6_privacy_rights', tables: ['deletion_requests', 'export_requests'], funcs: [] },
   // Correção da auditoria final: varredura de privacidade também nas equipes desativadas
   { name: '202701010028_s6_sweep_tenants', tables: [], funcs: ['gate_sweep_tenants'] },
+  // Aviso de privacidade versão 2: só textos novos em consent_texts
+  { name: '202701010033_aviso_v2', tables: [], funcs: [] },
 ];
 /** Última migração de cada etiqueta, do mesmo arquivo que o script usa. */
 const releases = JSON.parse(readFileSync(`${root}scripts/release-map.json`, 'utf8')) as Record<string, string>;

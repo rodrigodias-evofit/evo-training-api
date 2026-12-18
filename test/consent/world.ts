@@ -78,7 +78,7 @@ export async function createConsentWorld(label: string, poolMax = 12): Promise<C
   const w: ConsentWorld = {
     app, admin, td, A, B, athleteId: A.athleteId, athleteToken: A.tokens.athlete, coachToken: A.tokens.coach,
     decide: (kind, decision, o = {}) =>
-      api<any>(app, 'POST', '/v1/athletes/me/consents', { token: A.tokens.athlete, body: { kind, textVersion: o.textVersion ?? 1, decision, ...(o.eraseData === undefined ? {} : { eraseData: o.eraseData }) } }),
+      api<any>(app, 'POST', '/v1/athletes/me/consents', { token: A.tokens.athlete, body: { kind, textVersion: o.textVersion ?? 2, decision, ...(o.eraseData === undefined ? {} : { eraseData: o.eraseData }) } }),
     async decideAll(kinds) {
       for (const k of kinds) {
         const r = await w.decide(k, 'granted');

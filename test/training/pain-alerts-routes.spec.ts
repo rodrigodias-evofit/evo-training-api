@@ -155,13 +155,13 @@ describe('texto antigo (stale)', () => {
     const a = await student(['nota que não pode vazar']);
     expect((await list()).body.items.some((i: any) => i.athleteId === a.id)).toBe(true);
     const mark = () => api<any>(w.app, 'POST', `/v1/pain-alerts/${a.ids[0]}/seen`, { token: coach() });
-    await w.admin.query(`INSERT INTO consent_texts (kind, version, body_pt, body_sha256) VALUES ('health', 2, 'Texto novo', sha256(convert_to('Texto novo', 'UTF8')))`);
+    await w.admin.query(`INSERT INTO consent_texts (kind, version, body_pt, body_sha256) VALUES ('health', 3, 'Texto novo', sha256(convert_to('Texto novo', 'UTF8')))`);
     const r = await list();
     expect(r.status).toBe(200);
     expect(r.body.items.some((i: any) => i.athleteId === a.id)).toBe(false);
     expect(r.text).not.toContain('nota que não pode vazar');
     expect((await mark()).body.error.code).toBe('CONSENT_REQUIRED'); // a rota 68 também recusa em texto antigo
-    expect((await decideHealth(w, a.token, 'granted', { textVersion: 2 })).status).toBe(200);
+    expect((await decideHealth(w, a.token, 'granted', { textVersion: 3 })).status).toBe(200);
     expect((await list()).body.items.some((i: any) => i.athleteId === a.id)).toBe(true);
   });
 });

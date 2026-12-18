@@ -19,7 +19,7 @@ describe('texto de autorização antigo', () => {
     expect((await syncBatch(w, [measOp(kept, {})])).body.results[0].result).toBe('applied');
     expect((await listMeasurements(w, w.A.tokens.coach, w.A.athleteId)).status).toBe(200);
 
-    await w.admin.query(`INSERT INTO consent_texts (kind, version, body_pt, body_sha256) VALUES ('health_diary', 2, 'Texto novo', sha256(convert_to('Texto novo', 'UTF8')))`);
+    await w.admin.query(`INSERT INTO consent_texts (kind, version, body_pt, body_sha256) VALUES ('health_diary', 3, 'Texto novo', sha256(convert_to('Texto novo', 'UTF8')))`);
 
     const before = await count(w, 'SELECT count(*) AS n FROM body_measurements WHERE athlete_id = $1', [w.A.athleteId]);
     const id = randomUUID();
@@ -35,7 +35,7 @@ describe('texto de autorização antigo', () => {
     expect(await count(w, 'SELECT count(*) AS n FROM body_measurements WHERE id = $1', [kept])).toBe(0);
 
     // novo aceite, no texto 2: a operação retida no aparelho é enviada de novo e vale
-    expect((await decide(w, w.A.tokens.athlete, 'health_diary', 'granted', { textVersion: 2 })).status).toBe(200);
+    expect((await decide(w, w.A.tokens.athlete, 'health_diary', 'granted', { textVersion: 3 })).status).toBe(200);
     expect((await syncBatch(w, [measOp(id, {})])).body.results[0]).toMatchObject({ result: 'applied' });
     expect((await listMeasurements(w, w.A.tokens.athlete)).status).toBe(200);
     expect((await listMeasurements(w, w.A.tokens.coach, w.A.athleteId)).status).toBe(200);

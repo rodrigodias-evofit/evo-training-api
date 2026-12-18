@@ -45,7 +45,7 @@ describe('critério 4: autorizações (b) e (f)', () => {
     const { mealId } = await mealWithPhoto(w, s);
     const r = await analyze(w, s.token, mealId);
     expect(r.status).toBe(202);
-    expect((await api<any>(w.app, 'POST', '/v1/athletes/me/consents', { token: s.token, body: { kind: 'meal_ai', textVersion: 1, decision: 'revoked' } })).status).toBe(200);
+    expect((await api<any>(w.app, 'POST', '/v1/athletes/me/consents', { token: s.token, body: { kind: 'meal_ai', textVersion: 2, decision: 'revoked' } })).status).toBe(200);
     w.fake.reset();
     await drainMeal(w);
     expect(w.fake.sent).toBe(0);
@@ -91,7 +91,7 @@ describe('critério 4: autorizações (b) e (f)', () => {
     expect((await analyze(w, s.token, mealId)).status).toBe(202);
     await drainMeal(w);
     expect((await analysisRows(w, mealId))[0].status).toBe('ready');
-    expect((await api<any>(w.app, 'POST', '/v1/athletes/me/consents', { token: s.token, body: { kind: 'meal_ai', textVersion: 1, decision: 'revoked' } })).status).toBe(200);
+    expect((await api<any>(w.app, 'POST', '/v1/athletes/me/consents', { token: s.token, body: { kind: 'meal_ai', textVersion: 2, decision: 'revoked' } })).status).toBe(200);
     expect((await analysisRows(w, mealId))[0]).toMatchObject({ status: 'discarded', kcal_est: null, foods: null, margin_pct: null, protein_est: null });
     expect(consentErr(await confirm(w, s.token, mealId, { kcal: 465, proteinG: 38, carbsG: 52, fatG: 9 }))).toEqual([403, 'CONSENT_REQUIRED', ['meal_ai']]);
   });

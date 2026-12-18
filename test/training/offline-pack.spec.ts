@@ -198,10 +198,10 @@ describe('texto antigo (stale)', () => {
   it('stale (texto antigo) nunca vira granted; depois do novo aceite volta a granted', async () => {
     const a = await newAthlete(w, w.A, { health: true });
     expect(await states(a.token)).toBe('granted');
-    await w.admin.query(`INSERT INTO consent_texts (kind, version, body_pt, body_sha256) VALUES ('health', 2, 'Texto novo', sha256(convert_to('Texto novo', 'UTF8')))`);
+    await w.admin.query(`INSERT INTO consent_texts (kind, version, body_pt, body_sha256) VALUES ('health', 3, 'Texto novo', sha256(convert_to('Texto novo', 'UTF8')))`);
     expect(await states(a.token)).toBe('stale');
     expect((await get(a.token)).body.consents).toMatchObject({ health: 'stale' });
-    expect((await decideHealth(w, a.token, 'granted', { textVersion: 2 })).status).toBe(200);
+    expect((await decideHealth(w, a.token, 'granted', { textVersion: 3 })).status).toBe(200);
     expect(await states(a.token)).toBe('granted');
   });
 });

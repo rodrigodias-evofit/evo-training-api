@@ -22,7 +22,7 @@ describe('texto de autorização antigo', () => {
     const coachUrl = (await link(w, w.A.tokens.coach, photoId)).body.url as string;
     expect((await openUrl(w, coachUrl)).status).toBe(200);
 
-    await w.admin.query(`INSERT INTO consent_texts (kind, version, body_pt, body_sha256) VALUES ('health_diary', 2, 'Texto novo', sha256(convert_to('Texto novo', 'UTF8')))`);
+    await w.admin.query(`INSERT INTO consent_texts (kind, version, body_pt, body_sha256) VALUES ('health_diary', 3, 'Texto novo', sha256(convert_to('Texto novo', 'UTF8')))`);
 
     freeUploads(w);
     expect(code(await upload(w, w.A.tokens.athlete, await jpegWithMetadata()))).toEqual([403, 'CONSENT_REQUIRED']);
@@ -43,7 +43,7 @@ describe('texto de autorização antigo', () => {
     expect((await syncBatch(w, [mealOp(w.A.ids.mealId!, null, { rev: 2, deleted: true })])).body.results[0]).toMatchObject({ result: 'applied' });
 
     // novo aceite, no texto 2
-    expect((await decide(w, w.A.tokens.athlete, 'health_diary', 'granted', { textVersion: 2 })).status).toBe(200);
+    expect((await decide(w, w.A.tokens.athlete, 'health_diary', 'granted', { textVersion: 3 })).status).toBe(200);
     expect((await syncBatch(w, [mealOp(randomUUID(), {})])).body.results[0]).toMatchObject({ result: 'applied' });
     expect((await api<any>(w.app, 'GET', '/v1/athletes/me/meals', { token: w.A.tokens.athlete })).status).toBe(200);
     expect((await openUrl(w, coachUrl)).status).toBe(200);

@@ -401,7 +401,7 @@ describe('critério 7 (c2): texto vencido', () => {
     const s = await withHealth();
     const id = await seed(s.id);
     expect((await listAs(s.id, w.coachToken)).status).toBe(200);
-    await w.admin.query(`INSERT INTO consent_texts (kind, version, body_pt, body_sha256) VALUES ('health', 2, 'Texto novo', sha256(convert_to('Texto novo', 'UTF8')))`);
+    await w.admin.query(`INSERT INTO consent_texts (kind, version, body_pt, body_sha256) VALUES ('health', 3, 'Texto novo', sha256(convert_to('Texto novo', 'UTF8')))`);
     expect((await postAs('me', s.token, knee)).body.error.code).toBe('CONSENT_REQUIRED');
     expect((await postAs(s.id, w.coachToken, knee)).body.error.code).toBe('CONSENT_REQUIRED');
     expect((await patchAs(s.id, id, w.coachToken, { status: 'closed' })).body.error.code).toBe('CONSENT_REQUIRED');
@@ -409,7 +409,7 @@ describe('critério 7 (c2): texto vencido', () => {
     expect((await listAs(s.id, w.coachToken)).body.error.code).toBe('CONSENT_REQUIRED');
     expect((await listAs('me', s.token)).body).toEqual({ injuries: [], hiddenByConsent: true });
     expect(await stored(s.id)).toHaveLength(1);
-    expect((await s.decide('health', 'granted', { textVersion: 2 })).status).toBe(200);
+    expect((await s.decide('health', 'granted', { textVersion: 3 })).status).toBe(200);
     expect((await listAs(s.id, w.coachToken)).body.injuries).toHaveLength(1);
     expect((await listAs('me', s.token)).body.hiddenByConsent).toBe(false);
     expect((await postAs('me', s.token, { region: 'hip', startedOn: '2026-01-05' })).status).toBe(201);

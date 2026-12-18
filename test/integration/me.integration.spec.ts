@@ -88,16 +88,16 @@ describe('critério 9: termos', () => {
     await createUser(admin, A, email);
     token = await loginAs(email);
     const me = await api<{ termsPending: unknown[] }>(app, 'GET', '/v1/me', { token });
-    expect(me.body.termsPending).toEqual([{ docKind: 'terms', version: 1 }, { docKind: 'privacy', version: 1 }].sort((a, b) => (a.docKind < b.docKind ? 1 : -1)));
+    expect(me.body.termsPending).toEqual([{ docKind: 'terms', version: 1 }, { docKind: 'privacy', version: 2 }].sort((a, b) => (a.docKind < b.docKind ? 1 : -1)));
     const t = await api<{ documents: Array<{ docKind: string; version: number; bodyPt: string; accepted: boolean; acceptedAt: string | null }> }>(app, 'GET', '/v1/me/terms', { token });
-    expect(t.body.documents.map((d) => [d.docKind, d.version, d.accepted, d.acceptedAt])).toEqual([['terms', 1, false, null], ['privacy', 1, false, null]]);
+    expect(t.body.documents.map((d) => [d.docKind, d.version, d.accepted, d.acceptedAt])).toEqual([['terms', 1, false, null], ['privacy', 2, false, null]]);
     expect(t.body.documents[0]!.bodyPt).toContain('Termos de uso do Evo-Training');
   });
 
   it('aceitar a versão vigente grava uma linha, esvazia termsPending e repetir não duplica', async () => {
     for (let i = 0; i < 2; i++) {
-      for (const docKind of ['terms', 'privacy']) {
-        expect((await api(app, 'POST', '/v1/me/terms-acceptances', { token, body: { docKind, version: 1 } })).status).toBe(204);
+      for (const [docKind, version] of [['terms', 1], ['privacy', 2]] as const) {
+        expect((await api(app, 'POST', '/v1/me/terms-acceptances', { token, body: { docKind, version } })).status).toBe(204);
       }
     }
     const n = await admin.query(`SELECT count(*)::int AS n FROM terms_acceptances a JOIN users u ON u.id = a.user_id WHERE u.email = $1`, [email]);

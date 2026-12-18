@@ -115,7 +115,7 @@ export const routeCases: RouteCase[] = [
   { n: 37, contract: 'GET /v1/consents/texts', method: 'GET', build: () => ({ path: '/v1/consents/texts' }), expect: everyone(200) },
   { n: 38, contract: 'GET /v1/athletes/me/consents', method: 'GET', build: () => ({ path: '/v1/athletes/me/consents' }), expect: only(['athlete'], 200) },
   // Só o aluno decide: recusar bodyfat é idempotente e não depende da chave desligada.
-  { n: 39, contract: 'POST /v1/athletes/me/consents', method: 'POST', build: () => ({ path: '/v1/athletes/me/consents', body: { kind: 'bodyfat', textVersion: 1, decision: 'declined' } }), expect: only(['athlete'], 200) },
+  { n: 39, contract: 'POST /v1/athletes/me/consents', method: 'POST', build: () => ({ path: '/v1/athletes/me/consents', body: { kind: 'bodyfat', textVersion: 2, decision: 'declined' } }), expect: only(['athlete'], 200) },
   // Ficha, marcas e lesões (HIST-ET-011). O gate decide: administrador lê a ficha e nunca escreve; só o treinador vinculado ou o próprio aluno chegam a marcas e lesões.
   { n: 29, contract: 'GET /v1/athletes/{athleteId}/profile', method: 'GET', build: (w) => ({ path: `/v1/athletes/${w.athleteId}/profile` }), expect: only(['admin', 'coach', 'athlete', 'adminCoach'], 200, 403, { otherTeamAdmin: 404 }) },
   {
