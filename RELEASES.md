@@ -1,5 +1,24 @@
 # Versões
 
+## v0.6.0 | 18/12/2026 | Sprint 5, turmas, WOD, refeições e análise por IA
+
+**Entrou**
+- Turmas e WOD (HIST-ET-021): o treinador monta o WOD em blocos, com Rx e escalado, e publica para uma turma.
+- WOD no aplicativo e PDF do WOD (HIST-ET-022): o aluno registra o resultado; o quadro mostra só quem ativou a opção. O PDF do WOD não leva nome, resultado nem observações.
+- Refeições com foto (HIST-ET-023): a foto é guardada cifrada (AES-256-GCM, uma chave por arquivo) e abre por link assinado de 300 s. O treinador só vê com as autorizações (a) e (f), e cada abertura vai para a auditoria.
+- Análise de refeição por IA (HIST-ET-024): desligada por padrão. Só roda com a chave de recurso, a autorização (b) `meal_ai` e a (f). Nenhum nome ou dado pessoal vai no pedido, e o treinador nunca recebe a análise.
+- O limite por IP conta pedidos com e sem token em separado. Antes, os pedidos com token de um IP compartilhado travavam o link de foto.
+- `scripts/verificar --rollback` confere a volta para a v0.5.0 e mostra as linhas do esquema que mudaram.
+
+**Testes:** 1105 testes rápidos e 2208 com banco. Também passou o teste real do sprint 5, com API, banco, serviço de PDF, web e aplicativo reais: turma e WOD com PDF, resultado e quadro, refeição com foto cifrada e sem EXIF, acesso do treinador com e sem autorização e revogação.
+
+**Sem teste ou com limite conhecido**
+- Provedor de IA real e armazenamento S3 real. Antes de ligar a análise, o dono define o limite de gasto e alguém confere uma chamada real com imagem de teste.
+- O limite por IP vale por instância.
+- Antes de subir o trabalhador em produção, rode `node scripts/migrate-pgboss.mjs`. A API precisa de `PHOTO_MASTER_KEY` e `PHOTO_LINK_SECRET`.
+
+**Como voltar:** `node scripts/migrate-down.mjs v0.5.0 --confirm-data-loss` apaga turmas, WODs, resultados, refeições, fotos e análises. Depois, coloque a imagem da v0.5.0.
+
 ## v0.5.0 | 17/12/2026 | Sprint 4, PDF da semana e treino sem internet
 
 **Entrou**
