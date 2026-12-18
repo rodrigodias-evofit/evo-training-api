@@ -327,18 +327,17 @@ export const pendingS4: string[] = [
 ];
 
 /**
- * Rotas autenticadas do sprint 5 que só têm o contrato: os controladores respondem 501 até a etapa 2. Hoje a lista está vazia:
+ * Rotas autenticadas do sprint 5 que tinham só o contrato. A lista está vazia e fica como registro: o erro 501 saiu do código na auditoria
+ * final, e uma rota nova entra direto na matriz (routeCases). Histórico:
  * a HIST-ET-022 tirou 81 a 83, a HIST-ET-023 tirou 84, 85, 88, 89 e 91 e a HIST-ET-024 tirou 86 e 87.
- * `as` é uma persona que passa pelo papel da rota; o spec exige o 501 com ela e reprova se a rota responder outra coisa sem sair desta lista.
- * Cada história tira as suas daqui e põe na matriz (routeCases). A rota 90 não entra: é pública (link assinado) e fica fora da matriz.
+ * A rota 90 não entra: é pública (link assinado) e fica fora da matriz.
  */
 export const pendingS5: Array<{ n: number; contract: string; method: string; path: string; as: Persona; body?: unknown; headers?: Record<string, string> }> = [
 ];
 
 /**
- * Rotas autenticadas do sprint 6 (HIST-ET-025 a 028) que só têm o contrato: os controladores respondem 501 até a etapa 2.
- * `as` é uma persona que passa pelo papel da rota; o spec exige o 501 com ela, exige 401 sem token e reprova se a rota responder outra coisa
- * sem sair desta lista. Cada história tira as suas daqui e põe na matriz (routeCases). As rotas 100 (link assinado) e 103 (aviso) não entram: são públicas.
+ * Rotas autenticadas do sprint 6 (HIST-ET-025 a 028) que tinham só o contrato. A lista está vazia pelo mesmo motivo da lista do sprint 5:
+ * as quatro histórias puseram as rotas na matriz (routeCases). As rotas 100 (link assinado) e 103 (aviso) não entram: são públicas.
  * As chaves de idempotência são geradas a cada leitura de `headers`, para que duas chamadas não reaproveitem a resposta guardada.
  */
 export const pendingS6: Array<{ n: number; contract: string; method: string; path: string; as: Persona; body?: unknown; readonly headers?: Record<string, string> }> = [
