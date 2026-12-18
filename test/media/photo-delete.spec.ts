@@ -1,6 +1,7 @@
 // HIST-ET-023, critérios 6, 20 e 21: apagar foto passa sempre por PhotoService.markDeleting; a foto nunca fica órfã.
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { openHealth } from '../support/health-text.js';
 import { PhotoDeletingHooks, PhotoService } from '../../src/modules/media/index.js';
 import { Db } from '../../src/platform/db/index.js';
 import { api } from '../support/app.js';
@@ -169,8 +170,8 @@ describe('foto nunca fica órfã (critério 21)', () => {
       const mealId = randomUUID();
       const r = await syncBatch(w, [mealOp(mealId, { photoId, description: 'Sopa de legumes' })]);
       expect(r.body.results[0], photoId).toMatchObject({ result: 'applied', serverRev: 1, photoDropped: true });
-      const m = (await w.admin.query('SELECT photo_id, description FROM meals WHERE id = $1', [mealId])).rows[0];
-      expect([m.photo_id, m.description]).toEqual([null, 'Sopa de legumes']);
+      const m = (await w.admin.query('SELECT photo_id, tenant_id, description_enc FROM meals WHERE id = $1', [mealId])).rows[0];
+      expect([m.photo_id, openHealth('meals', m.tenant_id, mealId, m.description_enc)]).toEqual([null, 'Sopa de legumes']);
     }
     await drainPurge(w);
   });

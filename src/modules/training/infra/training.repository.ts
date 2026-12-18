@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { HealthText } from '../../../platform/crypto/index.js';
 import { Db } from '../../../platform/db/index.js';
 
 /** Linha atual de uma entidade de sincronização, lida com `FOR UPDATE`. */
@@ -43,10 +44,14 @@ export interface PackSetRow {
 /**
  * SQL das tabelas `workout_sessions`, `workout_sets` e `pain_alerts`, sempre na transação atual (a RLS limita à equipe).
  * Também lê, só para conferir, as tabelas `exercises`, `week_*` e `teams`: o módulo `weeks` e o catálogo não expõem estas consultas pelo `index.js`.
+ * A nota da sessão e a do alerta de dor são texto livre de saúde: ficam cifradas em `note_enc` (migração 031) e só abrem aqui.
  */
 @Injectable()
 export class TrainingRepository {
-  constructor(private readonly db: Db) {}
+  constructor(
+    private readonly db: Db,
+    private readonly text: HealthText,
+  ) {}
 
   // ---- Relógio e pais ----
   async dbNow(): Promise<Date> {
@@ -99,11 +104,12 @@ export class TrainingRepository {
   /** Grava só se a revisão é maior que a gravada e o aluno é o mesmo. `null`: nada foi gravado (outra transação chegou antes com a mesma revisão ou maior). */
   async upsertSession(w: SessionWrite): Promise<number | null> {
     const r = await this.db.client().$queryRaw<{ client_rev: number }[]>`
-      INSERT INTO workout_sessions (id, tenant_id, athlete_id, week_version_id, day_index, device_id, started_at, finished_at, effort_rpe, note, client_rev, deleted_at)
+      INSERT INTO workout_sessions (id, tenant_id, athlete_id, week_version_id, day_index, device_id, started_at, finished_at, effort_rpe, note_enc, client_rev, deleted_at)
       VALUES (${w.id}::uuid, app_tenant_id(), ${w.athleteId}::uuid, ${w.weekVersionId}::uuid, ${w.dayIndex}::smallint, ${w.deviceId}::uuid, ${w.startedAt}::timestamptz,
-              ${w.finishedAt}::timestamptz, ${w.effortRpe}::numeric, ${w.note}, ${w.rev}::int, CASE WHEN ${w.deleted}::boolean THEN now() ELSE NULL END)
+              ${w.finishedAt}::timestamptz, ${w.effortRpe}::numeric, ${this.text.sealOrNull('workout_sessions', 'note', w.id, w.note)}::bytea, ${w.rev}::int,
+              CASE WHEN ${w.deleted}::boolean THEN now() ELSE NULL END)
       ON CONFLICT (id) DO UPDATE SET day_index = EXCLUDED.day_index, device_id = EXCLUDED.device_id, started_at = EXCLUDED.started_at, finished_at = EXCLUDED.finished_at,
-        effort_rpe = EXCLUDED.effort_rpe, note = EXCLUDED.note, client_rev = EXCLUDED.client_rev, deleted_at = EXCLUDED.deleted_at, received_at = now()
+        effort_rpe = EXCLUDED.effort_rpe, note_enc = EXCLUDED.note_enc, client_rev = EXCLUDED.client_rev, deleted_at = EXCLUDED.deleted_at, received_at = now()
       WHERE workout_sessions.client_rev < EXCLUDED.client_rev AND workout_sessions.athlete_id = EXCLUDED.athlete_id
       RETURNING client_rev`;
     return r[0]?.client_rev ?? null;
@@ -140,9 +146,10 @@ export class TrainingRepository {
 
   async upsertAlert(w: AlertWrite): Promise<number | null> {
     const r = await this.db.client().$queryRaw<{ client_rev: number }[]>`
-      INSERT INTO pain_alerts (id, tenant_id, athlete_id, session_id, exercise_id, note, client_rev, deleted_at)
-      VALUES (${w.id}::uuid, app_tenant_id(), ${w.athleteId}::uuid, ${w.sessionId}::uuid, ${w.exerciseId}::uuid, ${w.note}, ${w.rev}::int, CASE WHEN ${w.deleted}::boolean THEN now() ELSE NULL END)
-      ON CONFLICT (id) DO UPDATE SET exercise_id = EXCLUDED.exercise_id, note = EXCLUDED.note, client_rev = EXCLUDED.client_rev, deleted_at = EXCLUDED.deleted_at, received_at = now()
+      INSERT INTO pain_alerts (id, tenant_id, athlete_id, session_id, exercise_id, note_enc, client_rev, deleted_at)
+      VALUES (${w.id}::uuid, app_tenant_id(), ${w.athleteId}::uuid, ${w.sessionId}::uuid, ${w.exerciseId}::uuid, ${this.text.sealOrNull('pain_alerts', 'note', w.id, w.note)}::bytea,
+              ${w.rev}::int, CASE WHEN ${w.deleted}::boolean THEN now() ELSE NULL END)
+      ON CONFLICT (id) DO UPDATE SET exercise_id = EXCLUDED.exercise_id, note_enc = EXCLUDED.note_enc, client_rev = EXCLUDED.client_rev, deleted_at = EXCLUDED.deleted_at, received_at = now()
       WHERE pain_alerts.client_rev < EXCLUDED.client_rev AND pain_alerts.athlete_id = EXCLUDED.athlete_id
       RETURNING client_rev`;
     return r[0]?.client_rev ?? null;
@@ -179,12 +186,14 @@ export class TrainingRepository {
   }
 
   async findSession(id: string): Promise<SessionDetailRow | null> {
-    const r = await this.db.client().$queryRaw<SessionDetailRow[]>`
-      SELECT s.id, s.athlete_id, s.week_version_id, s.day_index, s.started_at, s.finished_at, s.effort_rpe::float8 AS effort_rpe, s.note, s.received_at,
+    const r = await this.db.client().$queryRaw<Array<Omit<SessionDetailRow, 'note'> & { note_enc: Uint8Array | null }>>`
+      SELECT s.id, s.athlete_id, s.week_version_id, s.day_index, s.started_at, s.finished_at, s.effort_rpe::float8 AS effort_rpe, s.note_enc, s.received_at,
              EXISTS (SELECT 1 FROM week_versions pub WHERE pub.week_id = v.week_id AND pub.state = 'published' AND pub.id <> v.id) AS superseded
       FROM workout_sessions s JOIN week_versions v ON v.id = s.week_version_id
       WHERE s.id = ${id}::uuid AND s.deleted_at IS NULL`;
-    return r[0] ?? null;
+    if (!r[0]) return null;
+    const { note_enc, ...row } = r[0];
+    return { ...row, note: this.text.open('workout_sessions', 'note', row.id, note_enc) };
   }
 
   async sessionSets(sessionId: string): Promise<SessionSetRow[]> {
@@ -205,13 +214,14 @@ export class TrainingRepository {
   }
 
   async listUnseenAlerts(p: { athleteIds: string[]; after: { at: string; id: string } | null; limit: number }): Promise<PainAlertRow[]> {
-    return this.db.client().$queryRaw<PainAlertRow[]>`
-      SELECT a.id, a.athlete_id, u.name AS athlete_name, a.session_id, a.exercise_id, e.name_pt AS exercise_name, a.created_at, a.seen_at, a.note
+    const rows = await this.db.client().$queryRaw<Array<Omit<PainAlertRow, 'note'> & { note_enc: Uint8Array | null }>>`
+      SELECT a.id, a.athlete_id, u.name AS athlete_name, a.session_id, a.exercise_id, e.name_pt AS exercise_name, a.created_at, a.seen_at, a.note_enc
       FROM pain_alerts a JOIN users u ON u.id = a.athlete_id JOIN exercises e ON e.id = a.exercise_id
       WHERE a.athlete_id = ANY(${p.athleteIds}::uuid[]) AND a.seen_at IS NULL AND a.deleted_at IS NULL
         AND (${p.after?.at ?? null}::timestamptz IS NULL OR (a.created_at, a.id) < (${p.after?.at ?? null}::timestamptz, ${p.after?.id ?? null}::uuid))
       ORDER BY a.created_at DESC, a.id DESC
       LIMIT ${p.limit + 1}::int`;
+    return rows.map(({ note_enc, ...a }) => ({ ...a, note: this.text.open('pain_alerts', 'note', a.id, note_enc) }));
   }
 
   async findAlert(id: string): Promise<{ id: string; athleteId: string } | null> {

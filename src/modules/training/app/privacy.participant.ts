@@ -1,19 +1,21 @@
 import { Injectable } from '@nestjs/common';
+import { HealthText } from '../../../platform/crypto/index.js';
 import { Db } from '../../../platform/db/index.js';
 import { readPaged, type ErasePhase, type ExportEntry, type PersonalDataParticipant } from '../../../platform/privacy/index.js';
 
 interface SessionRow {
-  id: string; week_version_id: string; day_index: number; started_at: Date; finished_at: Date | null; effort_rpe: string | null; note: string | null;
+  id: string; week_version_id: string; day_index: number; started_at: Date; finished_at: Date | null; effort_rpe: string | null; note_enc: Uint8Array | null;
 }
 interface SetRow {
   id: string; session_id: string; exercise_id: string; set_no: number; load_kg: string | null; reps: number | null; rpe: string | null; done: boolean; performed_at: Date;
 }
-interface PainRow { id: string; session_id: string; exercise_id: string; note: string | null; created_at: Date; seen_at: Date | null }
+interface PainRow { id: string; session_id: string; exercise_id: string; note_enc: Uint8Array | null; created_at: Date; seen_at: Date | null }
 const num = (v: string | null): number | null => (v === null ? null : Number(v));
 
 /**
  * Participante de dados pessoais do módulo `training` (HIST-ET-027). Fase `health`: os alertas de dor (dado de saúde, L-4).
  * Fase `rest`: as sessões (as séries saem em cascata). Roda antes de `weeks`: `workout_sessions.week_version_id` é ON DELETE RESTRICT.
+ * As notas cifradas saem abertas na exportação: o arquivo é só do próprio titular.
  */
 @Injectable()
 export class TrainingPrivacyParticipant implements PersonalDataParticipant {
@@ -22,17 +24,20 @@ export class TrainingPrivacyParticipant implements PersonalDataParticipant {
   readonly keeps = [] as const;
   readonly order = 60;
 
-  constructor(private readonly db: Db) {}
+  constructor(
+    private readonly db: Db,
+    private readonly text: HealthText,
+  ) {}
 
   async *export(athleteId: string): AsyncIterable<ExportEntry> {
     const sessions = await readPaged((after, limit) => this.db.transaction(() => this.db.client().$queryRaw<SessionRow[]>`
-      SELECT id, week_version_id, day_index::int AS day_index, started_at, finished_at, effort_rpe::text AS effort_rpe, note FROM workout_sessions
+      SELECT id, week_version_id, day_index::int AS day_index, started_at, finished_at, effort_rpe::text AS effort_rpe, note_enc FROM workout_sessions
       WHERE athlete_id = ${athleteId}::uuid AND (${after}::uuid IS NULL OR id > ${after}::uuid) ORDER BY id LIMIT ${limit}::int`));
     yield {
       path: 'sessoes',
       json: sessions.map((s) => ({
         id: s.id, versaoSemanaId: s.week_version_id, dia: s.day_index, inicio: s.started_at.toISOString(), fim: s.finished_at?.toISOString() ?? null,
-        esforcoRpe: num(s.effort_rpe), nota: s.note,
+        esforcoRpe: num(s.effort_rpe), nota: this.text.open('workout_sessions', 'note', s.id, s.note_enc),
       })),
     };
     const sets = await readPaged((after, limit) => this.db.transaction(() => this.db.client().$queryRaw<SetRow[]>`
@@ -46,11 +51,11 @@ export class TrainingPrivacyParticipant implements PersonalDataParticipant {
       })),
     };
     const pains = await readPaged((after, limit) => this.db.transaction(() => this.db.client().$queryRaw<PainRow[]>`
-      SELECT id, session_id, exercise_id, note, created_at, seen_at FROM pain_alerts
+      SELECT id, session_id, exercise_id, note_enc, created_at, seen_at FROM pain_alerts
       WHERE athlete_id = ${athleteId}::uuid AND (${after}::uuid IS NULL OR id > ${after}::uuid) ORDER BY id LIMIT ${limit}::int`));
     yield {
       path: 'alertas-dor',
-      json: pains.map((p) => ({ id: p.id, sessaoId: p.session_id, exercicioId: p.exercise_id, nota: p.note, criadoEm: p.created_at.toISOString(), vistoEm: p.seen_at?.toISOString() ?? null })),
+      json: pains.map((p) => ({ id: p.id, sessaoId: p.session_id, exercicioId: p.exercise_id, nota: this.text.open('pain_alerts', 'note', p.id, p.note_enc), criadoEm: p.created_at.toISOString(), vistoEm: p.seen_at?.toISOString() ?? null })),
     };
   }
 

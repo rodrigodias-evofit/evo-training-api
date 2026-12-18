@@ -2,6 +2,7 @@
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildTrainingWorld, type TrainingWorld } from './harness.js';
+import { openHealth } from '../support/health-text.js';
 
 let w: TrainingWorld;
 beforeAll(async () => { w = await buildTrainingWorld('trainrls', 4); });
@@ -63,13 +64,13 @@ describe('RLS das tabelas do treino', () => {
       await c.query('ROLLBACK TO SAVEPOINT a');
       const upsert = c.query(
         `INSERT INTO workout_sessions (id, tenant_id, athlete_id, week_version_id, day_index, device_id, started_at, client_rev) VALUES ($1, $2, $3, $4, 1, gen_random_uuid(), now(), 50)
-         ON CONFLICT (id) DO UPDATE SET note = 'invasor', client_rev = 50 WHERE workout_sessions.client_rev < 50`,
+         ON CONFLICT (id) DO UPDATE SET note_enc = NULL, client_rev = 50 WHERE workout_sessions.client_rev < 50`,
         [sid, w.B.tenantId, w.B.athleteId, w.B.ids.weekVersionId],
       );
       expect(await failure(upsert)).toBe('42501');
     });
-    const row = (await w.admin.query('SELECT tenant_id, note, client_rev FROM workout_sessions WHERE id = $1', [sid])).rows[0];
-    expect(row).toEqual({ tenant_id: w.A.tenantId, note: 'Anotação de exemplo', client_rev: 1 });
+    const row = (await w.admin.query('SELECT tenant_id, note_enc, client_rev FROM workout_sessions WHERE id = $1', [sid])).rows[0];
+    expect({ ...row, note_enc: openHealth('workout_sessions', row.tenant_id, sid, row.note_enc) }).toEqual({ tenant_id: w.A.tenantId, note_enc: 'Anotação de exemplo', client_rev: 1 });
   });
 
   it('sem equipe no contexto, o papel app não vê nenhuma linha', async () => {

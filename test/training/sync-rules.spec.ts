@@ -5,12 +5,16 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TrainingRepository, type SessionWrite } from '../../src/modules/training/infra/training.repository.js';
 import { Db } from '../../src/platform/db/index.js';
 import { api } from '../support/app.js';
+import { openHealth } from '../support/health-text.js';
 import { buildTrainingWorld, count, freeLimiter, one, op, resetSeq, sessionData, setData, sync, type TrainingWorld } from './harness.js';
 
 let w: TrainingWorld;
 beforeAll(async () => { w = await buildTrainingWorld('syncrules'); });
 afterAll(async () => { await w?.close(); });
-const rowOf = async (id: string) => (await w.admin.query('SELECT client_rev, effort_rpe, note, deleted_at, received_at FROM workout_sessions WHERE id = $1', [id])).rows[0];
+const rowOf = async (id: string) => {
+  const r = (await w.admin.query('SELECT tenant_id, client_rev, effort_rpe, note_enc, deleted_at, received_at FROM workout_sessions WHERE id = $1', [id])).rows[0];
+  return r && { ...r, note: openHealth('workout_sessions', r.tenant_id, id, r.note_enc) }; // a nota fica cifrada no banco (migração 031)
+};
 
 describe('revisão (client_rev)', () => {
   it('rev maior atualiza (applied), rev igual é duplicate e rev menor é stale: nada muda nos dois últimos', async () => {

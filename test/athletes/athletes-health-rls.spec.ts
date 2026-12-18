@@ -44,7 +44,7 @@ describe.each(['athlete_profiles', 'athlete_equipment', 'athlete_marks', 'injuri
   });
   it('SELECT, UPDATE e DELETE da equipe B não alcançam a linha da A', async () => {
     expect(await asTeam(B, () => q(`SELECT 1 FROM ${table} WHERE athlete_id = $1::uuid`, A.athleteId))).toHaveLength(0);
-    const upd = table === 'injuries' ? `UPDATE injuries SET note = 'x' WHERE athlete_id = $1::uuid` : table === 'athlete_profiles' ? `UPDATE athlete_profiles SET show_on_board = true WHERE athlete_id = $1::uuid` : table === 'athlete_marks' ? `UPDATE athlete_marks SET one_rm_kg = 1 WHERE athlete_id = $1::uuid` : `UPDATE athlete_equipment SET equipment_code = 'band' WHERE athlete_id = $1::uuid`;
+    const upd = table === 'injuries' ? `UPDATE injuries SET note_enc = NULL WHERE athlete_id = $1::uuid` : table === 'athlete_profiles' ? `UPDATE athlete_profiles SET show_on_board = true WHERE athlete_id = $1::uuid` : table === 'athlete_marks' ? `UPDATE athlete_marks SET one_rm_kg = 1 WHERE athlete_id = $1::uuid` : `UPDATE athlete_equipment SET equipment_code = 'band' WHERE athlete_id = $1::uuid`;
     expect(await asTeam(B, () => db.client().$executeRawUnsafe(upd, A.athleteId))).toBe(0);
     expect(await asTeam(B, () => db.client().$executeRawUnsafe(`DELETE FROM ${table} WHERE athlete_id = $1::uuid`, A.athleteId))).toBe(0);
     expect((await admin.query(`SELECT 1 FROM ${table} WHERE athlete_id = $1`, [A.athleteId])).rowCount).toBeGreaterThan(0);

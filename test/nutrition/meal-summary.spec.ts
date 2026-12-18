@@ -2,6 +2,7 @@
 // HIST-ET-023, critério 10: resumo do dia no fuso da equipe (America/Sao_Paulo no seed), só refeições confirmadas com valor somam.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { sealHealth } from '../support/health-text.js';
 import { api } from '../support/app.js';
 import { grantConsent } from '../support/seed-full.js';
 import { buildMediaWorld, mealOp, syncBatch, type MediaWorld } from '../media/support.js';
@@ -26,7 +27,10 @@ describe('resumo do dia', () => {
     const r = await syncBatch(w, ops, a.token);
     expect((r.body.results as any[]).every((x) => x.result === 'applied')).toBe(true);
     // não confirmada (a HIST-ET-024 cria esse caso): aparece na lista e não soma
-    await w.admin.query(`INSERT INTO meals (tenant_id, athlete_id, eaten_at, kind, description, kcal, confirmed, source) VALUES ($1, $2, '2026-11-05T13:00:00Z', 'snack', 'Estimativa', 5000, false, 'ai')`, [w.A.tenantId, a.id]);
+    const estimateId = randomUUID();
+    await w.admin.query(`INSERT INTO meals (id, tenant_id, athlete_id, eaten_at, kind, description_enc, kcal, confirmed, source) VALUES ($1, $2, $3, '2026-11-05T13:00:00Z', 'snack', $4, 5000, false, 'ai')`, [
+      estimateId, w.A.tenantId, a.id, sealHealth('meals', w.A.tenantId, estimateId, 'Estimativa'),
+    ]);
     const s = await api<any>(w.app, 'GET', '/v1/athletes/me/meals/summary?date=2026-11-05', { token: a.token });
     expect(s.status).toBe(200);
     expect(s.body).toMatchObject({ date: '2026-11-05', timezone: 'America/Sao_Paulo', totals: { kcal: 1200, proteinG: 49.5, carbsG: 150.2, fatG: 34.3 }, confirmedCount: 4, withoutValueCount: 1 });

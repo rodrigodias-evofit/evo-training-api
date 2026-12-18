@@ -152,10 +152,12 @@ describe('injuries', () => {
     await expect(injury(await mkAthlete(B), { team: A })).rejects.toThrow(/injuries_athlete_fk/);
     await expect(admin.query(`INSERT INTO injuries (tenant_id, athlete_id, region, status, started_on, recorded_by) VALUES ($1, $2, 'knee', 'active', '2027-01-05', $3)`, [A.tenantId, a, B.coachId])).rejects.toThrow(/injuries_recorded_by_fk/);
   });
-  it('note aceita até 300 caracteres e recusa 301', async () => {
+  it('note_enc (nota cifrada, migração 031) aceita de 31 a 1231 bytes: 300 caracteres de até 4 bytes mais 31 do formato', async () => {
     const a = await mkAthlete();
-    const ins = (n: string, region: string) => admin.query(`INSERT INTO injuries (tenant_id, athlete_id, region, note, status, started_on, recorded_by) VALUES ($1, $2, $3, $4, 'active', '2027-01-05', $5)`, [A.tenantId, a, region, n, A.coachId]);
-    await ins('x'.repeat(300), 'knee');
-    await expect(ins('x'.repeat(301), 'hip')).rejects.toThrow(/value too long/);
+    const ins = (bytes: number, region: string) => admin.query(`INSERT INTO injuries (tenant_id, athlete_id, region, note_enc, status, started_on, recorded_by) VALUES ($1, $2, $3, $4, 'active', '2027-01-05', $5)`, [A.tenantId, a, region, Buffer.alloc(bytes, 1), A.coachId]);
+    await ins(1231, 'knee');
+    await ins(31, 'shoulder');
+    await expect(ins(1232, 'hip')).rejects.toThrow(/injuries_note_enc_len/);
+    await expect(ins(30, 'neck')).rejects.toThrow(/injuries_note_enc_len/);
   });
 });

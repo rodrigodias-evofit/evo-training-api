@@ -306,7 +306,11 @@ describe('HIST-ET-027: direitos do titular fora do registro', () => {
       `INSERT INTO users (id, tenant_id, email, name, password_hash, is_athlete, birth_date) VALUES ($1, $2, $3, $4, $5, true, '1990-01-01')`,
       [id, A.tenantId, S27.email, S27.name, await testPasswordHash()],
     );
-    await admin.query(`INSERT INTO meals (tenant_id, athlete_id, eaten_at, kind, description, kcal) VALUES ($1, $2, now(), 'lunch', $3, 600)`, [A.tenantId, id, S27.meal]);
+    const { sealHealth } = await import('../support/health-text.js');
+    const mealId = randomUUID();
+    await admin.query(`INSERT INTO meals (id, tenant_id, athlete_id, eaten_at, kind, description_enc, kcal) VALUES ($1, $2, $3, now(), 'lunch', $4, 600)`, [
+      mealId, A.tenantId, id, sealHealth('meals', A.tenantId, mealId, S27.meal),
+    ]);
     const { token, hash } = newToken(A.tenantId);
     await admin.query(`INSERT INTO sessions (tenant_id, user_id, token_hash, client, expires_at) VALUES ($1, $2, $3, 'web', now() + interval '1 day')`, [A.tenantId, id, hash]);
     remember(token);

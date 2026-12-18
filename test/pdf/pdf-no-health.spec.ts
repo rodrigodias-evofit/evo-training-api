@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- corpo de resposta de teste, sem tipo fixo */
 // HIST-ET-017, critério 12: o PDF não carrega saúde. Nenhum texto de lesão, medida, refeição, foto ou autorização no corpo, nenhuma consulta a essas tabelas, e "Retorno gradual" no lugar de "Readaptação".
+import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { sealHealth } from '../support/health-text.js';
 import { grantConsent } from '../support/seed-full.js';
 import { buildBody, buildPdfWorld, contractSchema, customWeek, type PdfWorld } from './support.js';
 
@@ -38,9 +40,10 @@ async function spySql<T>(fn: () => Promise<T>): Promise<{ result: T; sql: string
 
 describe('o corpo do PDF não leva saúde', () => {
   it('aluno com lesão, autorização de saúde e diário semeados: nenhum desses textos, nenhuma chave de saúde e nenhuma consulta às tabelas de saúde', async () => {
+    const injuryId = randomUUID();
     await w.admin.query(
-      "INSERT INTO injuries (tenant_id, athlete_id, region, note, status, started_on, recorded_by) VALUES ($1, $2, 'knee', 'LESAO-SECRETA-JOELHO-XYZ', 'active', '2034-01-01', $3)",
-      [w.A.tenantId, w.A.athleteId, w.A.coachId],
+      "INSERT INTO injuries (id, tenant_id, athlete_id, region, note_enc, status, started_on, recorded_by) VALUES ($1, $2, $3, 'knee', $4, 'active', '2034-01-01', $5)",
+      [injuryId, w.A.tenantId, w.A.athleteId, sealHealth('injuries', w.A.tenantId, injuryId, 'LESAO-SECRETA-JOELHO-XYZ'), w.A.coachId],
     );
     await grantConsent(w.admin, w.A.tenantId, w.A.athleteId, 'health');
     const v = await customWeek(w, '2035-01-01', [{ dayIndex: 1, blocks: [{ kind: 'core', items: [{ ex: w.ex[0]!, sets: 3, reps: 10, note: 'dói o joelho esquerdo' }] }] }]);

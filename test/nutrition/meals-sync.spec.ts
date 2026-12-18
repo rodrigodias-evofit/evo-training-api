@@ -2,6 +2,7 @@
 // HIST-ET-023, critério 9: entidade `meal` da sincronização (idempotência, revisão, lápide, conflito de id, validação, lote parcial).
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { openHealth } from '../support/health-text.js';
 import { buildMediaWorld, mealOp, photoRow, syncBatch, uploadMeal, type MediaWorld } from '../media/support.js';
 import { newAthlete } from '../training/harness.js';
 import { grantConsent } from '../support/seed-full.js';
@@ -10,7 +11,15 @@ let w: MediaWorld;
 beforeAll(async () => { w = await buildMediaWorld('meals_sync'); }, 120_000);
 afterAll(async () => { await w?.close(); });
 
-const row = async (id: string) => (await w.admin.query('SELECT athlete_id, client_rev, description, kcal, protein_g::text AS protein_g, photo_id, deleted_at, eaten_at FROM meals WHERE id = $1', [id])).rows[0];
+const openMeal = <T extends { tenant_id: string; description_enc: Uint8Array | null }>(id: string, r: T) => {
+  const { tenant_id: tenantId, description_enc, ...rest } = r;
+  return { ...rest, description: openHealth('meals', tenantId, id, description_enc) ?? '' }; // a descrição fica cifrada (migração 031)
+};
+/** Linha da refeição com a descrição aberta; `undefined` quando a linha não existe. */
+const row = async (id: string): Promise<any> => {
+  const r = (await w.admin.query('SELECT athlete_id, client_rev, tenant_id, description_enc, kcal, protein_g::text AS protein_g, photo_id, deleted_at, eaten_at FROM meals WHERE id = $1', [id])).rows[0];
+  return r ? openMeal(id, r) : undefined;
+};
 
 describe('operação meal', () => {
   it('o mesmo lote duas vezes: applied e depois duplicate, com uma linha; gramas com 1 casa', async () => {

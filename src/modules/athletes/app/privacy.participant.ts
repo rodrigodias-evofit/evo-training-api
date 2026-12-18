@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
+import { HealthText } from '../../../platform/crypto/index.js';
 import { Db } from '../../../platform/db/index.js';
 import { readPaged, type ErasePhase, type ExportEntry, type PersonalDataParticipant } from '../../../platform/privacy/index.js';
 
 /**
  * Participante de dados pessoais do módulo `athletes` (HIST-ET-027). Fase `health`: lesões (dado de saúde, L-3).
- * Fase `rest`: perfil de treino, equipamentos e marcas (1RM).
+ * Fase `rest`: perfil de treino, equipamentos e marcas (1RM). A nota da lesão sai aberta: o arquivo é só do próprio titular.
  */
 @Injectable()
 export class AthletesPrivacyParticipant implements PersonalDataParticipant {
@@ -13,7 +14,10 @@ export class AthletesPrivacyParticipant implements PersonalDataParticipant {
   readonly keeps = [] as const;
   readonly order = 90;
 
-  constructor(private readonly db: Db) {}
+  constructor(
+    private readonly db: Db,
+    private readonly text: HealthText,
+  ) {}
 
   async *export(athleteId: string): AsyncIterable<ExportEntry> {
     const q = <T>(fn: () => Promise<T>) => this.db.transaction(fn);
@@ -39,12 +43,12 @@ export class AthletesPrivacyParticipant implements PersonalDataParticipant {
       WHERE athlete_id = ${athleteId}::uuid AND (${after}::uuid IS NULL OR id > ${after}::uuid) ORDER BY id LIMIT ${limit}::int`));
     yield { path: 'marcas', json: marks.map((m) => ({ id: m.id, exercicioId: m.exercise_id, umRmKg: Number(m.one_rm_kg), medidaEm: m.measured_on, origem: m.source })) };
     const injuries = await readPaged((after, limit) => q(() => this.db.client().$queryRaw<
-      { id: string; region: string; pattern_code: string | null; note: string | null; status: string; started_on: string; closed_on: string | null }[]
-    >`SELECT id, region, pattern_code, note, status, started_on::text AS started_on, closed_on::text AS closed_on FROM injuries
+      { id: string; region: string; pattern_code: string | null; note_enc: Uint8Array | null; status: string; started_on: string; closed_on: string | null }[]
+    >`SELECT id, region, pattern_code, note_enc, status, started_on::text AS started_on, closed_on::text AS closed_on FROM injuries
       WHERE athlete_id = ${athleteId}::uuid AND (${after}::uuid IS NULL OR id > ${after}::uuid) ORDER BY id LIMIT ${limit}::int`));
     yield {
       path: 'lesoes',
-      json: injuries.map((i) => ({ id: i.id, regiao: i.region, padrao: i.pattern_code, nota: i.note, estado: i.status, inicio: i.started_on, fim: i.closed_on })),
+      json: injuries.map((i) => ({ id: i.id, regiao: i.region, padrao: i.pattern_code, nota: this.text.open('injuries', 'note', i.id, i.note_enc), estado: i.status, inicio: i.started_on, fim: i.closed_on })),
     };
   }
 

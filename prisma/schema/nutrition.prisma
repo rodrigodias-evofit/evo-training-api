@@ -9,7 +9,7 @@ model Meal {
   athleteId   String    @map("athlete_id") @db.Uuid
   eatenAt     DateTime  @map("eaten_at") @db.Timestamptz(3)
   kind        String
-  description String    @db.VarChar(500)
+  descriptionEnc Bytes? @map("description_enc") // texto de saúde cifrado na aplicação (migrações 031 e 032); lápide fica sem ele
   kcal        Int?
   proteinG    Decimal?  @map("protein_g") @db.Decimal(5, 1)
   carbsG      Decimal?  @map("carbs_g") @db.Decimal(5, 1)
@@ -36,7 +36,7 @@ model MealAnalysis {
   photoId        String    @map("photo_id") @db.Uuid
   aiRequestId    String    @map("ai_request_id") @db.Uuid
   status         String
-  foods          Json?
+  foodsEnc       Bytes?    @map("foods_enc") // lista de alimentos (JSON) cifrada na aplicação (migrações 031 e 032)
   kcalEst        Int?      @map("kcal_est")
   proteinEst     Decimal?  @map("protein_est") @db.Decimal(5, 1)
   carbsEst       Decimal?  @map("carbs_est") @db.Decimal(5, 1)
