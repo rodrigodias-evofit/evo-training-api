@@ -1,7 +1,7 @@
 import { Controller, Get, Logger, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { once } from 'node:events';
-import { NoHealth, Roles } from '../../../platform/http/index.js';
+import { attachmentDisposition, NoHealth, Roles } from '../../../platform/http/index.js';
 import { currentContext } from '../../../platform/tenancy/index.js';
 import { csvHeader } from '../app/audit-csv.js';
 import { AuditExportService } from '../app/audit-export.service.js';
@@ -23,9 +23,11 @@ export class AuditExportController {
   @Get()
   async export(@Query() q: AuditExportQueryDto, @Res() res: Response): Promise<void> {
     const plan = await this.exporter.prepare(q);
+    // O nome passa pela regra fixa antes de virar cabeçalho (a mesma dos PDFs). Fora dela: erro antes do primeiro byte.
+    const disposition = attachmentDisposition(plan.filename);
     res.status(200).set({
       'Content-Type': AUDIT_CSV_HEADERS.contentType,
-      'Content-Disposition': `attachment; filename="${plan.filename}"`,
+      'Content-Disposition': disposition,
       'Cache-Control': AUDIT_CSV_HEADERS.cacheControl,
       'X-Content-Type-Options': 'nosniff',
     });

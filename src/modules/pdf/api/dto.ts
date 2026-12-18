@@ -1,5 +1,6 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
+import { attachmentDisposition } from '../../../platform/http/index.js';
 
 // Rotas 59 e 60 (HIST-ET-017): pedir e baixar o PDF da semana publicada.
 // O PDF não carrega saúde (lesão, medida, refeição, foto, autorização): as duas rotas levam @NoHealth().
@@ -55,8 +56,8 @@ export const pdfNotPublishedDetailsSchema = z.object({ state: z.enum(['draft', '
 export const PDF_FILE_HEADERS = {
   contentType: 'application/pdf',
   cacheControl: 'private, no-store',
-  /** `attachment; filename="<file_name>"`; o nome só tem [A-Za-z0-9_] e `.pdf`, então não precisa de escape. */
-  disposition: (fileName: string): string => `attachment; filename="${fileName}"`,
+  /** `attachment; filename="<file_name>"`, só depois de conferir o nome com a regra fixa de anexo (platform/http/attachment.ts). */
+  disposition: (fileName: string): string => attachmentDisposition(fileName),
   /** ETag forte: o SHA-256 dos bytes em hexadecimal, entre aspas. */
   etag: (sha256Hex: string): string => `"${sha256Hex}"`,
 } as const;

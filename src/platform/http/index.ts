@@ -8,3 +8,4 @@ export { cursorSchema, pageLimitSchema, encodeTimeCursor, decodeTimeCursor, enco
 export { HEALTH_ROUTE_KEY, NO_HEALTH_KEY, HealthRouteMark, NoHealth } from './health-route.js';
 export { linkKey, signLink, verifyLink, type LinkPurpose } from './signed-link.js';
 export { SignedLinkGuard, type SignedLinkClaims, type SignedLinkOptions, type SignedLinkRequest } from './signed-link.guard.js';
+export { ATTACHMENT_NAME, attachmentDisposition } from './attachment.js';

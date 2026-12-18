@@ -161,3 +161,39 @@ describe('fórmulas no arquivo (critério 2)', () => {
     expect(r.text.slice(1)).toContain(`;${id};"'\r\n=2"\r\n`);
   });
 });
+
+describe('nome do arquivo no Content-Disposition (auditoria final, v0.7.0)', () => {
+  it('aspas e CRLF no from: 400 antes de qualquer cabeçalho do arquivo; nada do valor vai para a resposta', async () => {
+    for (const from of ['2031-03-10"', '2031-03-10\r\nX-Injetado: 1', '2031-03-10";x="']) {
+      const r = await download(A.tokens.admin, `?from=${encodeURIComponent(from)}&to=2031-03-10`);
+      expect(r.status, from).toBe(400);
+      expect(r.headers.get('content-disposition')).toBeNull();
+      expect(r.headers.get('x-injetado')).toBeNull();
+      expect(r.text).not.toContain('X-Injetado');
+    }
+  });
+
+  it('nome fora da regra fixa (aspas) não vira cabeçalho: 500 sem Content-Disposition e sem o nome', async () => {
+    const { AuditExportService } = await import('../../src/modules/audit/app/audit-export.service.js');
+    const real = AuditExportService.prototype.prepare;
+    vi.spyOn(AuditExportService.prototype, 'prepare').mockImplementation(async function (this: InstanceType<typeof AuditExportService>, q) {
+      const plan = await real.call(this, q);
+      return { ...plan, filename: 'auditoria-"injetado".csv' };
+    });
+    const r = await download(A.tokens.admin, '?from=2031-03-10&to=2031-03-10');
+    expect(r.status).toBe(500);
+    expect(r.headers.get('content-disposition')).toBeNull();
+    expect(r.text).not.toContain('injetado');
+  });
+
+  it('a regra é a mesma do PDF: o nome do CSV e o do PDF passam; aspas, barra, espaço, CR e LF não', async () => {
+    const { ATTACHMENT_NAME, attachmentDisposition } = await import('../../src/platform/http/attachment.js');
+    const { PDF_FILE_HEADERS } = await import('../../src/modules/pdf/index.js');
+    expect(attachmentDisposition('auditoria-2031-03-10-2031-03-10.csv')).toBe('attachment; filename="auditoria-2031-03-10-2031-03-10.csv"');
+    expect(PDF_FILE_HEADERS.disposition('Aluno_Exemplo_Sem_3.pdf')).toBe('attachment; filename="Aluno_Exemplo_Sem_3.pdf"');
+    for (const bad of ['a".csv', 'a/b.csv', 'a b.csv', 'a\r\nX: 1.csv', 'a\n.pdf', 'a.exe', '']) {
+      expect(ATTACHMENT_NAME.test(bad), JSON.stringify(bad)).toBe(false);
+      expect(() => PDF_FILE_HEADERS.disposition(bad)).toThrow('ATTACHMENT_NAME_INVALID');
+    }
+  });
+});
