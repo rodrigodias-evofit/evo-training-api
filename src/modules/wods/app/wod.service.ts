@@ -103,7 +103,7 @@ export class WodService {
       const cohortId = body.cohortId === undefined ? row.cohort_id : body.cohortId;
       const current = await this.query.assemble(row);
       await this.assertRules(toInput(current, cohortId));
-      if (body.cohortId !== undefined) await this.assertCohort(body.cohortId);
+      await this.assertCohort(cohortId); // vale também para a turma já gravada no rascunho: ela pode ter sido arquivada depois
       await this.repo.markPublished(id, cohortId);
       await this.pdf.requestOnPublish(id);
       return this.reload(id);

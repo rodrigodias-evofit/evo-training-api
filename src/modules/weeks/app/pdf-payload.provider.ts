@@ -36,11 +36,15 @@ export class WeekPdfProvider implements PdfSourceProvider {
     const { weekVersionId } = await this.query.subjectOf(i.artifactId);
     const v = weekVersionId ? await this.repo.find(weekVersionId) : null;
     if (!v) throw new PdfPermanentError('versão da semana não encontrada'); // repetir não resolve
+    // As marcas de 1RM passam pelo AccessGate com o treinador do vínculo ativo de hoje, não com `weeks.coach_id` (quem criou a semana):
+    // o aluno pode ter trocado de treinador, e quem aprovou ou pediu o PDF é o treinador atual. Sem vínculo ativo, repetir não resolve.
+    const coachId = await this.source.activeCoach(v.athleteId);
+    if (!coachId) throw new PdfPermanentError('aluno sem treinador vinculado');
     const days = await this.reader.read(v.versionId);
     const ids = exerciseIdsOf(days);
     const [infos, people, team, weekNo, grant] = await Promise.all([
       this.lookup.infos(ids), this.repo.identities([v.athleteId]), this.source.team(), this.source.weekNumber(v.athleteId, v.startDate),
-      this.access.forAthlete(coachActor(v.coachId), v.athleteId, 'week.read'), // as marcas de 1RM passam pelo AccessGate (vínculo vigente)
+      this.access.forAthlete(coachActor(coachId), v.athleteId, 'week.read'),
     ]);
     const [kg, dates] = await Promise.all([this.marks.currentMarks(grant), this.marks.currentMarkDates(grant)]);
     const body = buildPdfBody({

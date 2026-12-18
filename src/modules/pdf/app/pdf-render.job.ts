@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { ENV, type Env } from '../../../platform/config/index.js';
 import { Db } from '../../../platform/db/index.js';
+import { ForbiddenError, NotFoundError } from '../../../platform/errors/index.js';
 import { QUEUES, type JobPayload } from '../../../platform/queue/index.js';
 import { OBJECT_STORE, pdfKey, type ObjectStore } from '../../../platform/storage/index.js';
 import { PDF_CLIENT, PdfPermanentError, type PdfClient, type PdfRenderResult } from '../infra/pdf.client.js';
@@ -36,14 +37,17 @@ export class PdfRenderJob {
   ) {}
 
   async handle(p: JobPayload): Promise<void> {
-    let plan: Plan | null;
+    let plan: Plan | 'gone' | null;
     try {
       plan = await this.prepare(p);
     } catch (e) {
-      if (e instanceof PdfPermanentError) return this.permanent(p, e); // o corpo não existe (versão sumiu, semana sem dia): repetir não resolve
+      // O corpo não existe (versão sumiu, semana sem dia) ou o AccessGate negou dentro de `build`: repetir não resolve.
+      // Tratar a negação como transitória repetiria o trabalho até MAX_ATTEMPTS e gravaria uma linha `authz.denied` por execução.
+      if (e instanceof PdfPermanentError || e instanceof ForbiddenError || e instanceof NotFoundError) return this.permanent(p, e);
       return this.transient(p, e, false); // a transação desfez, inclusive a contagem da tentativa
     }
-    if (!plan) return; // artefato já acertado (ou sumiu): nada a fazer
+    if (plan === 'gone') return this.store.delete(pdfKey(p.tenantId, p.objectId)); // repetição depois de uma limpeza que falhou; idempotente
+    if (!plan) return; // artefato já acertado: nada a fazer
 
     let result: PdfRenderResult;
     try {
@@ -61,35 +65,45 @@ export class PdfRenderJob {
     } catch (e) {
       return this.transient(p, e, true);
     }
+    let gone: boolean;
     try {
-      await this.finish(p, plan, key, result);
+      gone = await this.finish(p, plan, key, result);
     } catch (e) {
       return this.transient(p, e, true);
     }
+    // A linha sumiu durante a chamada (apagamento da conta): o arquivo recém-gravado ficaria sem dono. Apaga fora da transação.
+    // Se apagar falhar, o erro volta à fila; a repetição não acha a linha e apaga a mesma chave na fase 1.
+    if (gone && result.status === 'ok') await this.store.delete(key);
   }
 
-  /** Fase 1. `null` quando o artefato não existe mais ou já está em estado final (trabalho repetido). */
-  private prepare(p: JobPayload): Promise<Plan | null> {
+  /** Fase 1. `'gone'` quando o artefato não existe mais; `null` quando já está em estado final (trabalho repetido). */
+  private prepare(p: JobPayload): Promise<Plan | 'gone' | null> {
     return this.db.transaction(async () => {
       const a = await this.repo.lock(p.objectId);
-      if (!a || TERMINAL.has(a.status)) return null;
+      if (!a) return 'gone' as const;
+      if (TERMINAL.has(a.status)) return null;
       await this.repo.markRendering(a.id);
       const { body, fileName } = await this.registry.get(a.kind).build({ tenantId: p.tenantId, artifactId: a.id, requestId: p.requestId });
       return { artifactId: a.id, kind: a.kind, body, fileName };
     });
   }
 
-  /** Fase 3. Outro trabalhador pode ter acertado o artefato durante a chamada: quem chega depois só desiste. */
-  private finish(p: JobPayload, plan: Plan, key: string, result: PdfRenderResult): Promise<void> {
+  /**
+   * Fase 3. Outro trabalhador pode ter acertado o artefato durante a chamada: quem chega depois só desiste.
+   * Devolve `true` quando a linha do artefato não existe mais.
+   */
+  private finish(p: JobPayload, plan: Plan, key: string, result: PdfRenderResult): Promise<boolean> {
     return this.db.transaction(async () => {
       const a = await this.repo.lock(plan.artifactId);
-      if (!a || TERMINAL.has(a.status)) return;
+      if (!a) return true;
+      if (TERMINAL.has(a.status)) return false;
       if (result.status === 'qa_failed') {
         await this.repo.markQaFailed(a.id, result.qa); // nenhum arquivo foi gravado; a semana continua publicada
-        return;
+        return false;
       }
       await this.repo.markReady(a.id, { storageKey: key, fileName: plan.fileName, sha256: createHash('sha256').update(result.pdf).digest(), bytes: result.pdf.length, qa: result.qa });
       await this.registry.get(a.kind).onReady({ tenantId: p.tenantId, artifactId: a.id }); // `delivered_at` só aqui, com o PDF ready
+      return false;
     });
   }
 
