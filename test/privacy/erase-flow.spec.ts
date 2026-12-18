@@ -33,7 +33,7 @@ beforeAll(async () => {
   });
 }, 120_000);
 afterAll(async () => { await w?.close(); });
-beforeEach(() => { freePasswords(w); failRest = false; });
+beforeEach(async () => { await freePasswords(w); failRest = false; });
 afterEach(() => { vi.restoreAllMocks(); });
 
 describe('pedido de apagamento (critério 6)', () => {

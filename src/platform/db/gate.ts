@@ -32,40 +32,47 @@ export class GateService {
     return this.db.asTenant(tenantId, fn);
   }
 
-  /** Devolve segundos restantes de bloqueio, ou 0. */
-  async throttleRemainingSec(emailHmac: Buffer): Promise<number> {
+  /**
+   * Devolve segundos restantes de bloqueio, ou 0. `at` é o instante de referência (o relógio do módulo, nos testes);
+   * sem ele, vale o relógio do banco.
+   */
+  async throttleRemainingSec(emailHmac: Buffer, at?: Date): Promise<number> {
+    const t = at ?? null;
     const r = await this.prisma.raw.$queryRaw<{ s: number }[]>`
-      SELECT COALESCE(CEIL(EXTRACT(EPOCH FROM (locked_until - now())))::int, 0) AS s
-      FROM login_throttle WHERE email_hmac = ${emailHmac} AND locked_until > now()`;
+      SELECT COALESCE(CEIL(EXTRACT(EPOCH FROM (locked_until - COALESCE(${t}::timestamptz, now()))))::int, 0) AS s
+      FROM login_throttle WHERE email_hmac = ${emailHmac} AND locked_until > COALESCE(${t}::timestamptz, now())`;
     return r[0]?.s ?? 0;
   }
 
   /**
    * Conta uma falha em uma instrução só (atômica: tentativas concorrentes não perdem contagem).
    * A contagem recomeça em 1 quando o bloqueio venceu ou a última falha tem mais de 15 minutos (L-82).
-   * `limit` = falhas que travam: 5 para a chave do e-mail, 50 para a chave do IP.
+   * `limit` = falhas que travam: 5 para a chave do e-mail, 50 para a chave do IP, 5 para a senha das rotas de privacidade.
    */
-  async throttleFail(keyHmac: Buffer, limit: number): Promise<{ failures: number; lockedSec: number }> {
+  async throttleFail(keyHmac: Buffer, limit: number, at?: Date): Promise<{ failures: number; lockedSec: number }> {
+    const t = at ?? null;
     const r = await this.prisma.raw.$queryRaw<{ failures: number; locked_sec: number }[]>`
       INSERT INTO login_throttle (email_hmac, failures, locked_until, updated_at)
-      VALUES (${keyHmac}, 1, NULL, now())
+      VALUES (${keyHmac}, 1, NULL, COALESCE(${t}::timestamptz, now()))
       ON CONFLICT (email_hmac) DO UPDATE SET
-        failures = CASE WHEN (login_throttle.locked_until IS NOT NULL AND login_throttle.locked_until <= now())
-                          OR login_throttle.updated_at < now() - interval '15 minutes'
+        failures = CASE WHEN (login_throttle.locked_until IS NOT NULL AND login_throttle.locked_until <= COALESCE(${t}::timestamptz, now()))
+                          OR login_throttle.updated_at < COALESCE(${t}::timestamptz, now()) - interval '15 minutes'
                         THEN 1 ELSE login_throttle.failures + 1 END,
-        locked_until = CASE WHEN (CASE WHEN (login_throttle.locked_until IS NOT NULL AND login_throttle.locked_until <= now())
-                          OR login_throttle.updated_at < now() - interval '15 minutes'
+        locked_until = CASE WHEN (CASE WHEN (login_throttle.locked_until IS NOT NULL AND login_throttle.locked_until <= COALESCE(${t}::timestamptz, now()))
+                          OR login_throttle.updated_at < COALESCE(${t}::timestamptz, now()) - interval '15 minutes'
                                        THEN 1 ELSE login_throttle.failures + 1 END) >= ${limit}
-                            THEN now() + interval '15 minutes' ELSE NULL END,
-        updated_at = now()
-      RETURNING failures::int AS failures, COALESCE(CEIL(EXTRACT(EPOCH FROM (locked_until - now())))::int, 0) AS locked_sec`;
+                            THEN COALESCE(${t}::timestamptz, now()) + interval '15 minutes' ELSE NULL END,
+        updated_at = COALESCE(${t}::timestamptz, now())
+      RETURNING failures::int AS failures,
+        COALESCE(CEIL(EXTRACT(EPOCH FROM (locked_until - COALESCE(${t}::timestamptz, now()))))::int, 0) AS locked_sec`;
     const row = r[0]!;
     return { failures: row.failures, lockedSec: row.locked_sec };
   }
 
   /** O papel app não tem DELETE em login_throttle. */
-  async throttleReset(emailHmac: Buffer): Promise<void> {
-    await this.prisma.raw
-      .$executeRaw`UPDATE login_throttle SET failures = 0, locked_until = NULL, updated_at = now() WHERE email_hmac = ${emailHmac}`;
+  async throttleReset(emailHmac: Buffer, at?: Date): Promise<void> {
+    const t = at ?? null;
+    await this.prisma.raw.$executeRaw`
+      UPDATE login_throttle SET failures = 0, locked_until = NULL, updated_at = COALESCE(${t}::timestamptz, now()) WHERE email_hmac = ${emailHmac}`;
   }
 }

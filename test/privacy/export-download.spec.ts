@@ -3,7 +3,7 @@
 import { unzipSync } from 'fflate';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { openUrl } from '../media/support.js';
-import { buildPrivacyWorld, exportLink, freePasswords, patchMe, person, requestDeletion, requestExport, TEST_PASSWORD, type PrivacyWorld } from './support.js';
+import { asTenant, buildPrivacyWorld, exportLink, freePasswords, patchMe, person, requestDeletion, requestExport, TEST_PASSWORD, type PrivacyWorld } from './support.js';
 
 let w: PrivacyWorld;
 let p: Awaited<ReturnType<typeof person>>;
@@ -22,7 +22,7 @@ beforeAll(async () => {
   exportId = await ready(p);
 }, 120_000);
 afterAll(async () => { await w?.close(); });
-beforeEach(() => { freePasswords(w); w.clock.offsetMs = 0; });
+beforeEach(async () => { await freePasswords(w); w.clock.offsetMs = 0; });
 
 describe('senha de novo (L-46)', () => {
   it('senha vazia ou errada: 422 PASSWORD_INVALID e nenhum link; sem o campo: 400 (formato do contrato)', async () => {
@@ -49,6 +49,24 @@ describe('senha de novo (L-46)', () => {
     expect((await w.admin.query('SELECT status FROM users WHERE id = $1', [p.id])).rows[0].status).toBe('active');
     w.clock.offsetMs = 15 * 60_000 + 1000; // a janela passou
     expect((await exportLink(w, p.token, exportId, TEST_PASSWORD)).status).toBe(200);
+  });
+});
+
+describe('contador de senha no banco (auditoria final, v0.7.0)', () => {
+  it('outra instância (ou o processo reiniciado) vê as 4 falhas: a 5ª trava com 429; o contador está em login_throttle', async () => {
+    for (let i = 1; i <= 4; i++) expect((await exportLink(w, p.token, exportId, `errada-${i}`)).status).toBe(422);
+    const { PasswordThrottle } = await import('../../src/modules/privacy/app/password-throttle.js');
+    const { PASSWORD_VERIFIER } = await import('../../src/platform/ports/index.js');
+    const { GateService } = await import('../../src/platform/db/index.js');
+    const { ENV } = await import('../../src/platform/config/index.js');
+    const { hmacEmail } = await import('../../src/platform/crypto/index.js');
+    const { TEST_AUTH_HMAC_KEY } = await import('../support/env.js');
+    // Uma instância nova, sem memória das falhas anteriores: só o banco sabe delas.
+    const fresh = new PasswordThrottle(w.clock, w.app.get(PASSWORD_VERIFIER), w.app.get(GateService), w.app.get(ENV));
+    await expect(asTenant(w, p.t.tenantId, () => fresh.check(p.id, 'errada-5'))).rejects.toMatchObject({ code: 'RATE_LIMITED', status: 429 });
+    const key = hmacEmail(`privacidade:${p.id}`, TEST_AUTH_HMAC_KEY);
+    expect((await w.admin.query('SELECT failures FROM login_throttle WHERE email_hmac = $1', [key])).rows[0]?.failures).toBe(5);
+    expect((await exportLink(w, p.token, exportId, TEST_PASSWORD)).status).toBe(429); // a instância da API também vê a trava
   });
 });
 

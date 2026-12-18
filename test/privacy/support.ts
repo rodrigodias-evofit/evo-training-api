@@ -3,7 +3,6 @@
 // ajustável. Pessoas fictícias; toda imagem vem de test/support/fake-image.ts e test/media/images.ts.
 import { randomUUID } from 'node:crypto';
 import { unzipSync } from 'fflate';
-import { PasswordThrottle } from '../../src/modules/privacy/app/password-throttle.js';
 import { newToken } from '../../src/platform/crypto/token.js';
 import { Db } from '../../src/platform/db/index.js';
 import { pdfKey } from '../../src/platform/storage/index.js';
@@ -180,7 +179,8 @@ export async function exportNow(w: PrivacyWorld, token: string): Promise<{ expor
 export const asTenant = <T>(w: PrivacyWorld, tenantId: string, fn: () => Promise<T>): Promise<T> => w.app.get(Db).asTenant(tenantId, fn);
 
 /** Zera o limite de senha (contador em memória) entre casos. */
-export const freePasswords = (w: PrivacyWorld): void => { (w.app.get(PasswordThrottle) as unknown as { fails: Map<string, number[]> }).fails.clear(); };
+/** Zera os contadores de senha (gravados em login_throttle) entre os testes. */
+export const freePasswords = async (w: PrivacyWorld): Promise<void> => { await w.admin.query('DELETE FROM login_throttle'); };
 
 export const text = (b: Uint8Array | undefined): string => Buffer.from(b ?? new Uint8Array()).toString('utf8');
 export const json = (b: Uint8Array | undefined): any => JSON.parse(text(b));

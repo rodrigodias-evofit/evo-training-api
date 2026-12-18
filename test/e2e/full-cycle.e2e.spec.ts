@@ -15,7 +15,6 @@ import { AI_GATEWAY } from '../../src/modules/ai/infra/ai-gateway.js';
 import type { FakeAiGateway } from '../../src/modules/ai/infra/fake-ai.gateway.js';
 import { PhotoUploadLimiter } from '../../src/modules/media/api/photo-upload.interceptor.js';
 import { PDF_CLIENT } from '../../src/modules/pdf/infra/pdf.client.js';
-import { PasswordThrottle } from '../../src/modules/privacy/app/password-throttle.js';
 import { tableRegistry } from '../../src/platform/db/index.js';
 import type { FakePdfClient } from '../../src/modules/pdf/infra/fake-pdf.client.js';
 import { LOG_STREAM } from '../../src/platform/logging/index.js';
@@ -103,7 +102,7 @@ async function call(t: Team, who: Who, method: string, path: string, opts: { bod
   return r;
 }
 const idem = () => ({ 'idempotency-key': randomUUID() });
-const freePasswords = (): void => { (app.get(PasswordThrottle) as unknown as { fails: Map<string, number[]> }).fails.clear(); };
+const freePasswords = async (): Promise<void> => { await admin.query('DELETE FROM login_throttle'); }; // contadores de senha (L-46)
 /** Tabelas do esquema public com `tenant_id` e `id`. */
 async function tenantTables(): Promise<string[]> {
   return (await admin.query(
@@ -371,7 +370,7 @@ describe('ciclo completo com as equipes A e B em paralelo', { timeout: 120_000 }
       t.exportId = r.body.exportId;
     });
     expect(await boss.drain('privacy.export')).toMatchObject({ processed: 2, failed: 0 });
-    freePasswords();
+    await freePasswords();
     await both(async (t) => {
       // L-46: a rota 99 pede a senha de novo; senha errada não devolve link
       const wrong = await call(t, 'athlete', 'POST', `/v1/me/exports/${t.exportId}/link`, { body: { password: 'senha-errada-ciclo' } });
@@ -417,7 +416,7 @@ describe('ciclo completo com as equipes A e B em paralelo', { timeout: 120_000 }
       expect(await store.exists(t.pdfKey), `${t.key}: PDF antes`).toBe(true);
       expect((await admin.query('SELECT birth_date FROM users WHERE id = $1', [t.athleteId])).rows[0].birth_date).not.toBeNull();
     }
-    freePasswords();
+    await freePasswords();
     await both(async (t) => {
       const r = await call(t, 'athlete', 'POST', '/v1/me/deletion', { body: { password: PASSWORD }, headers: idem() });
       expect(r.status, r.text).toBe(202);
