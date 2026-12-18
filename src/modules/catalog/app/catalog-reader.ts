@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { ExerciseRef, Region } from '../../../method/index.js';
-import { Db } from '../../../platform/db/index.js';
+import { Db, dbEnumList } from '../../../platform/db/index.js';
+import { EXERCISE_REGIONS } from '../domain/catalog-file.js';
 import { ExerciseRepository, sortRegions, type ExerciseSqlRow } from '../infra/exercise.repository.js';
 
 export interface ExerciseRow {
@@ -40,7 +41,7 @@ export function toRow(r: ExerciseSqlRow, substitutes: Record<string, string>): E
     kind: r.kind,
     isTechnique: r.is_technique,
     highImpact: r.high_impact,
-    stressRegions: sortRegions(r.stress_regions) as Region[],
+    stressRegions: sortRegions(dbEnumList(EXERCISE_REGIONS, r.stress_regions, 'exercises.stress_regions')), // valor fora da lista: erro, nunca some calado
     videoQuery: r.video_query,
     archived: r.archived,
     equipment: r.equipment,

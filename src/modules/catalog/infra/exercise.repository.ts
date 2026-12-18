@@ -53,7 +53,7 @@ export interface ExercisePatch {
 }
 
 /** Regiões na ordem fixa da lista, para a resposta não depender da ordem em que foram gravadas. */
-export const sortRegions = (r: string[]): string[] => EXERCISE_REGIONS.filter((x) => r.includes(x));
+export const sortRegions = (r: readonly string[]): Array<(typeof EXERCISE_REGIONS)[number]> => EXERCISE_REGIONS.filter((x) => r.includes(x));
 
 /** Lê e grava `exercises`, `exercise_equipment` e `exercise_substitutes` na transação atual. A política de banco decide o que a equipe vê e grava. */
 @Injectable()

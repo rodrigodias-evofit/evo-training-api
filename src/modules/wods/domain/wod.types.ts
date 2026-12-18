@@ -1,8 +1,10 @@
 import type { Format } from '../../../method/index.js';
 
-export type WodModality = 'solo' | 'pair' | 'trio';
+export const WOD_MODALITIES = ['solo', 'pair', 'trio'] as const;
+export type WodModality = (typeof WOD_MODALITIES)[number];
 export type WodState = 'draft' | 'published' | 'archived';
-export type PairSplit = 'alternate' | 'free';
+export const PAIR_SPLITS = ['alternate', 'free'] as const;
+export type PairSplit = (typeof PAIR_SPLITS)[number];
 export type ResultKind = 'time' | 'rounds_reps' | 'load';
 export type Scale = 'rx' | 'scaled';
 

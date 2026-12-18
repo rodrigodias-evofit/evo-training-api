@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import type { Region } from '../../../method/index.js';
+import { REGIONS, type Region } from '../../../method/index.js';
 import { AccessGate, ConsentService, type AccessGrant } from '../../access/index.js';
-import { Db } from '../../../platform/db/index.js';
+import { Db, dbEnum } from '../../../platform/db/index.js';
 import { AppError, NotFoundError } from '../../../platform/errors/index.js';
 import type { Actor } from '../../../platform/tenancy/index.js';
 import { todayInZone } from '../domain/dates.js';
@@ -23,7 +23,7 @@ export interface UpdateInjuryInput {
 
 const toDto = (r: InjuryRow): InjuryDto => ({
   id: r.id,
-  region: r.region as Region,
+  region: dbEnum(REGIONS, r.region, 'injuries.region'),
   patternCode: r.pattern_code,
   note: r.note,
   status: r.status,
@@ -97,7 +97,7 @@ export class InjuryService {
   ): Promise<{ healthConsent: boolean; injuries: InjuryRestriction[]; regions: Region[]; patterns: string[] }> {
     if (!grant.consents.includes('health')) return { healthConsent: false, injuries: [], regions: [], patterns: [] };
     const rows = await this.repo.activeRestrictions(grant);
-    const injuries = rows.map((r): InjuryRestriction => ({ region: r.region as Region, pattern: r.pattern_code, active: true }));
+    const injuries = rows.map((r): InjuryRestriction => ({ region: dbEnum(REGIONS, r.region, 'injuries.region'), pattern: r.pattern_code, active: true }));
     return {
       healthConsent: true,
       injuries,

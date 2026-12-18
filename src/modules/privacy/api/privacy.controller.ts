@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query, Req, Res, StreamableFile, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
+import { NotFoundError } from '../../../platform/errors/index.js';
 import { CurrentActor, NoHealth, Public, Roles, SignedLinkGuard, type SignedLinkRequest } from '../../../platform/http/index.js';
 import { Idempotent } from '../../../platform/idempotency/index.js';
 import type { Actor } from '../../../platform/tenancy/index.js';
@@ -65,7 +66,8 @@ export class PrivacyController {
   @Get('me/exports/:exportId/download')
   @HttpCode(200)
   async download(@Req() req: SignedLinkRequest, @Param('exportId') exportId: string, @Res({ passthrough: true }) res: Response) {
-    const zip = await this.exports.download(req.signedLink!.userId, exportId);
+    if (!req.signedLink) throw new NotFoundError(); // a guarda não gravou o link: o mesmo 404 do contrato, como na rota 90
+    const zip = await this.exports.download(req.signedLink.userId, exportId);
     res.set({ 'Content-Type': EXPORT_FILE_HEADERS.contentType, 'Content-Disposition': EXPORT_FILE_HEADERS.disposition, 'Cache-Control': EXPORT_FILE_HEADERS.cacheControl, 'X-Content-Type-Options': 'nosniff' });
     return new StreamableFile(zip, { type: EXPORT_FILE_HEADERS.contentType, disposition: EXPORT_FILE_HEADERS.disposition });
   }

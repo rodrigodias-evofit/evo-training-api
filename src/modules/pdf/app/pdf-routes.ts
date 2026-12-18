@@ -40,7 +40,8 @@ export class PdfRoutes {
       if (last && (last.status === 'pending' || last.status === 'rendering')) out = { artifactId: last.id, status: last.status };
       else {
         const ctx = currentContext();
-        out = { artifactId: await this.requester.create(this.db.client(), { tenantId: ctx!.tenantId!, versionId, requestId: ctx!.requestId }), status: 'pending' };
+        if (!ctx?.tenantId) throw new Error('PDF_REQUIRES_TENANT'); // a transação já abriu na equipe: sem ela é erro de programa
+        out = { artifactId: await this.requester.create(this.db.client(), { tenantId: ctx.tenantId, versionId, requestId: ctx.requestId }), status: 'pending' };
       }
       await settleIdempotentResponse(this.db, out);
       return out;

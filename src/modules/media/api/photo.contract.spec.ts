@@ -3,7 +3,7 @@ import { AUTH, codesIn, describeRoutes, opOf, type ExpectedRoute } from '../../.
 import { fromContract, fromZod, norm, openapi, paramsFromContract, type ContractCase, type Json } from '../../../testing/contract-compare.js';
 import { photoContentQuerySchema, photoIdParamSchema, photoLinkResponseSchema, photoSchema, uploadPhotoFieldsSchema } from './photo.dto.js';
 
-// Rotas 88 a 91 (HIST-ET-023): contrato do sprint 5. Os controladores respondem 501 até a etapa 2.
+// Rotas 88 a 91 (HIST-ET-023): contrato do sprint 5. Os controladores estão implementados; este teste confere o contrato com os DTOs.
 const VF = ['VALIDATION_FAILED'];
 const CONSENT = ['CONSENT_REQUIRED', 'FORBIDDEN'];
 const expected: ExpectedRoute[] = [

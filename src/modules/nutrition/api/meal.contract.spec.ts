@@ -6,7 +6,7 @@ import {
   mealSchema, mealsPageSchema, mealSummaryQuerySchema, mealSummarySchema, requestMealAnalysisResponseSchema,
 } from './meal.dto.js';
 
-// Rotas 84 e 85 (HIST-ET-023) e 86 e 87 (HIST-ET-024): contrato do sprint 5. Os controladores respondem 501 até a etapa 2.
+// Rotas 84 e 85 (HIST-ET-023) e 86 e 87 (HIST-ET-024): contrato do sprint 5. Os controladores estão implementados; este teste confere o contrato com os DTOs.
 const VF = ['VALIDATION_FAILED'];
 const CONSENT = ['CONSENT_REQUIRED', 'FORBIDDEN'];
 const MEAL_READ = ['health', 'health_diary'];

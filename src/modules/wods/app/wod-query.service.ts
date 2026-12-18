@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import type { Format } from '../../../method/index.js';
-import { Db } from '../../../platform/db/index.js';
+import { FORMAT_CODES } from '../../../method/index.js';
+import { Db, dbEnum, dbEnumOrNull } from '../../../platform/db/index.js';
 import { CatalogReader } from '../../catalog/index.js';
 import { footerSplit } from '../domain/footer.js';
-import type { FormatParams, PairSplit, WodDto, WodModality } from '../domain/wod.types.js';
+import { PAIR_SPLITS, WOD_MODALITIES, type FormatParams, type WodDto } from '../domain/wod.types.js';
 import { WodRepository, type WodRow } from '../infra/wod.repository.js';
 
 /**
@@ -92,12 +92,12 @@ export class WodQueryServiceImpl extends WodQueryService {
           scaledText: m.scaled_text,
         })),
     }));
-    const modality = row.modality as WodModality;
-    const pairSplit = row.pair_split as PairSplit | null;
+    const modality = dbEnum(WOD_MODALITIES, row.modality, 'wods.modality');
+    const pairSplit = dbEnumOrNull(PAIR_SPLITS, row.pair_split, 'wods.pair_split');
     return {
       id: row.id,
       title: row.title,
-      format: row.format as Format,
+      format: dbEnum(FORMAT_CODES, row.format, 'wods.format'),
       formatParams: { ...EMPTY_PARAMS, ...row.format_params },
       timeCapSec: row.time_cap_sec,
       modality,

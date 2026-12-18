@@ -1,7 +1,9 @@
 import type { Region } from '../../../method/index.js';
 
-export type Goal = 'strength' | 'hypertrophy' | 'conditioning' | 'weight_loss' | 'general';
-export type Level = 'beginner' | 'intermediate' | 'advanced';
+export const GOALS = ['strength', 'hypertrophy', 'conditioning', 'weight_loss', 'general'] as const;
+export type Goal = (typeof GOALS)[number];
+export const LEVELS = ['beginner', 'intermediate', 'advanced'] as const;
+export type Level = (typeof LEVELS)[number];
 export const PROFILE_FIELDS = ['goal', 'level', 'daysPerWeek', 'minutesPerSession'] as const;
 export type ProfileField = (typeof PROFILE_FIELDS)[number];
 
