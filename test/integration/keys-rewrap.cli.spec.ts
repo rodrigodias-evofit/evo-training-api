@@ -1,4 +1,5 @@
 // Auditoria final (v0.7.0): rotação da chave mestra. keys:rewrap embrulha de novo só as DEKs de fotos e exportações, sem decifrar o conteúdo.
+// Migração 031: o mesmo comando cifra de novo, com a versão atual, o texto livre de saúde (que não tem DEK).
 import type { INestApplication } from '@nestjs/common';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type pg from 'pg';
@@ -6,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { commands } from '../../src/cli/commands.js';
 import { rewrapKeys } from '../../src/cli/keys-rewrap.js';
 import { ENV } from '../../src/platform/config/config.module.js';
-import { open, seal, type KeyRing } from '../../src/platform/crypto/index.js';
+import { healthTextRing, open, openText, seal, sealText, textKeyVersion, type KeyRing } from '../../src/platform/crypto/index.js';
 import { createTestApp } from '../support/app.js';
 import { connect, createTestDatabase, type TestDatabase } from '../support/db.js';
 import { seedFull, type TeamSeed } from '../support/seed-full.js';
@@ -24,6 +25,8 @@ beforeAll(async () => {
   app = await createTestApp({ appUrl: td.appUrl, opsUrl: td.opsUrl });
   // As fotos da semente têm DEK de mentira (nenhuma chave a abre). Aqui elas contam como já atuais, para o teste medir só as suas.
   await admin.query('UPDATE photos SET key_version = 2');
+  // O texto de saúde da semente está cifrado com a chave do ambiente, fora dos anéis deste teste: sai, para o teste medir só o seu.
+  await admin.query('UPDATE injuries SET note_enc = NULL; UPDATE pain_alerts SET note_enc = NULL; UPDATE workout_sessions SET note_enc = NULL; UPDATE meals SET description_enc = NULL; UPDATE meal_analyses SET foods_enc = NULL');
 });
 afterAll(async () => {
   await app?.close();
@@ -66,7 +69,7 @@ describe('keys:rewrap', () => {
     const pb = await insertPhoto(B, plain, ring1);
     const ea = await insertExport(A, plain, ring1);
     const r = await rewrapKeys(app, ring2);
-    expect(r).toEqual({ photos: 2, exports: 1, failed: 0, version: 2 });
+    expect(r).toEqual({ photos: 2, exports: 1, healthText: 0, failed: 0, version: 2 });
     const only2: KeyRing = { current: 2, keys: new Map([[2, k2]]) };
     for (const [table, x] of [['photos', pa], ['photos', pb], ['export_requests', ea]] as const) {
       const row = await stored(table, x.id);
@@ -75,7 +78,29 @@ describe('keys:rewrap', () => {
       expect(open({ ciphertext: x.ciphertext, nonce: row.nonce, dekWrapped: row.dek_wrapped, keyVersion: row.key_version }, x.id, only2).equals(plain)).toBe(true);
     }
     // Segunda rodada: nada a fazer.
-    expect(await rewrapKeys(app, ring2)).toEqual({ photos: 0, exports: 0, failed: 0, version: 2 });
+    expect(await rewrapKeys(app, ring2)).toEqual({ photos: 0, exports: 0, healthText: 0, failed: 0, version: 2 });
+  });
+
+  it('texto de saúde: cifra de novo da versão 1 para a 2 nas duas equipes; abre só com a chave 2; o texto é o mesmo; segunda rodada não muda nada', async () => {
+    const ref = (t: TeamSeed, id: string) => ({ table: 'pain_alerts' as const, column: 'note', tenantId: t.tenantId, id });
+    const put = async (t: TeamSeed, text: string) => {
+      const id = t.ids.painAlertId!;
+      await admin.query('UPDATE pain_alerts SET note_enc = $2 WHERE id = $1', [id, sealText(text, ref(t, id), healthTextRing(ring1))]);
+      return id;
+    };
+    const ia = await put(A, 'Dor no joelho, equipe A');
+    const ib = await put(B, 'Dor no ombro, equipe B');
+    const r = await rewrapKeys(app, ring2);
+    expect(r).toEqual({ photos: 0, exports: 0, healthText: 2, failed: 0, version: 2 });
+    const only2 = healthTextRing({ current: 2, keys: new Map([[2, k2]]) });
+    for (const [t, id, text] of [[A, ia, 'Dor no joelho, equipe A'], [B, ib, 'Dor no ombro, equipe B']] as const) {
+      const enc = (await admin.query('SELECT note_enc FROM pain_alerts WHERE id = $1', [id])).rows[0].note_enc as Buffer;
+      expect(textKeyVersion(enc)).toBe(2);
+      expect(openText(enc, ref(t, id), only2)).toBe(text);
+      expect(() => openText(enc, ref(t, id), healthTextRing(ring1))).toThrow();
+    }
+    expect(await rewrapKeys(app, ring2)).toEqual({ photos: 0, exports: 0, healthText: 0, failed: 0, version: 2 });
+    await admin.query('UPDATE pain_alerts SET note_enc = NULL WHERE id = ANY($1)', [[ia, ib]]);
   });
 
   it('o comando está na lista; chave gravada numa versão fora do anel conta como falha, sai com 1 e fica como está; as outras seguem', async () => {
@@ -89,7 +114,7 @@ describe('keys:rewrap', () => {
     try {
       const code = await cmd.run([], { get: (t: unknown) => (t === ENV ? env : app.get(t as never)) } as never);
       expect(code).toBe(1);
-      expect(String(err.mock.calls[0]?.[0])).toContain('1 chaves não abriram');
+      expect(String(err.mock.calls[0]?.[0])).toContain('1 chaves ou textos de saúde não abriram');
     } finally {
       err.mockRestore();
       log.mockRestore();

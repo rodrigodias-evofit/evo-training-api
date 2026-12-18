@@ -1,9 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- corpo de resposta de teste, sem tipo fixo */
 // HIST-ET-011, critérios 3, 4 e 11: ficha (rotas 29 e 30), autorização por papel e vínculo, quadro (rota 36).
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ProfileService } from '../../src/modules/athletes/index.js';
 import { AccessGate } from '../../src/modules/access/index.js';
 import { api } from '../support/app.js';
+import { sealHealth } from '../support/health-text.js';
 import { actorOf, asActor, inTx } from '../consent/gate-helpers.js';
 import { createConsentWorld, type ConsentWorld } from '../consent/world.js';
 import { rows, student } from './support.js';
@@ -109,7 +111,10 @@ describe('critério 4: papel e vínculo', () => {
   });
   it('a ficha nunca traz lesão nem sinal de lesão, com ou sem a autorização health', async () => {
     const s = await student(w);
-    await w.admin.query(`INSERT INTO injuries (tenant_id, athlete_id, region, note, status, started_on, recorded_by) VALUES ($1, $2, 'knee', 'NOTA-SECRETA', 'active', '2027-01-05', $3)`, [w.A.tenantId, s.id, w.A.coachId]);
+    const injuryId = randomUUID();
+    await w.admin.query(`INSERT INTO injuries (id, tenant_id, athlete_id, region, note_enc, status, started_on, recorded_by) VALUES ($1, $2, $3, 'knee', $4, 'active', '2027-01-05', $5)`, [
+      injuryId, w.A.tenantId, s.id, sealHealth('injuries', w.A.tenantId, injuryId, 'NOTA-SECRETA'), w.A.coachId,
+    ]);
     const sem = await get(s.id);
     await s.decide('health', 'granted');
     const com = await get(s.id);

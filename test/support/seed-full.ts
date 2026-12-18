@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { ARGON2_OPTIONS } from '../../src/modules/identity/app/password.service.js';
 import { newToken } from '../../src/platform/crypto/token.js';
+import { sealHealth } from './health-text.js';
 
 export const TEST_PASSWORD = 'senha-de-teste-10';
 
@@ -190,25 +191,26 @@ async function seedPdf(c: pg.Client, t: TeamSeed): Promise<void> {
 
 /** HIST-ET-018: uma sessão, uma série e um alerta de dor por equipe (fixture de isolamento e da varredura de saúde). A autorização `health` NÃO é concedida aqui. */
 async function seedTraining(c: pg.Client, t: TeamSeed): Promise<void> {
+  const sid = randomUUID();
   const session = (await c.query(
-    `INSERT INTO workout_sessions (id, tenant_id, athlete_id, week_version_id, day_index, device_id, started_at, finished_at, effort_rpe, note)
-     VALUES ($1, $2, $3, $4, 1, $5, '2027-03-01T10:00:00Z', '2027-03-01T11:00:00Z', 7, 'Anotação de exemplo') RETURNING id`,
-    [randomUUID(), t.tenantId, t.athleteId, t.ids.weekVersionId, randomUUID()],
+    `INSERT INTO workout_sessions (id, tenant_id, athlete_id, week_version_id, day_index, device_id, started_at, finished_at, effort_rpe, note_enc)
+     VALUES ($1, $2, $3, $4, 1, $5, '2027-03-01T10:00:00Z', '2027-03-01T11:00:00Z', 7, $6) RETURNING id`,
+    [sid, t.tenantId, t.athleteId, t.ids.weekVersionId, randomUUID(), sealHealth('workout_sessions', t.tenantId, sid, 'Anotação de exemplo')],
   )).rows[0].id as string;
   const set = (await c.query(
     `INSERT INTO workout_sets (id, tenant_id, athlete_id, session_id, week_item_id, exercise_id, set_no, load_kg, reps, rpe, done, performed_at)
      VALUES ($1, $2, $3, $4, $5, $6, 1, 60, 8, 7, true, '2027-03-01T10:20:00Z') RETURNING id`,
     [randomUUID(), t.tenantId, t.athleteId, session, t.ids.weekItemId, t.ids.exerciseId],
   )).rows[0].id as string;
-  const alert = (await c.query(
-    `INSERT INTO pain_alerts (id, tenant_id, athlete_id, session_id, exercise_id, note) VALUES ($1, $2, $3, $4, $5, 'Dor ao descer') RETURNING id`,
-    [randomUUID(), t.tenantId, t.athleteId, session, t.ids.exerciseId],
-  )).rows[0].id as string;
+  const pain = (note: string) => {
+    const id = randomUUID();
+    return c.query(`INSERT INTO pain_alerts (id, tenant_id, athlete_id, session_id, exercise_id, note_enc) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`, [
+      id, t.tenantId, t.athleteId, session, t.ids.exerciseId, sealHealth('pain_alerts', t.tenantId, id, note),
+    ]);
+  };
+  const alert = (await pain('Dor ao descer')).rows[0].id as string;
   // O segundo alerta serve à varredura da fila (rota 67); o primeiro, à marcação como visto (rota 68). Um não altera o outro.
-  const listAlert = (await c.query(
-    `INSERT INTO pain_alerts (id, tenant_id, athlete_id, session_id, exercise_id, note) VALUES ($1, $2, $3, $4, $5, 'Dor ao subir') RETURNING id`,
-    [randomUUID(), t.tenantId, t.athleteId, session, t.ids.exerciseId],
-  )).rows[0].id as string;
+  const listAlert = (await pain('Dor ao subir')).rows[0].id as string;
   Object.assign(t.ids, { workoutSessionId: session, workoutSetId: set, painAlertId: alert, painAlertListId: listAlert });
 }
 
@@ -287,10 +289,11 @@ async function seedMediaMeals(c: pg.Client, t: TeamSeed): Promise<void> {
      VALUES ($1, $2, $3, 'meal', $4, 1000, 100, 80, $5, $6, $7, 1, 'active')`,
     [photoId, t.tenantId, t.athleteId, `${t.tenantId}/photos/${photoId}.bin`, Buffer.alloc(32, 1), Buffer.alloc(60, 2), Buffer.alloc(12, 3)],
   );
+  const mealId = randomUUID();
   const meal = await c.query(
-    `INSERT INTO meals (tenant_id, athlete_id, eaten_at, kind, description, kcal, protein_g, carbs_g, fat_g, photo_id)
-     VALUES ($1, $2, '2027-01-04T12:00:00Z', 'lunch', 'Refeição de exemplo', 600, 30, 70, 20, $3) RETURNING id`,
-    [t.tenantId, t.athleteId, photoId],
+    `INSERT INTO meals (id, tenant_id, athlete_id, eaten_at, kind, description_enc, kcal, protein_g, carbs_g, fat_g, photo_id)
+     VALUES ($1, $2, $3, '2027-01-04T12:00:00Z', 'lunch', $4, 600, 30, 70, 20, $5) RETURNING id`,
+    [mealId, t.tenantId, t.athleteId, sealHealth('meals', t.tenantId, mealId, 'Refeição de exemplo'), photoId],
   );
   t.ids.photoId = photoId;
   t.ids.mealId = meal.rows[0].id;
@@ -305,10 +308,12 @@ async function seedMealAnalyses(c: pg.Client, t: TeamSeed): Promise<void> {
      VALUES ($1, 'meal', $2, $2, 'succeeded', 30000, 0, '2000-01', now()) RETURNING id`,
     [t.tenantId, t.athleteId],
   );
+  const analysisId = randomUUID();
   const a = await c.query(
-    `INSERT INTO meal_analyses (tenant_id, meal_id, photo_id, ai_request_id, status, foods, kcal_est, protein_est, carbs_est, fat_est, margin_pct, disclaimer_code)
-     VALUES ($1, $2, $3, $4, 'confirmed', '[{"name":"Arroz","portion":"1 prato","kcal":300}]', 300, 10, 50, 5, 25, 'ESTIMATE_CHECK_BEFORE_SAVE') RETURNING id`,
-    [t.tenantId, t.ids.mealId, t.ids.photoId, req.rows[0].id],
+    `INSERT INTO meal_analyses (id, tenant_id, meal_id, photo_id, ai_request_id, status, foods_enc, kcal_est, protein_est, carbs_est, fat_est, margin_pct, disclaimer_code)
+     VALUES ($1, $2, $3, $4, $5, 'confirmed', $6, 300, 10, 50, 5, 25, 'ESTIMATE_CHECK_BEFORE_SAVE') RETURNING id`,
+    [analysisId, t.tenantId, t.ids.mealId, t.ids.photoId, req.rows[0].id,
+      sealHealth('meal_analyses', t.tenantId, analysisId, '[{"name":"Arroz","portion":"1 prato","kcal":300}]')],
   );
   t.ids.mealAiRequestId = req.rows[0].id;
   t.ids.mealAnalysisId = a.rows[0].id;

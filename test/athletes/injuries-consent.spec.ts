@@ -1,10 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- corpo de resposta de teste, sem tipo fixo */
 // HIST-ET-011, critérios 7, 8 e 9: lesão é dado de saúde. Sem a autorização `health` vigente, ninguém grava, o treinador não lê,
 // e nenhuma resposta revela que existe lesão guardada. O administrador nunca vê lesão.
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AccessGate, ConsentRevokedRegistry } from '../../src/modules/access/index.js';
 import { InjuryService } from '../../src/modules/athletes/index.js';
 import { api } from '../support/app.js';
+import { sealHealth } from '../support/health-text.js';
 import { actorOf, asActor, auditRows, inTx } from '../consent/gate-helpers.js';
 import { createConsentWorld, type ConsentWorld } from '../consent/world.js';
 import { errBody, rows, student, type Student } from './support.js';
@@ -31,7 +33,7 @@ const listAs = (id: string, token: string) => api<any>(w.app, 'GET', inj(id), { 
 const postAs = (id: string, token: string, b: unknown) => api<any>(w.app, 'POST', inj(id), { token, body: b });
 const patchAs = (id: string, injuryId: string, token: string, b: unknown) => api<any>(w.app, 'PATCH', `${inj(id)}/${injuryId}`, { token, body: b });
 const knee = { region: 'knee', startedOn: '2026-01-05' };
-const stored = async (id: string) => (await rows(w, 'SELECT id, region, pattern_code, note, status, to_char(started_on, \'YYYY-MM-DD\') AS started_on, to_char(closed_on, \'YYYY-MM-DD\') AS closed_on FROM injuries WHERE athlete_id = $1 ORDER BY id', [id]));
+const stored = async (id: string) => (await rows(w, 'SELECT id, region, pattern_code, CASE WHEN note_enc IS NULL THEN NULL ELSE \'(cifrada)\' END AS note, status, to_char(started_on, \'YYYY-MM-DD\') AS started_on, to_char(closed_on, \'YYYY-MM-DD\') AS closed_on FROM injuries WHERE athlete_id = $1 ORDER BY id', [id]));
 /** Aluno com a autorização health. */
 const withHealth = async (coachId: string | null = w.A.coachId): Promise<Student> => {
   const s = await student(w, coachId);
@@ -39,8 +41,13 @@ const withHealth = async (coachId: string | null = w.A.coachId): Promise<Student
   return s;
 };
 /** Lesão guardada no banco sem passar pela API (simula dado que existe e que a revogação manteve). */
-const seed = async (athleteId: string, region = 'knee', note: string | null = NOTE) =>
-  (await w.admin.query(`INSERT INTO injuries (tenant_id, athlete_id, region, note, status, started_on, recorded_by) VALUES ($1, $2, $3, $4, 'active', '2026-01-05', $5) RETURNING id`, [w.A.tenantId, athleteId, region, note, w.A.coachId])).rows[0].id as string;
+const seed = async (athleteId: string, region = 'knee', note: string | null = NOTE) => {
+  const id = randomUUID();
+  await w.admin.query(`INSERT INTO injuries (id, tenant_id, athlete_id, region, note_enc, status, started_on, recorded_by) VALUES ($1, $2, $3, $4, $5, 'active', '2026-01-05', $6)`, [
+    id, w.A.tenantId, athleteId, region, sealHealth('injuries', w.A.tenantId, id, note), w.A.coachId,
+  ]);
+  return id;
+};
 
 describe('critério 7 (a): sem a autorização health, ninguém grava', () => {
   it('POST do treinador vinculado e do aluno dão CONSENT_REQUIRED com os tipos que faltam, e nada é gravado', async () => {

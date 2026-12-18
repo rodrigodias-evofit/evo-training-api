@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildTrainingWorld, count, decideHealth, freeLimiter, newAthlete, one, op, painData, publishedWeekFor, sessionData, sync, type TrainingWorld } from './harness.js';
+import { openHealth } from '../support/health-text.js';
 
 let w: TrainingWorld;
 let me: { id: string; token: string };
@@ -22,9 +23,13 @@ afterAll(async () => { await w?.close(); });
 const pain = (over: Record<string, unknown> = {}, o: Partial<Parameters<typeof op>[2]> = {}) => op('pain_alert', painData(w.A, sessionId, over), o);
 const textsEverywhere = async (needle: string): Promise<number> => {
   // Procura o texto da nota em todas as tabelas que o servidor poderia usar para guardá-lo: alerta, auditoria e sessão.
-  const a = await count(w, `SELECT count(*) AS n FROM pain_alerts WHERE note ILIKE $1`, [`%${needle}%`]);
+  // As notas ficam cifradas (migração 031): abre cada uma e procura o texto aberto.
+  const opened = async (table: 'pain_alerts' | 'workout_sessions') =>
+    (await w.admin.query(`SELECT id, tenant_id, note_enc FROM ${table} WHERE note_enc IS NOT NULL`)).rows
+      .filter((r) => (openHealth(table, r.tenant_id, r.id, r.note_enc) ?? '').toLowerCase().includes(needle.toLowerCase())).length;
+  const a = await opened('pain_alerts');
   const b = await count(w, `SELECT count(*) AS n FROM audit_log WHERE meta::text ILIKE $1 OR action ILIKE $1`, [`%${needle}%`]);
-  const c = await count(w, `SELECT count(*) AS n FROM workout_sessions WHERE note ILIKE $1`, [`%${needle}%`]);
+  const c = await opened('workout_sessions');
   return a + b + c;
 };
 
@@ -67,7 +72,8 @@ describe('com a autorização em vigor, depois da revogação e do texto antigo'
     expect((await decideHealth(w, me.token, 'granted')).status).toBe(200);
     const id = randomUUID();
     expect(await one(w, pain({ note: NOTE }, { id }), me.token)).toMatchObject({ result: 'applied', serverRev: 1, action: 'remove' });
-    expect((await w.admin.query('SELECT note, athlete_id, session_id FROM pain_alerts WHERE id = $1', [id])).rows[0]).toEqual({ note: NOTE, athlete_id: me.id, session_id: sessionId });
+    const row = (await w.admin.query('SELECT tenant_id, note_enc, athlete_id, session_id FROM pain_alerts WHERE id = $1', [id])).rows[0];
+    expect({ note: openHealth('pain_alerts', row.tenant_id, id, row.note_enc), athlete_id: row.athlete_id, session_id: row.session_id }).toEqual({ note: NOTE, athlete_id: me.id, session_id: sessionId });
     expect(await one(w, pain({ note: NOTE }, { id }), me.token)).toMatchObject({ result: 'duplicate', serverRev: 1 });
     expect(await total()).toBe(1);
   });

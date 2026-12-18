@@ -11,7 +11,7 @@ model WorkoutSession {
   startedAt     DateTime      @map("started_at") @db.Timestamptz(3)
   finishedAt    DateTime?     @map("finished_at") @db.Timestamptz(3)
   effortRpe     Decimal?      @map("effort_rpe") @db.Decimal(3, 1)
-  note          String?       @db.VarChar(500)
+  noteEnc       Bytes?        @map("note_enc") // texto de saúde cifrado na aplicação (migrações 031 e 032)
   clientRev     Int           @default(1) @map("client_rev")
   deletedAt     DateTime?     @map("deleted_at") @db.Timestamptz(3)
   receivedAt    DateTime      @default(now()) @map("received_at") @db.Timestamptz(3)
@@ -61,7 +61,7 @@ model PainAlert {
   athleteId  String         @map("athlete_id") @db.Uuid
   sessionId  String         @map("session_id") @db.Uuid
   exerciseId String         @map("exercise_id") @db.Uuid
-  note       String?        @db.VarChar(300)
+  noteEnc    Bytes?         @map("note_enc") // texto de saúde cifrado na aplicação (migrações 031 e 032)
   seenAt     DateTime?      @map("seen_at") @db.Timestamptz(3)
   seenBy     String?        @map("seen_by") @db.Uuid
   clientRev  Int            @default(1) @map("client_rev")

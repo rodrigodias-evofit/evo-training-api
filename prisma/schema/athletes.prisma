@@ -57,7 +57,7 @@ model Injury {
   athleteId   String           @map("athlete_id") @db.Uuid
   region      String
   patternCode String?          @map("pattern_code")
-  note        String?          @db.VarChar(300)
+  noteEnc     Bytes?           @map("note_enc") // texto de saúde cifrado na aplicação (migrações 031 e 032)
   status      String
   startedOn   DateTime         @map("started_on") @db.Date
   closedOn    DateTime?        @map("closed_on") @db.Date

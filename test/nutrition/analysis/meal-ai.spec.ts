@@ -3,6 +3,7 @@
 // isolamento, registro sem dado e fila na mesma transação. A IA é sempre o FakeAiGateway; nenhuma chamada sai da máquina.
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { openHealth } from '../../support/health-text.js';
 import { PhotoService } from '../../../src/modules/media/index.js';
 import { Db } from '../../../src/platform/db/index.js';
 import { api } from '../../support/app.js';
@@ -24,8 +25,12 @@ afterAll(async () => { await w?.close(); });
 afterEach(() => { w.fake.forceScenario(); });
 
 const photoRow = async (id: string) => (await w.admin.query('SELECT status, storage_key FROM photos WHERE id = $1', [id])).rows[0];
-const mealRow = async (id: string) =>
-  (await w.admin.query('SELECT description, kcal, protein_g::text AS p, confirmed, source, client_rev, photo_id, deleted_at FROM meals WHERE id = $1', [id])).rows[0];
+const mealRow = async (id: string) => {
+  const { tenant_id, description_enc, ...r } = (await w.admin.query(
+    'SELECT tenant_id, description_enc, kcal, protein_g::text AS p, confirmed, source, client_rev, photo_id, deleted_at FROM meals WHERE id = $1', [id],
+  )).rows[0];
+  return { description: openHealth('meals', tenant_id, id, description_enc) ?? '', ...r }; // a descrição fica cifrada (migração 031)
+};
 
 describe('critério 4: autorizações (b) e (f)', () => {
   it('sem (b): 403 CONSENT_REQUIRED meal_ai; sem (f): CONSENT_REQUIRED health_diary; nada criado', async () => {
@@ -240,7 +245,7 @@ describe('critério 9: foto de álbum nunca sai', () => {
     const s = await student(w);
     const album = await insertPhoto(w, { status: 'active', purpose: 'album', athleteId: s.id, withObject: true });
     const ins = (photoId: string | null) => w.admin.query(
-      `INSERT INTO meals (tenant_id, athlete_id, eaten_at, kind, description, photo_id) VALUES ($1, $2, '2026-11-04T12:00:00Z', 'lunch', 'Refeição de exemplo', $3) RETURNING id`,
+      `INSERT INTO meals (tenant_id, athlete_id, eaten_at, kind, photo_id) VALUES ($1, $2, '2026-11-04T12:00:00Z', 'lunch', $3) RETURNING id`, // descrição cifrada vazia: o teste não a lê
       [w.A.tenantId, s.id, photoId],
     );
     const withAlbum = (await ins(album.id)).rows[0].id;

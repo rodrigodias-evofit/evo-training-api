@@ -37,7 +37,7 @@ describe('eraseData: true', () => {
     const r = await decideHealth(w, a.token, 'revoked', { eraseData: true });
     expect([r.status, r.body.state]).toEqual([200, 'revoked']);
     expect(await alerts(a.id)).toBe(0);
-    expect(await count(w, `SELECT count(*) AS n FROM pain_alerts WHERE note IN ('dor um', 'dor dois') AND athlete_id = $1`, [a.id])).toBe(0);
+    expect(await count(w, `SELECT count(*) AS n FROM pain_alerts WHERE note_enc IS NOT NULL AND athlete_id = $1`, [a.id])).toBe(0);
     expect(await alerts(b.id)).toBe(2);
     expect(await count(w, 'SELECT count(*) AS n FROM workout_sessions WHERE athlete_id = $1', [a.id])).toBe(1);
     expect(await count(w, 'SELECT count(*) AS n FROM workout_sets WHERE athlete_id = $1', [a.id])).toBe(1);

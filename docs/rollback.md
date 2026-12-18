@@ -99,3 +99,33 @@ resultado: ok
 bancos descartáveis apagados: sim
 ```
 O ensaio conferiu contagem e soma de todas as tabelas, o hash do esquema, as políticas de RLS e a separação entre equipes no papel `app`. O ensaio não conferiu a abertura de foto: o banco descartável não tinha armazenamento nem fotos cifradas. Esse passo (passo 9) fica para o primeiro ensaio no ambiente do provedor.
+
+## 11. Texto de saúde cifrado: migrações 031 e 032
+O texto livre de saúde fica cifrado no banco: a nota da lesão (`injuries.note`), a nota do alerta de dor (`pain_alerts.note`), a nota da sessão de treino (`workout_sessions.note`), a descrição da refeição (`meals.description`) e a lista de alimentos da análise por IA (`meal_analyses.foods`).
+A migração 031 acrescenta as colunas cifradas (`note_enc`, `description_enc`, `foods_enc`). A migração 032 apaga as colunas de texto puro.
+A chave é a mesma `PHOTO_MASTER_KEY` do cofre (seção 2). Sem ela, o texto de saúde da cópia não abre.
+
+### Subir num banco vazio
+`prisma migrate deploy` aplica a 031 e a 032 sem passo manual. A trava da 032 passa porque não há texto puro.
+
+### Subir num banco com dado
+1. Pare a API e o trabalhador da fila. Faça a cópia da seção 2.
+2. Rode `prisma migrate deploy` com o papel `evo_migrator`. A 031 entra. A 032 para com `HEALTH_TEXT_NOT_ENCRYPTED` e não apaga nada.
+3. Marque a tentativa da 032 como desfeita: `prisma migrate resolve --rolled-back 202701010032_s6_health_text_drop`.
+4. Com o código novo e a mesma `PHOTO_MASTER_KEY` da API, rode `npm run cli -- health:encrypt-backfill`. O comando cifra as linhas antigas em lotes de 200, de todas as equipes (ativas e desativadas), e depois confere cada linha: abre o valor cifrado e compara com o texto puro.
+5. O comando precisa terminar com "Tudo conferido" e código 0. Com código 1, alguma linha ficou sem cifra ou não conferiu: não siga. Rode o comando de novo e confira a chave.
+6. Rode `prisma migrate deploy` de novo. A 032 entra e apaga o texto puro.
+7. Suba a API e o trabalhador. Confira que o treinador vê a nota de uma lesão de amostra.
+
+### Voltar para a versão anterior
+A versão anterior lê só o texto puro. Por isso a volta devolve o texto ao texto puro antes de apagar as colunas cifradas.
+1. Pare a API e o trabalhador. Faça a cópia da seção 2.
+2. Desça a 032 com o código ainda novo. O roteiro da seção 3 desce as migrações em ordem inversa. A descida da 032 recria as colunas de texto puro vazias.
+3. Rode `npm run cli -- health:decrypt-rollback`. Sem `--confirm`, o comando só conta as linhas e sai com 1.
+4. Rode `npm run cli -- health:decrypt-rollback --confirm`. O comando grava o texto aberto nas colunas de texto puro e sai com 0 se todas abriram.
+5. Desça a 031 com `--confirm-data-loss`. A descida apaga as colunas cifradas. Sem o passo 4, o texto de saúde gravado depois da 031 se perde.
+6. Volte o código (seção 5).
+Durante a volta, o texto de saúde fica de novo em texto puro no banco. Peça a aprovação do dono (seção 8) antes do passo 4.
+
+### O que muda para a busca
+Nenhuma rota buscava nem ordenava por esses textos. Depois da 031, o banco também não consegue mais: uma busca por palavra nesses campos só funciona abrindo cada linha na aplicação.

@@ -124,7 +124,7 @@ describe('a foto do álbum não sai por IA, PDF nem e-mail (critério 9)', () =>
     expect(viaSync.body.results[0]).toMatchObject({ result: 'applied', photoDropped: true });
     expect((await w.admin.query('SELECT photo_id FROM meals WHERE id = $1', [syncedId])).rows[0].photo_id).toBeNull();
     const mealId = (await w.admin.query(
-      `INSERT INTO meals (tenant_id, athlete_id, eaten_at, kind, description, photo_id) VALUES ($1, $2, '2026-11-05T12:00:00Z', 'lunch', 'Refeição de exemplo', $3) RETURNING id`,
+      `INSERT INTO meals (tenant_id, athlete_id, eaten_at, kind, photo_id) VALUES ($1, $2, '2026-11-05T12:00:00Z', 'lunch', $3) RETURNING id`, // descrição cifrada vazia: o teste não a lê
       [A.tenantId, A.athleteId, albumId],
     )).rows[0].id as string;
     const calls = vi.spyOn(w.ai.fake, 'analyzeMeal');

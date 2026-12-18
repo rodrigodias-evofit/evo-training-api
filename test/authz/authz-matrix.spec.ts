@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { newToken } from '../../src/platform/crypto/token.js';
 import { api, createTestApp } from '../support/app.js';
 import { connect, createTestDatabase, type TestDatabase } from '../support/db.js';
+import { sealHealth } from '../support/health-text.js';
 import { grantConsent, seedFull, type TeamSeed } from '../support/seed-full.js';
 import { newMailDir } from '../support/team-flows.js';
 import { PERSONAS, pendingS2, pendingS3, pendingS4, pendingS5, pendingS6, pendingUntil007, routeCases, type Persona, type World } from './matrix.js';
@@ -101,9 +102,10 @@ beforeAll(async () => {
         `INSERT INTO workout_sessions (id, tenant_id, athlete_id, week_version_id, day_index, device_id, started_at) VALUES ($1, $2, $3, $4, 1, $5, now()) RETURNING id`,
         [randomUUID(), A.tenantId, a.id, A.ids.weekVersionId, randomUUID()],
       )).rows[0].id as string;
+      const alertId = randomUUID();
       return (await admin.query(
-        `INSERT INTO pain_alerts (id, tenant_id, athlete_id, session_id, exercise_id, note) VALUES ($1, $2, $3, $4, $5, 'Dor de exemplo') RETURNING id`,
-        [randomUUID(), A.tenantId, a.id, session, A.ids.exerciseId],
+        `INSERT INTO pain_alerts (id, tenant_id, athlete_id, session_id, exercise_id, note_enc) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+        [alertId, A.tenantId, a.id, session, A.ids.exerciseId, sealHealth('pain_alerts', A.tenantId, alertId, 'Dor de exemplo')],
       )).rows[0].id as string;
     },
     async newAthlete() {

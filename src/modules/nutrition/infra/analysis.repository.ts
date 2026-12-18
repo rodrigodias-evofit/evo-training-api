@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { AccessGrant } from '../../access/index.js';
+import { HealthText } from '../../../platform/crypto/index.js';
 import { Db } from '../../../platform/db/index.js';
-import type { MealRow } from './meal.repository.js';
+import { MealRepository, type StoredMealRow, type MealRow } from './meal.repository.js';
 
 export type AnalysisStatus = 'pending' | 'ready' | 'failed' | 'confirmed' | 'discarded';
 export interface AnalysisRow {
@@ -40,10 +41,15 @@ export interface ConfirmWrite { kcal: number; proteinG: number; carbsG: number; 
 /**
  * `meal_analyses` (HIST-ET-024). Toda chamada roda na transação do chamador, com a equipe no contexto (RLS).
  * Estimativa, alimentos e descrição nunca vão para registro. Quem lê para o aluno já passou pelo AccessGate.
+ * A lista de alimentos (`foods_enc`) e a descrição da refeição (`meals.description_enc`) ficam cifradas (migração 031) e só abrem aqui.
  */
 @Injectable()
 export class AnalysisRepository {
-  constructor(private readonly db: Db) {}
+  constructor(
+    private readonly db: Db,
+    private readonly text: HealthText,
+    private readonly meals: MealRepository,
+  ) {}
 
   // ---- rota 86 ----
   /** Refeição do aluno, sem lápide, travada até o fim da transação (pedidos simultâneos da mesma refeição esperam aqui). */
@@ -61,7 +67,7 @@ export class AnalysisRepository {
   /** Análises `ready` e `failed` anteriores viram `discarded`, sem estimativa. */
   async discardPrevious(mealId: string): Promise<void> {
     await this.db.client().$executeRaw`
-      UPDATE meal_analyses SET status = 'discarded', foods = NULL, kcal_est = NULL, protein_est = NULL, carbs_est = NULL, fat_est = NULL, margin_pct = NULL
+      UPDATE meal_analyses SET status = 'discarded', foods_enc = NULL, kcal_est = NULL, protein_est = NULL, carbs_est = NULL, fat_est = NULL, margin_pct = NULL
       WHERE meal_id = ${mealId}::uuid AND status IN ('ready', 'failed')`;
   }
 
@@ -74,11 +80,13 @@ export class AnalysisRepository {
 
   // ---- trabalho ai.meal ----
   async lockForJob(id: string): Promise<AnalysisJobRow | null> {
-    const r = await this.db.client().$queryRaw<AnalysisJobRow[]>`
-      SELECT a.id, a.status, a.meal_id, a.photo_id, a.ai_request_id, m.athlete_id, m.description
+    const r = await this.db.client().$queryRaw<Array<Omit<AnalysisJobRow, 'description'> & { description_enc: Uint8Array | null }>>`
+      SELECT a.id, a.status, a.meal_id, a.photo_id, a.ai_request_id, m.athlete_id, m.description_enc
       FROM meal_analyses a JOIN meals m ON m.id = a.meal_id
       WHERE a.id = ${id}::uuid FOR UPDATE OF a`;
-    return r[0] ?? null;
+    if (!r[0]) return null;
+    const { description_enc, ...row } = r[0];
+    return { ...row, description: this.text.open('meals', 'description', row.meal_id, description_enc) ?? '' };
   }
 
   async identity(athleteId: string): Promise<{ name: string | null; email: string | null; birthDate: string | null } | null> {
@@ -89,7 +97,7 @@ export class AnalysisRepository {
 
   async markReady(id: string, e: EstimateWrite): Promise<void> {
     await this.db.client().$executeRaw`
-      UPDATE meal_analyses SET status = 'ready', foods = ${JSON.stringify(e.foods)}::jsonb, kcal_est = ${e.kcal}::int,
+      UPDATE meal_analyses SET status = 'ready', foods_enc = ${this.text.seal('meal_analyses', 'foods', id, JSON.stringify(e.foods))}::bytea, kcal_est = ${e.kcal}::int,
         protein_est = round(${e.proteinG}::numeric, 1), carbs_est = round(${e.carbsG}::numeric, 1), fat_est = round(${e.fatG}::numeric, 1),
         margin_pct = ${e.marginPct}::smallint, disclaimer_code = 'ESTIMATE_CHECK_BEFORE_SAVE', failure_code = NULL
       WHERE id = ${id}::uuid AND status = 'pending'`;
@@ -98,7 +106,7 @@ export class AnalysisRepository {
   /** Fim sem estimativa (`failed` ou `discarded`). Só sai de `pending`. */
   async markEnded(id: string, status: 'failed' | 'discarded', failureCode: string): Promise<boolean> {
     const n = await this.db.client().$executeRaw`
-      UPDATE meal_analyses SET status = ${status}, failure_code = ${failureCode.slice(0, 40)}, foods = NULL, kcal_est = NULL, protein_est = NULL,
+      UPDATE meal_analyses SET status = ${status}, failure_code = ${failureCode.slice(0, 40)}, foods_enc = NULL, kcal_est = NULL, protein_est = NULL,
         carbs_est = NULL, fat_est = NULL, margin_pct = NULL, disclaimer_code = NULL
       WHERE id = ${id}::uuid AND status = 'pending'`;
     return n === 1;
@@ -123,14 +131,15 @@ export class AnalysisRepository {
 
   /** Grava na refeição os valores confirmados pelo aluno. `null`: a refeição não é do aluno ou tem lápide. */
   async confirmMeal(athleteId: string, mealId: string, v: ConfirmWrite): Promise<MealRow | null> {
-    const r = await this.db.client().$queryRaw<MealRow[]>`
+    const descriptionEnc = this.text.sealOrNull('meals', 'description', mealId, v.description);
+    const r = await this.db.client().$queryRaw<StoredMealRow[]>`
       UPDATE meals SET kcal = ${v.kcal}::int, protein_g = round(${v.proteinG}::numeric, 1), carbs_g = round(${v.carbsG}::numeric, 1),
-        fat_g = round(${v.fatG}::numeric, 1), description = COALESCE(${v.description}::varchar, description), source = 'ai', confirmed = true,
+        fat_g = round(${v.fatG}::numeric, 1), description_enc = COALESCE(${descriptionEnc}::bytea, description_enc), source = 'ai', confirmed = true,
         client_rev = client_rev + 1, received_at = now()
       WHERE id = ${mealId}::uuid AND athlete_id = ${athleteId}::uuid AND deleted_at IS NULL
-      RETURNING id, eaten_at, kind, description, kcal, protein_g::text AS protein_g, carbs_g::text AS carbs_g, fat_g::text AS fat_g,
+      RETURNING id, eaten_at, kind, description_enc, kcal, protein_g::text AS protein_g, carbs_g::text AS carbs_g, fat_g::text AS fat_g,
         confirmed, source, photo_id, client_rev`;
-    return r[0] ?? null;
+    return r[0] ? this.meals.openRow(r[0]) : null;
   }
 
   async markConfirmed(id: string): Promise<void> {
@@ -142,20 +151,26 @@ export class AnalysisRepository {
   async latestByMeals(grant: AccessGrant, mealIds: string[]): Promise<Map<string, AnalysisRow>> {
     if (grant.kind !== 'self') throw new Error('ANALYSIS_ONLY_FOR_SELF');
     if (mealIds.length === 0) return new Map();
-    const rows = await this.db.client().$queryRaw<AnalysisRow[]>`
-      SELECT DISTINCT ON (a.meal_id) a.id, a.meal_id, a.status, a.foods, a.kcal_est, a.protein_est::text AS protein_est, a.carbs_est::text AS carbs_est,
+    const rows = await this.db.client().$queryRaw<Array<Omit<AnalysisRow, 'foods'> & { foods_enc: Uint8Array | null }>>`
+      SELECT DISTINCT ON (a.meal_id) a.id, a.meal_id, a.status, a.foods_enc, a.kcal_est, a.protein_est::text AS protein_est, a.carbs_est::text AS carbs_est,
         a.fat_est::text AS fat_est, a.margin_pct, a.disclaimer_code, a.failure_code
       FROM meal_analyses a JOIN meals m ON m.id = a.meal_id
       WHERE a.meal_id = ANY(${mealIds}::uuid[]) AND m.athlete_id = ${grant.athleteId}::uuid
       ORDER BY a.meal_id, a.created_at DESC, a.id DESC`;
-    return new Map(rows.map((r) => [r.meal_id, r]));
+    return new Map(rows.map(({ foods_enc, ...r }) => [r.meal_id, { ...r, foods: this.openFoods(r.id, foods_enc) }]));
+  }
+
+  /** Lista de alimentos aberta (JSON). Sem valor: `null`, como a coluna jsonb vazia de antes. */
+  openFoods(analysisId: string, enc: Uint8Array | null): unknown {
+    const json = this.text.open('meal_analyses', 'foods', analysisId, enc);
+    return json === null ? null : (JSON.parse(json) as unknown);
   }
 
   // ---- revogação e apagamento de foto ----
   /** (b) revogada: análises abertas do aluno viram `discarded`, sem estimativa. */
   async discardOpenForAthlete(athleteId: string): Promise<number> {
     return this.db.client().$executeRaw`
-      UPDATE meal_analyses SET status = 'discarded', failure_code = 'CONSENT_REVOKED', foods = NULL, kcal_est = NULL, protein_est = NULL,
+      UPDATE meal_analyses SET status = 'discarded', failure_code = 'CONSENT_REVOKED', foods_enc = NULL, kcal_est = NULL, protein_est = NULL,
         carbs_est = NULL, fat_est = NULL, margin_pct = NULL, disclaimer_code = NULL
       WHERE status IN ('pending', 'ready') AND meal_id IN (SELECT id FROM meals WHERE athlete_id = ${athleteId}::uuid)`;
   }

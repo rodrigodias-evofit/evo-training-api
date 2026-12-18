@@ -5,6 +5,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Db } from '../../src/platform/db/index.js';
 import { tryWrite } from '../../src/platform/sync/index.js';
+import { openHealth } from '../support/health-text.js';
 import { buildTrainingWorld, count, freeLimiter, op, sessionData, setData, sync, type Op, type TrainingWorld } from './harness.js';
 
 let w: TrainingWorld;
@@ -48,7 +49,8 @@ describe('100 operações com o id de outra equipe no meio', () => {
     freeLimiter(w);
     const p = await sync(w, pain);
     expect(p.body.results.map((x: any) => x.code ?? x.result)).toEqual(['ID_CONFLICT', 'applied']);
-    expect((await rowOf('pain_alerts', w.B.ids.painAlertId!)).note).toBe('Dor ao descer');
+    const stored = await rowOf('pain_alerts', w.B.ids.painAlertId!);
+    expect(openHealth('pain_alerts', w.B.tenantId, stored.id, stored.note_enc)).toBe('Dor ao descer');
   });
 });
 
@@ -74,7 +76,7 @@ describe('tryWrite no PostgreSQL real', () => {
     const hidden = await inA(async (db) => {
       const r = await tryWrite(db.client(), () => db.client().$executeRaw`INSERT INTO workout_sessions (id, tenant_id, athlete_id, week_version_id, day_index, device_id, started_at)
         VALUES (${w.B.ids.workoutSessionId}::uuid, app_tenant_id(), ${w.A.athleteId}::uuid, ${w.A.ids.weekVersionId}::uuid, 1, ${randomUUID()}::uuid, now())
-        ON CONFLICT (id) DO UPDATE SET note = 'x' WHERE workout_sessions.client_rev < 2`);
+        ON CONFLICT (id) DO UPDATE SET effort_rpe = 5 WHERE workout_sessions.client_rev < 2`);
       return r;
     });
     expect(hidden).toEqual({ ok: false, pgCode: '42501' });

@@ -7,6 +7,7 @@ import { newToken } from '../../src/platform/crypto/token.js';
 import { Db } from '../../src/platform/db/index.js';
 import { pdfKey } from '../../src/platform/storage/index.js';
 import { api } from '../support/app.js';
+import { sealHealth } from '../support/health-text.js';
 import { testPasswordHash, TEST_PASSWORD, type TeamSeed } from '../support/seed-full.js';
 import { albumPhoto, grant } from '../body/album/support.js';
 import { buildMediaWorld, link, openUrl, uploadMeal, type MediaWorld } from '../media/support.js';
@@ -99,38 +100,48 @@ export async function fullSubject(w: PrivacyWorld, t: TeamSeed = w.A, o: { name?
   await c.query(`INSERT INTO athlete_profiles (tenant_id, athlete_id, goal, level, days_per_week, minutes_per_session, updated_by) VALUES ($1, $2, 'general', 'beginner', 3, 60, $3)`, [t.tenantId, id, t.coachId]);
   await c.query(`INSERT INTO athlete_equipment (tenant_id, athlete_id, equipment_code) VALUES ($1, $2, 'dumbbell')`, [t.tenantId, id]);
   await c.query(`INSERT INTO athlete_marks (tenant_id, athlete_id, exercise_id, one_rm_kg, measured_on, source) VALUES ($1, $2, $3, 100, '2026-01-05', 'tested')`, [t.tenantId, id, t.ids.exerciseId]);
-  await c.query(`INSERT INTO injuries (tenant_id, athlete_id, region, status, started_on, recorded_by, note) VALUES ($1, $2, 'knee', 'active', '2026-01-05', $3, $4)`, [t.tenantId, id, t.coachId, SENTINELS.injury]);
+  const injuryId = randomUUID();
+  await c.query(`INSERT INTO injuries (id, tenant_id, athlete_id, region, status, started_on, recorded_by, note_enc) VALUES ($1, $2, $3, 'knee', 'active', '2026-01-05', $4, $5)`, [
+    injuryId, t.tenantId, id, t.coachId, sealHealth('injuries', t.tenantId, injuryId, SENTINELS.injury),
+  ]);
   await c.query(`INSERT INTO ai_requests (tenant_id, kind, requested_by, athlete_id, status, reserved_micro, period) VALUES ($1, 'week', $2, $3, 'queued', 150000, '2000-01')`, [t.tenantId, t.coachId, id]);
   const w1 = await week(w, t, id, '2027-05-03', 'published', SENTINELS.note);
   const w2 = await week(w, t, id, '2027-05-10', 'archived', SENTINELS.note);
+  const sid = randomUUID();
   const sessionId = (await c.query(
-    `INSERT INTO workout_sessions (id, tenant_id, athlete_id, week_version_id, day_index, device_id, started_at, finished_at, effort_rpe, note)
+    `INSERT INTO workout_sessions (id, tenant_id, athlete_id, week_version_id, day_index, device_id, started_at, finished_at, effort_rpe, note_enc)
      VALUES ($1, $2, $3, $4, 1, $5, '2027-05-03T10:00:00Z', '2027-05-03T11:00:00Z', 7, $6) RETURNING id`,
-    [randomUUID(), t.tenantId, id, w1.versionId, randomUUID(), SENTINELS.note],
+    [sid, t.tenantId, id, w1.versionId, randomUUID(), sealHealth('workout_sessions', t.tenantId, sid, SENTINELS.note)],
   )).rows[0].id as string;
   await c.query(
     `INSERT INTO workout_sets (id, tenant_id, athlete_id, session_id, week_item_id, exercise_id, set_no, load_kg, reps, rpe, done, performed_at)
      VALUES ($1, $2, $3, $4, $5, $6, 1, 60, 8, 7, true, '2027-05-03T10:20:00Z')`,
     [randomUUID(), t.tenantId, id, sessionId, w1.itemId, t.ids.exerciseId],
   );
-  await c.query(`INSERT INTO pain_alerts (id, tenant_id, athlete_id, session_id, exercise_id, note) VALUES ($1, $2, $3, $4, $5, $6)`, [randomUUID(), t.tenantId, id, sessionId, t.ids.exerciseId, SENTINELS.pain]);
+  const painId = randomUUID();
+  await c.query(`INSERT INTO pain_alerts (id, tenant_id, athlete_id, session_id, exercise_id, note_enc) VALUES ($1, $2, $3, $4, $5, $6)`, [
+    painId, t.tenantId, id, sessionId, t.ids.exerciseId, sealHealth('pain_alerts', t.tenantId, painId, SENTINELS.pain),
+  ]);
   await c.query('INSERT INTO cohort_members (tenant_id, cohort_id, athlete_id) VALUES ($1, $2, $3)', [t.tenantId, t.ids.cohortId, id]);
   await c.query(`INSERT INTO wod_results (tenant_id, wod_id, athlete_id, scale, result_kind, time_ms, performed_at) VALUES ($1, $2, $3, 'rx', 'time', 540000, now())`, [t.tenantId, t.ids.wodId, id]);
   const mealPhotoId = await uploadMeal(w, p.token);
   const albumPhotoId = await albumPhoto(w, p);
+  const newMealId = randomUUID();
   const mealId = (await c.query(
-    `INSERT INTO meals (tenant_id, athlete_id, eaten_at, kind, description, kcal, protein_g, carbs_g, fat_g, photo_id)
-     VALUES ($1, $2, '2027-05-03T12:00:00Z', 'lunch', $3, 600, 30, 70, 20, $4) RETURNING id`,
-    [t.tenantId, id, SENTINELS.meal, mealPhotoId],
+    `INSERT INTO meals (id, tenant_id, athlete_id, eaten_at, kind, description_enc, kcal, protein_g, carbs_g, fat_g, photo_id)
+     VALUES ($1, $2, $3, '2027-05-03T12:00:00Z', 'lunch', $4, 600, 30, 70, 20, $5) RETURNING id`,
+    [newMealId, t.tenantId, id, sealHealth('meals', t.tenantId, newMealId, SENTINELS.meal), mealPhotoId],
   )).rows[0].id as string;
   const aiMealId = (await c.query(
     `INSERT INTO ai_requests (tenant_id, kind, requested_by, athlete_id, status, reserved_micro, cost_micro, period, finished_at) VALUES ($1, 'meal', $2, $2, 'succeeded', 30000, 0, '2000-01', now()) RETURNING id`,
     [t.tenantId, id],
   )).rows[0].id as string;
+  const newAnalysisId = randomUUID();
   const analysisId = (await c.query(
-    `INSERT INTO meal_analyses (tenant_id, meal_id, photo_id, ai_request_id, status, foods, kcal_est, protein_est, carbs_est, fat_est, margin_pct, disclaimer_code)
-     VALUES ($1, $2, $3, $4, 'confirmed', $5, 300, 10, 50, 5, 25, 'ESTIMATE_CHECK_BEFORE_SAVE') RETURNING id`,
-    [t.tenantId, mealId, mealPhotoId, aiMealId, JSON.stringify([{ name: SENTINELS.meal, portion: '1 prato', kcal: 300 }])],
+    `INSERT INTO meal_analyses (id, tenant_id, meal_id, photo_id, ai_request_id, status, foods_enc, kcal_est, protein_est, carbs_est, fat_est, margin_pct, disclaimer_code)
+     VALUES ($1, $2, $3, $4, $5, 'confirmed', $6, 300, 10, 50, 5, 25, 'ESTIMATE_CHECK_BEFORE_SAVE') RETURNING id`,
+    [newAnalysisId, t.tenantId, mealId, mealPhotoId, aiMealId,
+      sealHealth('meal_analyses', t.tenantId, newAnalysisId, JSON.stringify([{ name: SENTINELS.meal, portion: '1 prato', kcal: 300 }]))],
   )).rows[0].id as string;
   await c.query(`INSERT INTO body_measurements (tenant_id, athlete_id, measured_on, weight_kg, waist_cm) VALUES ($1, $2, '2027-05-03', 75.5, 80)`, [t.tenantId, id]);
   await c.query(

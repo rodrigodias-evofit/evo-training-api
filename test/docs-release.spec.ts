@@ -10,13 +10,20 @@ describe('docs/rollback.md (critério 10)', () => {
   const doc = read('docs/rollback.md');
   const sections = [...doc.matchAll(/^## (\d+)\. (.+)$/gm)].map((m) => [Number(m[1]), m[2]!] as const);
 
-  it('tem as 10 seções, na ordem da história (a 10 veio da auditoria final)', () => {
-    expect(sections.map(([n]) => n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  it('tem as 11 seções, na ordem da história (a 10 veio da auditoria final; a 11, do texto de saúde cifrado)', () => {
+    expect(sections.map(([n]) => n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
     expect(sections.map(([, t]) => t)).toEqual([
       'Quando voltar', 'Cópia de segurança antes de qualquer descida', 'Descer o banco', 'O que NÃO volta', 'Voltar o código',
       'Conferir', 'O que dizer ao aluno', 'Aprovação do dono', 'Reaplicar apagamentos depois de restaurar um backup',
-      'Restaurar uma cópia num banco novo',
+      'Restaurar uma cópia num banco novo', 'Texto de saúde cifrado: migrações 031 e 032',
     ]);
+  });
+
+  it('a seção 11 traz a ordem das migrações 031 e 032, o backfill conferido e a volta com --confirm', () => {
+    const b11 = body(11);
+    for (const s of ['HEALTH_TEXT_NOT_ENCRYPTED', 'prisma migrate resolve --rolled-back 202701010032_s6_health_text_drop', 'npm run cli -- health:encrypt-backfill',
+      'npm run cli -- health:decrypt-rollback --confirm', '--confirm-data-loss', 'PHOTO_MASTER_KEY']) expect(b11).toContain(s);
+    expect(b11.indexOf('health:encrypt-backfill')).toBeLessThan(b11.lastIndexOf('prisma migrate deploy'));
   });
 
   const body = (n: number) => doc.split(/^## \d+\. .+$/m)[n] ?? '';

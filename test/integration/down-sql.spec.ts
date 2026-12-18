@@ -75,6 +75,9 @@ const steps: { name: string; tables: string[]; funcs: string[] }[] = [
     tables: ['access_ip_log'],
     funcs: ['access_ip_log_guard', 'gate_retention_access', 'gate_retention_audit', 'gate_retention_audit_operator', 'gate_retention_proofs', 'proof_retention_guard'],
   },
+  // Texto livre de saúde cifrado na aplicação: colunas cifradas (031) e apagamento do texto puro (032)
+  { name: '202701010031_s6_health_text_enc', tables: [], funcs: [] },
+  { name: '202701010032_s6_health_text_drop', tables: [], funcs: [] },
   // Aviso de privacidade versão 2: só textos novos em consent_texts
   { name: '202701010033_aviso_v2', tables: [], funcs: [] },
 ];

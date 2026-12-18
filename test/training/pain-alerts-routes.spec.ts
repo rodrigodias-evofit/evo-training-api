@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { painAlertPageSchema } from '../../src/modules/training/api/sessions.dto.js';
 import { api } from '../support/app.js';
+import { sealHealth } from '../support/health-text.js';
 import { buildTrainingWorld, count, decideHealth, newAthlete, one, op, painData, publishedWeekFor, sessionData, type TrainingWorld } from './harness.js';
 
 let w: TrainingWorld;
@@ -24,7 +25,7 @@ async function student(notes: string[], health = true) {
   for (const note of notes) {
     const id = randomUUID();
     if (health) expect((await one(w, op('pain_alert', painData(w.A, sessionId, { note }), { id }), a.token)).result).toBe('applied');
-    else await w.admin.query('INSERT INTO pain_alerts (id, tenant_id, athlete_id, session_id, exercise_id, note) VALUES ($1, $2, $3, $4, $5, $6)', [id, w.A.tenantId, a.id, sessionId, w.A.ids.exerciseId, note]);
+    else await w.admin.query('INSERT INTO pain_alerts (id, tenant_id, athlete_id, session_id, exercise_id, note_enc) VALUES ($1, $2, $3, $4, $5, $6)', [id, w.A.tenantId, a.id, sessionId, w.A.ids.exerciseId, sealHealth('pain_alerts', w.A.tenantId, id, note)]);
     ids.push(id);
   }
   return { ...a, sessionId, ids };

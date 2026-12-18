@@ -2,6 +2,7 @@
 // A parte com banco usa a API inteira em processo (rota 101 e trabalho `privacy.erase` da HIST-ET-027, papel `app`). O backup é uma cópia
 // do banco de teste (CREATE DATABASE ... TEMPLATE), tirada com a API parada; restaurar é apagar o banco e recriá-lo da cópia. Pessoas fictícias.
 import { spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,6 +12,7 @@ import { person, requestDeletion } from '../../test/privacy/support.ts';
 import { createTestApp } from '../../test/support/app.ts';
 import { connect, createTestDatabase } from '../../test/support/db.ts';
 import { baseUrls } from '../../test/support/env.ts';
+import { sealHealth } from '../../test/support/health-text.ts';
 import { seedFull } from '../../test/support/seed-full.ts';
 import { databaseUrl, describeTarget, LEDGER_KEYS, parseLedger } from '../reapply-erasures.mjs';
 
@@ -165,14 +167,16 @@ describe('reapply-erasures: backup restaurado traz de volta o aluno apagado (ban
     await openWorld();
     subject = await person(w, { name: SUBJECT.name, email: SUBJECT.email, consents: ['health', 'health_diary'] });
     const t = teams.teamA.tenantId;
+    const mealId = randomUUID();
     await w.admin.query(
-      `INSERT INTO meals (tenant_id, athlete_id, eaten_at, kind, description, kcal, protein_g, carbs_g, fat_g) VALUES ($1, $2, '2027-05-03T12:00:00Z', 'lunch', $3, 600, 30, 70, 20)`,
-      [t, subject.id, SENTINELS.meal],
+      `INSERT INTO meals (id, tenant_id, athlete_id, eaten_at, kind, description_enc, kcal, protein_g, carbs_g, fat_g) VALUES ($1, $2, $3, '2027-05-03T12:00:00Z', 'lunch', $4, 600, 30, 70, 20)`,
+      [mealId, t, subject.id, sealHealth('meals', t, mealId, SENTINELS.meal)],
     );
     await w.admin.query(`INSERT INTO body_measurements (tenant_id, athlete_id, measured_on, weight_kg, waist_cm) VALUES ($1, $2, '2027-05-03', 75.5, 80)`, [t, subject.id]);
+    const injuryId = randomUUID();
     await w.admin.query(
-      `INSERT INTO injuries (tenant_id, athlete_id, region, status, started_on, recorded_by, note) VALUES ($1, $2, 'knee', 'active', '2026-01-05', $3, $4)`,
-      [t, subject.id, teams.teamA.coachId, SENTINELS.injury],
+      `INSERT INTO injuries (id, tenant_id, athlete_id, region, status, started_on, recorded_by, note_enc) VALUES ($1, $2, $3, 'knee', 'active', '2026-01-05', $4, $5)`,
+      [injuryId, t, subject.id, teams.teamA.coachId, sealHealth('injuries', t, injuryId, SENTINELS.injury)],
     );
   }, 180_000);
 

@@ -77,10 +77,17 @@ async function pdf(c, t) {
   );
 }
 
+/** A nota em texto puro só existe até a migração 032 (texto de saúde cifrado na aplicação). Depois dela, a semente grava sem nota. */
+async function hasPlainNote(c, table) {
+  return (await c.query(`SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1 AND column_name = 'note'`, [table])).rowCount > 0;
+}
+
 async function training(c, t) {
+  const sNote = await hasPlainNote(c, 'workout_sessions');
+  const pNote = await hasPlainNote(c, 'pain_alerts');
   const session = (await c.query(
-    `INSERT INTO workout_sessions (id, tenant_id, athlete_id, week_version_id, day_index, device_id, started_at, finished_at, effort_rpe, note)
-     VALUES ($1, $2, $3, $4, 1, $5, '2027-03-01T10:00:00Z', '2027-03-01T11:00:00Z', 7, 'Anotação de exemplo') RETURNING id`,
+    `INSERT INTO workout_sessions (id, tenant_id, athlete_id, week_version_id, day_index, device_id, started_at, finished_at, effort_rpe${sNote ? ', note' : ''})
+     VALUES ($1, $2, $3, $4, 1, $5, '2027-03-01T10:00:00Z', '2027-03-01T11:00:00Z', 7${sNote ? ", 'Anotação de exemplo'" : ''}) RETURNING id`,
     [randomUUID(), t.tenantId, t.athlete, t.versionId, randomUUID()],
   )).rows[0].id;
   for (let n = 1; n <= 3; n++) {
@@ -90,7 +97,7 @@ async function training(c, t) {
       [randomUUID(), t.tenantId, t.athlete, session, t.itemIds[2], t.exerciseId, n],
     );
   }
-  await c.query(`INSERT INTO pain_alerts (id, tenant_id, athlete_id, session_id, exercise_id, note) VALUES ($1, $2, $3, $4, $5, 'Dor ao descer')`, [
+  await c.query(`INSERT INTO pain_alerts (id, tenant_id, athlete_id, session_id, exercise_id${pNote ? ', note' : ''}) VALUES ($1, $2, $3, $4, $5${pNote ? ", 'Dor ao descer'" : ''})`, [
     randomUUID(), t.tenantId, t.athlete, session, t.exerciseId,
   ]);
 }

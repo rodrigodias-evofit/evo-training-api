@@ -87,7 +87,7 @@ describe('revogação com apagar (critério 11)', () => {
 
     await grantConsent(w.admin, w.A.tenantId, a.id, 'health_diary');
     expect((await decide(w, a.token, 'health_diary', 'revoked', { eraseData: true })).status).toBe(200);
-    const rows = (await w.admin.query('SELECT deleted_at, description, kcal, protein_g, photo_id FROM meals WHERE athlete_id = $1', [a.id])).rows;
+    const rows = (await w.admin.query('SELECT deleted_at, CASE WHEN description_enc IS NULL THEN \'\' ELSE \'(cifrada)\' END AS description, kcal, protein_g, photo_id FROM meals WHERE athlete_id = $1', [a.id])).rows;
     expect(rows).toHaveLength(2);
     for (const r of rows) expect([r.deleted_at !== null, r.description, r.kcal, r.protein_g, r.photo_id]).toEqual([true, '', null, null, null]);
     const keys = (await w.admin.query('SELECT status, storage_key FROM photos WHERE id = ANY($1)', [[p1, loose]])).rows;

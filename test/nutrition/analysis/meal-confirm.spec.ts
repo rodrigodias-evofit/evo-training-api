@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- corpo de resposta de teste */
 // HIST-ET-024, critérios 10 e 11: confirmar a estimativa (só o valor confirmado entra no resumo do dia) e apagar ou revogar sem erro de FK.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { openHealth } from '../../support/health-text.js';
 import { api } from '../../support/app.js';
 import { drainPurge, mealOp, syncBatch } from '../../media/support.js';
 import { aiRequest, analysisRows, analyze, buildAnalysisWorld, code, confirm, drainMeal, mealWithPhoto, setFlag, student, type AnalysisWorld, type Student } from './support.js';
@@ -38,7 +39,8 @@ describe('critério 10: confirmação', () => {
     expect(r.body).toMatchObject({ id: mealId, kcal: 500, proteinG: 40.3, carbsG: 50, fatG: 10, description: 'Prato conferido', source: 'ai', confirmed: true });
     expect(r.body.rev).toBeGreaterThan(revBefore);
     expect(r.body.analysis).toMatchObject({ id: analysisId, status: 'confirmed', kcalEst: 465 });
-    const row = (await w.admin.query('SELECT kcal, protein_g::text AS p, source, confirmed, client_rev, description FROM meals WHERE id = $1', [mealId])).rows[0];
+    const { tenant_id, description_enc, ...stored } = (await w.admin.query('SELECT kcal, protein_g::text AS p, source, confirmed, client_rev, tenant_id, description_enc FROM meals WHERE id = $1', [mealId])).rows[0];
+    const row = { ...stored, description: openHealth('meals', tenant_id, mealId, description_enc) };
     expect(row).toEqual({ kcal: 500, p: '40.3', source: 'ai', confirmed: true, client_rev: r.body.rev, description: 'Prato conferido' });
     expect((await analysisRows(w, mealId))[0].status).toBe('confirmed');
     const after = await summary(s, day);
