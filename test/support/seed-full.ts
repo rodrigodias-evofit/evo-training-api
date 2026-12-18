@@ -294,3 +294,21 @@ async function seedMediaMeals(c: pg.Client, t: TeamSeed): Promise<void> {
   t.ids.mealId = meal.rows[0].id;
 }
 seedSteps.push(seedMediaMeals);
+
+// ---- HIST-ET-024 ----
+/** Um pedido de IA de refeição (já acertado, no período de 2000-01) e uma análise `confirmed` da refeição do seed, por equipe (fixture de isolamento). */
+async function seedMealAnalyses(c: pg.Client, t: TeamSeed): Promise<void> {
+  const req = await c.query(
+    `INSERT INTO ai_requests (tenant_id, kind, requested_by, athlete_id, status, reserved_micro, cost_micro, period, finished_at)
+     VALUES ($1, 'meal', $2, $2, 'succeeded', 30000, 0, '2000-01', now()) RETURNING id`,
+    [t.tenantId, t.athleteId],
+  );
+  const a = await c.query(
+    `INSERT INTO meal_analyses (tenant_id, meal_id, photo_id, ai_request_id, status, foods, kcal_est, protein_est, carbs_est, fat_est, margin_pct, disclaimer_code)
+     VALUES ($1, $2, $3, $4, 'confirmed', '[{"name":"Arroz","portion":"1 prato","kcal":300}]', 300, 10, 50, 5, 25, 'ESTIMATE_CHECK_BEFORE_SAVE') RETURNING id`,
+    [t.tenantId, t.ids.mealId, t.ids.photoId, req.rows[0].id],
+  );
+  t.ids.mealAiRequestId = req.rows[0].id;
+  t.ids.mealAnalysisId = a.rows[0].id;
+}
+seedSteps.push(seedMealAnalyses);

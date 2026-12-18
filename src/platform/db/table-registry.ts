@@ -61,4 +61,6 @@ export const tableRegistry: readonly TableEntry[] = [
   // HIST-ET-023: foto cifrada e refeição (dado de saúde, L-3). O exportador e o apagador são da HIST-ET-027.
   { name: 'photos', scope: 'T', health: true, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: 'athlete_id', exporter: null, eraser: null },
   { name: 'meals', scope: 'T', health: true, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: 'athlete_id', exporter: null, eraser: null },
+  // HIST-ET-024: sem athlete_id; a HIST-ET-027 alcança a tabela pela refeição (`meals`).
+  { name: 'meal_analyses', scope: 'T', health: true, tenantCol: 'tenant_id', pk: ['id'], mode: 'crud', athleteColumn: null, exporter: null, eraser: null },
 ];

@@ -19,8 +19,37 @@ model Meal {
   photoId     String?   @map("photo_id") @db.Uuid
   athlete     User      @relation("MealAthlete", fields: [tenantId, athleteId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
   photo       Photo?    @relation(fields: [tenantId, photoId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  analyses    MealAnalysis[]
 
   @@unique([tenantId, id])
   @@index([athleteId, eatenAt(sort: Desc)], map: "meals_athlete_eaten")
   @@map("meals")
+}
+
+// HIST-ET-024. Estimativa da IA para a foto da refeição (dado de saúde, L-3). Só o próprio aluno a vê; só o valor confirmado entra na refeição.
+// Os índices parciais `meal_analyses_one_open` e `meal_analyses_pending` ficam só no SQL: o Prisma não declara índice parcial.
+model MealAnalysis {
+  id             String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId       String    @map("tenant_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  mealId         String    @map("meal_id") @db.Uuid
+  photoId        String    @map("photo_id") @db.Uuid
+  aiRequestId    String    @map("ai_request_id") @db.Uuid
+  status         String
+  foods          Json?
+  kcalEst        Int?      @map("kcal_est")
+  proteinEst     Decimal?  @map("protein_est") @db.Decimal(5, 1)
+  carbsEst       Decimal?  @map("carbs_est") @db.Decimal(5, 1)
+  fatEst         Decimal?  @map("fat_est") @db.Decimal(5, 1)
+  marginPct      Int?      @map("margin_pct") @db.SmallInt
+  disclaimerCode String?   @map("disclaimer_code")
+  failureCode    String?   @map("failure_code")
+  meal           Meal      @relation(fields: [tenantId, mealId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  photo          Photo     @relation(fields: [tenantId, photoId], references: [tenantId, id], onDelete: NoAction, onUpdate: NoAction)
+  aiRequest      AiRequest @relation(fields: [tenantId, aiRequestId], references: [tenantId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenantId, id])
+  @@index([mealId, createdAt(sort: Desc)], map: "meal_analyses_meal")
+  @@index([photoId], map: "meal_analyses_photo")
+  @@map("meal_analyses")
 }

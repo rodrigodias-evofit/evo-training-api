@@ -1,11 +1,12 @@
 import { assertNoOpenTx } from '../../../platform/tenancy/index.js';
 import type { BodyFatEstimate } from '../contracts/bodyfat.js';
-import type { MealEstimate } from '../contracts/meal.js';
+import { MealAiRequestSchema, type MealAiRequest, type MealEstimate } from '../contracts/meal.js';
 import { toStrictSchema } from '../contracts/to-strict-schema.js';
 import { DayFocus, WeekAiRequestSchema, WeekDraftSchema, type WeekAiRequest, type WeekDraft } from '../contracts/week.js';
 import type { AiFailureCode } from '../domain/failures.js';
 import type { AiGateway, AiResult, CallCtx, FakeScenario, Usage } from './ai-gateway.js';
 import { buildChatBody } from './chat-body.js';
+import { assertMealBodyClean, buildMealBody, mealStrictSchema } from './openrouter.meal.js';
 import { assertClean } from './pii-guard.js';
 
 export interface FakeOptions {
@@ -144,12 +145,46 @@ export class FakeAiGateway implements AiGateway {
     }
   }
 
-  async analyzeMeal(): Promise<AiResult<MealEstimate>> {
-    return {
-      ok: true,
-      data: { foods: [{ name: 'Arroz', kcal: 200 }], kcal: 200, proteinG: 4, carbsG: 44, fatG: 1, marginPct: 25 },
-      usage: this.usage('fake-vision-v1'),
-    };
+  /**
+   * HIST-ET-024. Para qualquer imagem: arroz, feijão e frango grelhado, 465 kcal, margem 25%. Passa pelas mesmas barreiras do adaptador real
+   * (forma fechada do pedido, corpo de `buildMealBody`, PiiGuard e assertNoOpenTx). Cenários: os mesmos da semana.
+   */
+  async analyzeMeal(req: MealAiRequest, ctx: CallCtx): Promise<AiResult<MealEstimate>> {
+    this.calls += 1;
+    const model = this.opts.model ?? 'fake-vision-v1';
+    const scenario = this.scenarioFor(ctx);
+    if (!MealAiRequestSchema.safeParse(req).success) return { ok: false, failure: { code: 'AI_BAD_REQUEST', reasons: ['REQUEST_SHAPE'] } };
+    const base = buildMealBody(model, req.imageJpegBase64, mealStrictSchema());
+    const body = scenario === 'pii_leak' ? { ...base, leak: ctx.forbidden[0] ?? 'vazamento@exemplo.test' } : base;
+    assertMealBodyClean(body, ctx.forbidden); // pii_leak: lança PiiLeakError e nada é "enviado"
+    assertNoOpenTx(this.opts.nodeEnv ?? 'test');
+    this.sent += 1;
+    this.sentBodies.push(JSON.stringify(body));
+
+    const failWith = (code: AiFailureCode, extra: { retryAfterSec?: number } = {}): AiResult<MealEstimate> => ({
+      ok: false, failure: { code, ...extra }, usage: this.usage(model, { tokensIn: null, tokensOut: null, costMicro: 0n, costEstimated: false }),
+    });
+    switch (scenario) {
+      case 'timeout': return { ok: false, failure: { code: 'AI_TIMEOUT' }, usage: this.usage(model, { tokensIn: null, tokensOut: null, costMicro: null, costEstimated: true }) };
+      case 'http_402': return failWith('AI_PROVIDER_CREDIT');
+      case 'http_429': return failWith('AI_RATE_LIMITED', { retryAfterSec: 1 });
+      case 'http_503': return failWith('AI_NO_PROVIDER');
+      case 'invalid_json': return { ok: false, failure: { code: 'AI_INVALID_OUTPUT', reasons: ['SCHEMA'] }, usage: this.usage(model) };
+      default:
+        return {
+          ok: true,
+          data: {
+            schemaVersion: 1,
+            foods: [
+              { name: 'Arroz', portion: '4 colheres de sopa', kcal: 200 },
+              { name: 'Feijão', portion: '1 concha', kcal: 100 },
+              { name: 'Frango grelhado', portion: '1 filé', kcal: 165 },
+            ],
+            kcal: 465, proteinG: 38, carbsG: 52, fatG: 9, marginPct: 25,
+          },
+          usage: this.usage(model),
+        };
+    }
   }
 
   async estimateBodyFat(): Promise<AiResult<BodyFatEstimate>> {

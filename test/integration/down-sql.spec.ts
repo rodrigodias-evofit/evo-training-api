@@ -59,6 +59,8 @@ const steps: { name: string; tables: string[]; funcs: string[] }[] = [
   { name: '202701010022_s5_pdf_wod', tables: [], funcs: [] },
   // HIST-ET-023
   { name: '202701010023_s5_media_meals', tables: ['meals', 'photos'], funcs: [] },
+  // HIST-ET-024
+  { name: '202701010024_s5_meal_analyses', tables: ['meal_analyses'], funcs: [] },
 ];
 /** Última migração de cada etiqueta, do mesmo arquivo que o script usa. */
 const releases = JSON.parse(readFileSync(`${root}scripts/release-map.json`, 'utf8')) as Record<string, string>;

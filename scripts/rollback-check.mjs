@@ -68,9 +68,13 @@ export async function sumTable(c, table, cols, where = '') {
 }
 
 /** SHA-256 de information_schema.columns, pg_indexes, pg_constraint (definição) e pg_trigger dos esquemas public e pgboss. */
-export async function schemaHash(c) {
+/** Linhas do esquema (colunas, índices, restrições e gatilhos de public e pgboss), em ordem estável. */
+export async function schemaLines(c) {
   const parts = [
-    `SELECT table_schema, table_name, column_name, ordinal_position, data_type, udt_name, is_nullable, column_default, character_maximum_length, numeric_precision, numeric_scale
+    // Posição relativa, não o número interno: uma coluna apagada pelo down e recriada pelo up deixa uma vaga no número
+    // (ordinal_position 17 vira 18) sem mudar a ordem das colunas. Achado na volta de v0.6.0 (pdf_artifacts.wod_id).
+    `SELECT table_schema, table_name, column_name, row_number() OVER (PARTITION BY table_schema, table_name ORDER BY ordinal_position) AS position,
+            data_type, udt_name, is_nullable, column_default, character_maximum_length, numeric_precision, numeric_scale
        FROM information_schema.columns WHERE table_schema = ANY($1) ORDER BY 1, 2, 4`,
     'SELECT schemaname, tablename, indexname, indexdef FROM pg_indexes WHERE schemaname = ANY($1) ORDER BY 1, 2, 3',
     `SELECT n.nspname, x.conrelid::regclass::text AS rel, x.conname, pg_get_constraintdef(x.oid) AS def
@@ -79,9 +83,22 @@ export async function schemaHash(c) {
        FROM pg_trigger g JOIN pg_class k ON k.oid = g.tgrelid JOIN pg_namespace n ON n.oid = k.relnamespace
       WHERE n.nspname = ANY($1) AND NOT g.tgisinternal ORDER BY 1, 2, 3`,
   ];
+  const lines = [];
+  for (const sql of parts) for (const row of (await c.query(sql, [SCHEMAS])).rows) lines.push(JSON.stringify(Object.values(row)));
+  return lines;
+}
+
+/** SHA-256 das linhas de `schemaLines`. */
+export async function schemaHash(c) {
   const h = createHash('sha256');
-  for (const sql of parts) for (const row of (await c.query(sql, [SCHEMAS])).rows) h.update(JSON.stringify(Object.values(row)) + '\n');
+  for (const line of await schemaLines(c)) h.update(line + '\n');
   return h.digest('hex');
+}
+
+/** Linhas que só existem antes (-) ou só depois (+): mostra onde o esquema reaplicado mudou. */
+export function schemaDiff(before, after) {
+  const a = new Set(after), b = new Set(before);
+  return [...before.filter((l) => !a.has(l)).map((l) => `- ${l}`), ...after.filter((l) => !b.has(l)).map((l) => `+ ${l}`)];
 }
 
 /** Soma de cada tabela da lista conferida. */
@@ -213,6 +230,7 @@ export async function main(argv) {
     const result = await withClient(db.migrator, async (c) => {
       const currentCols = await tableColumns(c);
       if (currentCols.has(PRISMA_TABLE)) targetCols.set(PRISMA_TABLE, currentCols.get(PRISMA_TABLE)); // criada pelo Prisma, fora do migration.sql
+      const linesBefore = await schemaLines(c);
       const hashBefore = await schemaHash(c);
       const newTables = [...currentCols.keys()].filter((t) => !targetCols.has(t));
       const missingNow = [...targetCols.keys()].filter((t) => !currentCols.has(t));
@@ -223,9 +241,9 @@ export async function main(argv) {
       const expected = [...targetCols.keys()].filter((t) => currentCols.has(t));
       const checkList = fault.startsWith('skip-table:') ? expected.filter((t) => t !== `public.${fault.slice(11)}`) : expected;
       const before = await snapshot(c, checkList, targetCols, targetStamp);
-      return { teams, hashBefore, newTables, expected, checkList, before };
+      return { teams, hashBefore, linesBefore, newTables, expected, checkList, before };
     });
-    const { teams, hashBefore, newTables, expected, checkList, before } = result;
+    const { teams, hashBefore, linesBefore, newTables, expected, checkList, before } = result;
     console.log(`tabelas conferidas: ${expected.length}; tabelas novas que precisam sumir: ${newTables.join(', ') || 'nenhuma'}`);
 
     // 4. down sem confirmação precisa falhar e manter as tabelas; com confirmação, sucesso
@@ -267,7 +285,10 @@ export async function main(argv) {
     }
     const up = await withClient(db.migrator, async (c) => {
       const hashAfter = await schemaHash(c);
-      if (hashAfter !== hashBefore) fail(`o esquema reaplicado mudou: hash ${hashBefore.slice(0, 12)} antes, ${hashAfter.slice(0, 12)} depois`);
+      if (hashAfter !== hashBefore) {
+        fail(`o esquema reaplicado mudou: hash ${hashBefore.slice(0, 12)} antes, ${hashAfter.slice(0, 12)} depois`);
+        for (const l of schemaDiff(linesBefore, await schemaLines(c)).slice(0, 20)) console.log(`  ${l}`);
+      }
       for (const t of newTables) {
         const n = Number((await c.query(`SELECT count(*) AS n FROM ${t.split('.').map(q).join('.')}`)).rows[0].n);
         if (n !== 0) fail(`${t} voltou com ${n} linhas`);

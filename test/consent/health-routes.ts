@@ -1,5 +1,6 @@
 // Uma entrada para cada rota marcada com @HealthRoute: como chamá-la (como treinador vinculado) para provar que a revogação a bloqueia.
 // Cada história com rota de saúde acrescenta a sua entrada no fim.
+import { randomUUID } from 'node:crypto';
 import { signLink } from '../../src/platform/http/signed-link.js';
 import type { ConsentWorld, RequestSpec } from './world.js';
 
@@ -24,21 +25,23 @@ export const healthRoutes: Record<string /* 'GET /v1/...' */, (w: ConsentWorld) 
     // O objeto da foto do seed não existe: com tudo concedido a rota responde 404 (depois da checagem de acesso); sem autorização, 403.
     return { method: 'GET', path: `/v1/photos/${w.A.ids.photoId}/content?exp=${exp}&u=${w.A.tenantId}.${w.A.coachId}&sig=${sig}`, kinds: ['health', 'health_diary'] };
   },
+  // HIST-ET-024: análise da refeição do seed (86, 87). Só o aluno chama. O teste liga a chave `real_photo_ai` (consent-revoke.spec.ts): desligada, a rota 86
+  // responderia 403 FEATURE_DISABLED mesmo com tudo concedido. Com tudo concedido: 202 ou 409 (86) e 409 (87); revogada (b) ou (f): 403 CONSENT_REQUIRED.
+  // A rota 86 exige Idempotency-Key, e a mesma chave devolveria a resposta guardada: cada leitura de `headers` gera uma chave nova.
+  'POST /v1/athletes/me/meals/:mealId/analysis': (w) => ({
+    method: 'POST', path: `/v1/athletes/me/meals/${w.A.ids.mealId}/analysis`, as: 'athlete',
+    get headers() { return { 'idempotency-key': randomUUID() }; },
+  }),
+  'POST /v1/athletes/me/meals/:mealId/analysis/confirm': (w) => ({
+    method: 'POST', path: `/v1/athletes/me/meals/${w.A.ids.mealId}/analysis/confirm`, as: 'athlete', body: { kcal: 465, proteinG: 38, carbsG: 52, fatG: 9 },
+  }),
 };
 
 /**
  * Rotas de saúde que ainda respondem 501 (o corpo vem com a história dona). O teste exige o 501 e reprova quando a rota deixa de ser 501 sem
- * entrar em `healthRoutes`. Lista curta: as histórias 018, 023, 025 e 026 a esvaziam.
+ * entrar em `healthRoutes`. Lista curta: as histórias 018, 023, 024, 025 e 026 a esvaziam.
  */
-export const pendingHealthRoutes: Record<string, (w: ConsentWorld) => RequestSpec> = {
-  // HIST-ET-024: análise de refeição (86, 87). Só o aluno chama.
-  'POST /v1/athletes/me/meals/:mealId/analysis': (w) => ({
-    method: 'POST', path: `/v1/athletes/me/meals/${w.athleteId}/analysis`, as: 'athlete', headers: { 'idempotency-key': '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f6086' },
-  }),
-  'POST /v1/athletes/me/meals/:mealId/analysis/confirm': (w) => ({
-    method: 'POST', path: `/v1/athletes/me/meals/${w.athleteId}/analysis/confirm`, as: 'athlete', body: { kcal: 465, proteinG: 38, carbsG: 52, fatG: 9 },
-  }),
-};
+export const pendingHealthRoutes: Record<string, (w: ConsentWorld) => RequestSpec> = {};
 
 /**
  * Rotas de saúde que são LISTAS (HIST-ET-018, rota 67): sem a autorização em vigor elas não dão 403, elas tiram o aluno da lista e respondem 200 sem erro e sem pista.

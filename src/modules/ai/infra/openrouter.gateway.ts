@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { assertNoOpenTx } from '../../../platform/tenancy/index.js';
 import type { BodyFatEstimate } from '../contracts/bodyfat.js';
-import type { MealEstimate } from '../contracts/meal.js';
+import { MealAiRequestSchema, type MealAiRequest, type MealEstimate } from '../contracts/meal.js';
 import { toStrictSchema } from '../contracts/to-strict-schema.js';
 import { WeekAiRequestSchema, WeekDraftSchema, type WeekAiRequest, type WeekDraft } from '../contracts/week.js';
 import { costFromDollars, estimateByTokens } from '../app/cost.js';
@@ -10,13 +10,14 @@ import type { AiGateway, AiResult, CallCtx, Usage } from './ai-gateway.js';
 import { buildChatBody } from './chat-body.js';
 import { assertClean } from './pii-guard.js';
 import { HttpNetworkError, HttpTimeoutError, postJson, type HttpPost } from './openrouter.client.js';
-import { notImplementedAi } from './openrouter.meal.js';
+import { assertMealBodyClean, buildMealBody, MEAL_CALL_TIMEOUT_MS, mealStrictSchema, notImplementedAi, parseMealContent } from './openrouter.meal.js';
 
 export interface OpenRouterConfig {
   nodeEnv: string;
   baseUrl: string;
   apiKey: string;
   modelWeek: string;
+  modelVision?: string; // AI_MODEL_VISION (HIST-ET-024); ausente: a análise de refeição responde AI_NO_PROVIDER sem chamar a rede
   priceInMicroPerMtok: number;
   priceOutMicroPerMtok: number;
 }
@@ -70,21 +71,43 @@ export class OpenRouterGateway implements AiGateway {
     assertClean(serialized, ctx.forbidden); // PiiLeakError sobe: é falha de programa, tratada por WeekGenerationService
     assertClean(JSON.stringify(req), ctx.forbidden); // o conteúdo do usuário sem o escape de aspas do corpo
     assertNoOpenTx(this.cfg.nodeEnv, (code) => this.log.warn(code));
+    return this.complete(model, serialized, ctx.timeoutMs, (content) => {
+      const parsed = WeekDraftSchema.safeParse(content);
+      return parsed.success ? parsed.data : null;
+    });
+  }
 
+  /**
+   * HIST-ET-024. Uma imagem JPEG, nenhum texto do aluno. O PiiGuard confere o corpo antes do envio (PiiLeakError sobe para o caso de uso).
+   * Tempo limite de 60 s por chamada. A resposta passa por `MealEstimate`: fora do formato, `AI_INVALID_OUTPUT`.
+   */
+  async analyzeMeal(req: MealAiRequest, ctx: CallCtx): Promise<AiResult<MealEstimate>> {
+    if (!MealAiRequestSchema.safeParse(req).success) return { ok: false, failure: { code: 'AI_BAD_REQUEST', reasons: ['REQUEST_SHAPE'] } };
+    const model = this.cfg.modelVision;
+    if (!model) return { ok: false, failure: { code: 'AI_NO_PROVIDER', reasons: ['NO_VISION_MODEL'] } }; // nada saiu: custo 0
+    const body = buildMealBody(model, req.imageJpegBase64, mealStrictSchema());
+    assertMealBodyClean(body, ctx.forbidden);
+    assertNoOpenTx(this.cfg.nodeEnv, (code) => this.log.warn(code));
+    return this.complete(model, JSON.stringify(body), Math.min(ctx.timeoutMs, MEAL_CALL_TIMEOUT_MS), parseMealContent);
+  }
+
+  /** Envio e leitura comuns: mapa de status, custo (L-102), erro dentro de 200 e `content` em JSON lido por `parse` (`null` = fora do formato). */
+  private async complete<T>(model: string, serialized: string, timeoutMs: number, parse: (content: unknown) => T | null): Promise<AiResult<T>> {
     const started = performance.now();
     const usage = (over: Partial<Usage> = {}): Usage => ({
       provider: 'openrouter', model, tokensIn: null, tokensOut: null, costMicro: 0n, costEstimated: false, latencyMs: Math.round(performance.now() - started), attempts: 1, ...over,
     });
-    const fail = (code: AiFailureCode, extra: { retryAfterSec?: number; reasons?: string[] } = {}, u?: Usage): AiResult<WeekDraft> => ({
+    const fail = (code: AiFailureCode, extra: { retryAfterSec?: number; reasons?: string[] } = {}, u?: Usage): AiResult<T> => ({
       ok: false, failure: { code, ...extra }, usage: u ?? usage(),
     });
+    const invalid = (u: Usage): AiResult<T> => ({ ok: false, failure: { code: 'AI_INVALID_OUTPUT', reasons: ['SCHEMA'] }, usage: u });
 
     let res;
     try {
       res = await this.post(`${this.cfg.baseUrl}/chat/completions`, {
         headers: { 'content-type': 'application/json', authorization: `Bearer ${this.#apiKey}` },
         body: serialized,
-        timeoutMs: ctx.timeoutMs,
+        timeoutMs,
       });
     } catch (e) {
       // O pedido saiu e não sabemos se foi cobrado: custo desconhecido, e o acerto cobra a reserva (L-102). O limite de gasto nunca é subestimado.
@@ -104,9 +127,9 @@ export class OpenRouterGateway implements AiGateway {
     try {
       json = JSON.parse(res.text);
     } catch {
-      return this.invalid(usage({ costMicro: null, costEstimated: true })); // resposta chegou e não é JSON: cobra a reserva
+      return invalid(usage({ costMicro: null, costEstimated: true })); // resposta chegou e não é JSON: cobra a reserva
     }
-    if (!isRecord(json)) return this.invalid(usage({ costMicro: null, costEstimated: true }));
+    if (!isRecord(json)) return invalid(usage({ costMicro: null, costEstimated: true }));
 
     const u = isRecord(json.usage) ? json.usage : {};
     const tokensIn = num(u.prompt_tokens);
@@ -128,25 +151,18 @@ export class OpenRouterGateway implements AiGateway {
 
     const choice = Array.isArray(json.choices) && isRecord(json.choices[0]) ? json.choices[0] : null;
     const message = choice && isRecord(choice.message) ? choice.message : null;
-    if (!choice || !message || choice.finish_reason === 'length' || typeof message.content !== 'string') return this.invalid(used);
+    if (!choice || !message || choice.finish_reason === 'length' || typeof message.content !== 'string') return invalid(used);
     let content: unknown;
     try {
       content = JSON.parse(message.content);
     } catch {
-      return this.invalid(used);
+      return invalid(used);
     }
-    const parsed = WeekDraftSchema.safeParse(content);
-    if (!parsed.success) return this.invalid(used);
-    return { ok: true, data: parsed.data, usage: used };
+    const parsed = parse(content);
+    if (parsed === null) return invalid(used);
+    return { ok: true, data: parsed, usage: used };
   }
 
-  private invalid(u: Usage): AiResult<WeekDraft> {
-    return { ok: false, failure: { code: 'AI_INVALID_OUTPUT', reasons: ['SCHEMA'] }, usage: u };
-  }
-
-  analyzeMeal(): Promise<AiResult<MealEstimate>> {
-    return Promise.resolve(notImplementedAi<MealEstimate>());
-  }
   estimateBodyFat(): Promise<AiResult<BodyFatEstimate>> {
     return Promise.resolve(notImplementedAi<BodyFatEstimate>());
   }

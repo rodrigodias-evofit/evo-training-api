@@ -15,6 +15,8 @@ const events: ConsentRevokedEvent[] = [];
 const control = { failKind: null as string | null, slow: null as Promise<void> | null, slowEntered: null as (() => void) | null };
 beforeAll(async () => {
   w = await createConsentWorld('crevoke', 20);
+  // HIST-ET-024: a chave `real_photo_ai` nasce desligada; ligada aqui (como evo_migrator) para que a varredura das rotas 86 e 87 veja a autorização decidir.
+  await w.admin.query(`UPDATE feature_flags SET enabled = true WHERE key = 'real_photo_ai'`);
   const reg = w.app.get(ConsentRevokedRegistry);
   reg.register({
     kinds: ['album', 'health', 'health_diary', 'album_coach'],
@@ -196,7 +198,7 @@ describe('critério 10: tratadores de revogação', () => {
     expect(events).toEqual([{ tenantId: w.A.tenantId, athleteId: s.id, kind: 'album', textVersion: 1, eraseData: true }]);
     events.length = 0;
     await s.decide('meal_ai', 'granted');
-    await s.decide('meal_ai', 'revoked'); // nenhum tratador para meal_ai
+    await s.decide('meal_ai', 'revoked'); // o tratador deste teste não ouve meal_ai (o da análise, HIST-ET-024, não grava em `events`)
     expect(events).toEqual([]);
   });
   it('health recebe eraseData true com a escolha de apagar e false sem ela; a rota devolve revoked nos dois casos', async () => {

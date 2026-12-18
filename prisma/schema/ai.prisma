@@ -22,6 +22,7 @@ model AiRequest {
   requester     User      @relation("AiRequestRequester", fields: [tenantId, requestedBy], references: [tenantId, id], map: "ai_requests_requested_by_fkey", onDelete: Restrict, onUpdate: Cascade)
   athlete       User?     @relation("AiRequestAthlete", fields: [tenantId, athleteId], references: [tenantId, id], map: "ai_requests_athlete_id_fkey", onDelete: Restrict, onUpdate: Cascade)
   weekVersions  WeekVersion[]
+  mealAnalyses  MealAnalysis[] // HIST-ET-024
 
   @@unique([tenantId, id], map: "ai_requests_tenant_id_id_key")
   @@index([tenantId, period, kind], map: "ai_requests_tenant_id_period_kind_idx")
