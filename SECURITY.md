@@ -33,3 +33,6 @@ A última versão publicada (`RELEASES.md`). Versão anterior não recebe corre�
 
 ## Proteção a quem relata de boa-fé
 A forma de proteção a quem relata de boa-fé e segue estas regras fica a definir pelo dono, com revisão jurídica.
+
+## Desenvolvimento seguro
+A política para computadores e agentes de IA que trabalham no código está em `docs/desenvolvimento-seguro.md`.
