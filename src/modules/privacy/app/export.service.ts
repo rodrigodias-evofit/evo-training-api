@@ -4,6 +4,7 @@ import { ENV, type Env } from '../../../platform/config/index.js';
 import { open, rewrapBatch, type KeyBatch, type KeyRing } from '../../../platform/crypto/index.js';
 import { Db } from '../../../platform/db/index.js';
 import { AppError, NotFoundError } from '../../../platform/errors/index.js';
+import { settleIdempotentResponse } from '../../../platform/idempotency/index.js';
 import { BossService } from '../../../platform/queue/index.js';
 import { OBJECT_STORE, type ObjectStore } from '../../../platform/storage/index.js';
 import { currentContext, type Actor } from '../../../platform/tenancy/index.js';
@@ -31,7 +32,10 @@ export class ExportService {
     @Inject(PRIVACY_KEYRING) private readonly ring: KeyRing,
   ) {}
 
-  /** Rota 97: pedido, auditoria e trabalho na mesma transação. Um pedido aberto: 409. Quatro no dia: 429. */
+  /**
+   * Rota 97: pedido, auditoria, trabalho e a resposta da chave de idempotência na mesma transação. Um pedido aberto: 409. Quatro no dia: 429.
+   * Com a resposta gravada junto, a repetição da chave depois de uma queda devolve o mesmo `exportId` e não cria outro pedido.
+   */
   request(actor: Actor): Promise<{ exportId: string }> {
     return this.db.transaction(async () => {
       const now = this.clock.now();
@@ -42,7 +46,9 @@ export class ExportService {
       const exportId = await this.repo.insert(actor.userId, now);
       await this.audit.record('export.request', { objectType: 'export_request', objectId: exportId, subjectUserId: actor.userId });
       await this.boss.enqueue('privacy.export', exportId);
-      return { exportId };
+      const out = { exportId };
+      await settleIdempotentResponse(this.db, out);
+      return out;
     });
   }
 

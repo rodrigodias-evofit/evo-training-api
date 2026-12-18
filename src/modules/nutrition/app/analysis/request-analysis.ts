@@ -32,6 +32,7 @@ export class RequestAnalysis {
     try {
       return await this.db.transaction(async () => {
         if (!(await this.flags.isEnabled('real_photo_ai'))) throw new AppError('FEATURE_DISABLED', 403);
+        await this.gate.forAthlete(actor, 'me', { write: true }, 'meal.analyze'); // trava a linha do aluno: o apagamento da conta espera esta escrita
         await this.gate.assertOwnConsent(actor, 'meal_ai');
         await this.gate.assertOwnConsent(actor, 'health_diary');
         const meal = await this.repo.lockOwnMeal(actor.userId, mealId);

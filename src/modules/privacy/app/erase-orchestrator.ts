@@ -18,7 +18,8 @@ class StageError extends Error {
  * Orquestrador do apagamento da conta (HIST-ET-027, trabalho `privacy.erase`). Cada passo é idempotente: a repetição pula o que já saiu.
  * 1. Fase `health` numa transação (dado de saúde primeiro; marca `health_purged_at`). 2. Fase `rest` noutra transação.
  * 3. Fora de transação, `finalize` de cada participante (arquivos), com o que ficou em `cleanup`.
- * 4. Passada final (L-68): `finalize` de novo, com `cleanup` relido. A mídia busca de novo foto `pending` ou `active` do aluno e a apaga;
+ * 4. Passada final (L-68): as fases `health` e `rest` de novo, numa transação (apagam o que uma escrita que já tinha passado pela checagem
+ *    gravou depois da primeira passada), e `finalize` de novo, com `cleanup` relido. A mídia busca de novo foto `pending` ou `active` do aluno e a apaga;
  *    o PDF e a exportação apagam de novo as chaves determinísticas (arquivo gravado por um trabalho em curso depois da linha apagada).
  *    O módulo `privacy` não importa `media` (limites de módulo): a busca de foto fica no participante da mídia.
  * 5. Trabalhos do pg-boss com `objectId` apagado. 6. Usuário vira marcador. 7. `done`.
@@ -72,7 +73,13 @@ export class EraseOrchestrator {
       return cleanup;
     };
     await this.stage('finalize', finalize);
-    const cleanup = await this.stage('final_pass', finalize);
+    const cleanup = await this.stage('final_pass', async () => {
+      await this.db.transaction(async () => {
+        for (const p of participants) await p.erase(d.userId, 'health', ctx);
+        for (const p of participants) await p.erase(d.userId, 'rest', ctx);
+      });
+      return finalize();
+    });
     await this.stage('queue', () =>
       this.db.transaction(() => this.repo.purgeJobs(d.tenantId, [...(cleanup.objects ?? []), ...(cleanup.photos ?? [])])),
     );

@@ -4,6 +4,9 @@ import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Db } from '../../src/platform/db/index.js';
+import { IdempotencyInterceptor } from '../../src/platform/idempotency/index.js';
+import { sha256 } from '../../src/platform/crypto/hash.js';
 import { api, createTestApp } from '../support/app.js';
 import { connect, createTestDatabase, type TestDatabase } from '../support/db.js';
 import { seedFull, type TeamSeed } from '../support/seed-full.js';
@@ -118,6 +121,31 @@ describe('critério 10: idempotência', () => {
     // outra rota com a mesma chave é outro pedido
     const other = await api<Err>(app, 'POST', `/v1/team/invites/${randomUUID()}/resend`, { token: A.tokens.admin, headers: { 'idempotency-key': key } });
     expect(other.body.error.code).toBe('IDEMPOTENCY_KEY_REUSED');
+  });
+
+  it('chave retomada depois de 60 s: só a primeira execução que termina grava done; a outra devolve a mesma resposta', async () => {
+    const db = app.get(Db);
+    const interceptor = new IdempotencyInterceptor(db) as unknown as {
+      run(key: string, userId: string, hash: Buffer, status: number, exec: () => Promise<unknown>): Promise<unknown>;
+    };
+    const key = randomUUID();
+    const hash = sha256('POST /teste {}');
+    let started!: () => void;
+    const startedP = new Promise<void>((r) => { started = r; });
+    let release!: () => void;
+    const held = new Promise<void>((r) => { release = r; });
+    const asA = <T>(fn: () => Promise<T>) => db.asTenant(A.tenantId, fn);
+    // Execução 1: lenta (o processo parece ter caído).
+    const first = asA(() => interceptor.run(key, A.adminId, hash, 201, async () => { started(); await held; return { quem: 'primeira' }; }));
+    await startedP;
+    await admin.query(`UPDATE idempotency_keys SET created_at = now() - interval '61 seconds' WHERE key = $1`, [key]);
+    // Execução 2: retoma a chave e termina antes.
+    const second = await asA(() => interceptor.run(key, A.adminId, hash, 201, async () => ({ quem: 'segunda' })));
+    expect(second).toEqual({ quem: 'segunda' });
+    release();
+    expect(await first).toEqual({ quem: 'segunda' }); // a primeira não sobrescreve: devolve a resposta guardada
+    const row = (await admin.query('SELECT state, response_body FROM idempotency_keys WHERE key = $1', [key])).rows[0];
+    expect(row).toEqual({ state: 'done', response_body: { quem: 'segunda' } });
   });
 
   it('o registro de idempotência não guarda token', async () => {

@@ -22,6 +22,7 @@ export class ConfirmAnalysis {
 
   run(actor: Actor, mealId: string, v: Omit<ConfirmWrite, 'description'> & { description?: string }): Promise<MealDto> {
     return this.db.transaction(async () => {
+      const grant = await this.gate.forAthlete(actor, 'me', { write: true }, 'meal.analyze'); // `self`, com a linha do aluno travada até o fim da escrita
       await this.gate.assertOwnConsent(actor, 'meal_ai');
       await this.gate.assertOwnConsent(actor, 'health_diary');
       const meal = await this.repo.lockOwnMeal(actor.userId, mealId);
@@ -31,7 +32,6 @@ export class ConfirmAnalysis {
       const row = await this.repo.confirmMeal(actor.userId, mealId, { kcal: v.kcal, proteinG: v.proteinG, carbsG: v.carbsG, fatG: v.fatG, description: v.description ?? null });
       if (!row) throw new NotFoundError();
       await this.repo.markConfirmed(latest.id);
-      const grant = await this.gate.forAthlete(actor, 'me', {}, 'meal.analyze'); // concessão `self`: só o próprio aluno lê a análise
       const analysis = (await this.repo.latestByMeals(grant, [mealId])).get(mealId);
       return toMealDto(row, analysis ? toAnalysisDto(analysis) : null);
     });

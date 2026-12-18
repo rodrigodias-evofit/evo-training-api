@@ -20,6 +20,16 @@ export class AthleteLinkRepository {
     return r.length > 0;
   }
 
+  /**
+   * Igual a `athleteExists`, com a linha travada (`FOR SHARE`) até o fim da transação: o pedido de apagamento da conta
+   * (`UPDATE users SET status = 'erasing'`) espera a escrita em curso. Depois dele, o aluno não aparece mais.
+   */
+  async holdAthleteForWrite(athleteId: string): Promise<boolean> {
+    const r = await this.db.client().$queryRaw<{ one: number }[]>`
+      SELECT 1 AS one FROM users WHERE id = ${athleteId}::uuid AND is_athlete AND status IN ('active', 'disabled') FOR SHARE`;
+    return r.length > 0;
+  }
+
   async hasActiveLink(athleteId: string, coachId: string): Promise<boolean> {
     const r = await this.db.client().$queryRaw<{ one: number }[]>`
       SELECT 1 AS one FROM athlete_links WHERE athlete_id = ${athleteId}::uuid AND coach_id = ${coachId}::uuid AND ended_at IS NULL`;

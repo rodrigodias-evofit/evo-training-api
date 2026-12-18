@@ -62,6 +62,13 @@ export class ExportRepository {
       UPDATE export_requests SET status = ${status}, failure_code = ${failureCode}, updated_at = ${now}::timestamptz WHERE id = ${id}::uuid`;
   }
 
+  /** Erro inesperado do trabalho: `failed` com o código, só se o pedido ainda está `running` (nunca desfaz `ready`, `failed` nem `deleted`). */
+  async failIfRunning(id: string, failureCode: string, now: Date): Promise<boolean> {
+    const n = await this.db.client().$executeRaw`
+      UPDATE export_requests SET status = 'failed', failure_code = ${failureCode}, updated_at = ${now}::timestamptz WHERE id = ${id}::uuid AND status = 'running'`;
+    return n === 1;
+  }
+
   /** `ready` só se a exportação ainda está `running` e o usuário ainda está `active` (o apagamento pode ter começado no meio). */
   async markReady(
     id: string, userId: string, w: { key: string; bytes: number; sha256: Buffer; dekWrapped: Buffer; nonce: Buffer; keyVersion: number; expiresAt: Date; now: Date },

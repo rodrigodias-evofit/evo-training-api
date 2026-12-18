@@ -27,6 +27,35 @@ export class GateService {
     return rows.map((r) => r.gate_active_tenants);
   }
 
+  /** Todas as equipes, com a marca `active` (a desativada vem com `false`). Só a varredura usa (migração 028). */
+  async sweepTenants(): Promise<Array<{ id: string; active: boolean }>> {
+    return this.prisma.raw.$queryRaw<{ id: string; active: boolean }[]>`SELECT id, active FROM gate_sweep_tenants()`;
+  }
+
+  /**
+   * Trava de sessão do PostgreSQL com o nome dado, numa conexão própria fora do pool: vale entre processos e instâncias do mesmo banco.
+   * Devolve `null` se outra conexão já tem a trava. `release` solta a trava e fecha a conexão; se o processo cair, a trava some com a conexão.
+   */
+  async trySessionLock(name: string): Promise<{ release(): Promise<void> } | null> {
+    const c = await this.prisma.openSession();
+    try {
+      const r = await c.query<{ ok: boolean }>('SELECT pg_try_advisory_lock(hashtextextended($1, 0)) AS ok', [name]);
+      if (!r.rows[0]?.ok) {
+        await c.end();
+        return null;
+      }
+    } catch (e) {
+      await c.end().catch(() => undefined);
+      throw e;
+    }
+    return {
+      release: async () => {
+        await c.query('SELECT pg_advisory_unlock(hashtextextended($1, 0))', [name]).catch(() => undefined);
+        await c.end().catch(() => undefined);
+      },
+    };
+  }
+
   /** Abre o contexto de uma equipe achada pela porta (o código de identidade não chama `asTenant` direto: BR-7). */
   inTenant<T>(tenantId: string, fn: () => Promise<T>): Promise<T> {
     return this.db.asTenant(tenantId, fn);

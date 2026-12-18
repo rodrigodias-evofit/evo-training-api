@@ -19,7 +19,7 @@ class ConsentDenied extends Error {
   }
 }
 
-const KNOWN_NEED_KEYS = new Set(['link', 'consent', 'board', 'adminOk']);
+const KNOWN_NEED_KEYS = new Set(['link', 'consent', 'board', 'adminOk', 'write']);
 /** O treinador só vê o que o aluno guarda se a autorização-base também está ativa (os textos (f) e (d) dizem isso ao aluno). */
 const REQUIRES_BASE: Partial<Record<ConsentKind, ConsentKind>> = { health_diary: 'health', album_coach: 'album' };
 const HEALTH_READ_KINDS: readonly ConsentKind[] = ['health', 'health_diary', 'meal_ai'];
@@ -41,13 +41,15 @@ export class AccessGate {
     const kinds = need.consent ?? [];
     if (!Array.isArray(kinds) || kinds.some((k) => !CONSENT_KINDS.includes(k))) throw new Error('GATE_NEED_UNKNOWN');
     if (kinds.length > 0 && !this.db.hasTransaction()) throw new Error('GATE_REQUIRES_TX'); // o registro de acesso vai na transação da leitura
+    if (need.write && !this.db.hasTransaction()) throw new Error('GATE_REQUIRES_TX'); // a trava da linha do aluno vale até o fim da escrita
     // Texto que não é UUID vira 404, nunca erro 500 do banco. Vale antes de qualquer consulta.
     if (athleteIdParam !== 'me' && !UUID_RE.test(athleteIdParam)) throw new NotFoundError();
     const athleteId = athleteIdParam === 'me' ? actor.userId : athleteIdParam.toLowerCase();
     if (athleteIdParam === 'me' && !actor.roles.athlete) throw new NotFoundError();
     const run = async (): Promise<AccessGrant> => {
       // A RLS limita à equipe do token: id de outra equipe, ou que não é aluno, não aparece.
-      if (!(await this.repo.athleteExists(athleteId))) throw new NotFoundError();
+      // Na escrita, a mesma consulta trava a linha do aluno: aluno em apagamento conta como inexistente.
+      if (!(await (need.write ? this.repo.holdAthleteForWrite(athleteId) : this.repo.athleteExists(athleteId)))) throw new NotFoundError();
       const base = { athleteId, tenantId: currentContext()!.tenantId!, actorUserId: actor.userId };
       if (actor.roles.athlete && actor.userId === athleteId) return mintGrant({ ...base, kind: 'self', consents: [] });
       if (actor.roles.coach && (await this.repo.hasActiveLink(athleteId, actor.userId))) {

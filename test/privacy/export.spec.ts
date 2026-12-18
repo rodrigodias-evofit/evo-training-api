@@ -1,8 +1,9 @@
 // HIST-ET-027, critérios 2, 3, 5 e 7c: exportação completa, cifrada, com limites, e a porta EXPORT_CONTEXT.
 import { createHash, randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PhotoService } from '../../src/modules/media/index.js';
 import { ENV, type Env } from '../../src/platform/config/index.js';
+import { PersonalDataRegistry } from '../../src/platform/privacy/index.js';
 import { storedFiles } from '../body/album/support.js';
 import { decide } from '../media/support.js';
 import {
@@ -151,6 +152,31 @@ describe('limites (critério 5)', () => {
       (env as { EXPORT_MAX_BYTES: number }).EXPORT_MAX_BYTES = old;
     }
   }, 60_000);
+
+  it.each(['leitura de um participante', 'armazenamento'] as const)(
+    'erro inesperado (%s): failed com EXPORT_FAILED na hora, nenhum arquivo, e um novo pedido é aceito', async (where) => {
+      const p = await person(w, { consents: ['health_diary'] });
+      const before = (await storedFiles(w.storageDir)).length;
+      const spy = where === 'armazenamento'
+        ? vi.spyOn(w.store, 'put').mockRejectedValue(new Error('armazenamento fora do ar no teste'))
+        : vi.spyOn(w.app.get(PersonalDataRegistry).all()[0]!, 'export').mockImplementation(async function* () { throw new Error('leitura falhou no teste'); });
+      try {
+        const r = await requestExport(w, p.token);
+        expect(r.status).toBe(202);
+        const drained = await w.boss.drain('privacy.export');
+        expect(drained.failed).toBeGreaterThanOrEqual(1); // o erro sobe para a fila
+        const row = (await w.admin.query('SELECT status, failure_code, storage_key FROM export_requests WHERE id = $1', [r.body.exportId])).rows[0];
+        expect(row).toEqual({ status: 'failed', failure_code: 'EXPORT_FAILED', storage_key: null });
+        expect((await storedFiles(w.storageDir)).length).toBe(before);
+        expect((await listExports(w, p.token)).body.items[0]).toMatchObject({ status: 'failed', failureCode: 'EXPORT_FAILED' });
+      } finally {
+        spy.mockRestore();
+      }
+      const again = await requestExport(w, p.token);
+      expect(again.status).toBe(202); // antes da correção: 409, até a varredura (cerca de 6 h)
+      await w.boss.drain('privacy.export');
+      expect((await w.admin.query('SELECT status FROM export_requests WHERE id = $1', [again.body.exportId])).rows[0].status).toBe('ready');
+    }, 60_000);
 
   it('treinador e administrador: 403; sem token: 401', async () => {
     const { api } = await import('../support/app.js');

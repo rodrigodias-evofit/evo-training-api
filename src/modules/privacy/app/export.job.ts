@@ -19,6 +19,9 @@ export const exportKey = (tenantId: string, exportId: string): string => `${tena
  * Trabalho `privacy.export` (HIST-ET-027). Sem transação longa: cada leitura dos participantes abre a sua transação curta.
  * 1. `running` (ou `failed` com ACCOUNT_ERASING se o usuário não está ativo). 2. ZIP (fflate). 3. Cifra (envelope) e grava `<equipe>/exports/<id>.bin`.
  * 4. `ready` só com o usuário ainda ativo; senão apaga o objeto e termina `failed` com ACCOUNT_ERASING.
+ * Erro inesperado depois do passo 1 (leitura, cifra, armazenamento ou banco): o pedido termina `failed` com EXPORT_FAILED, o objeto (se
+ * chegou a ser gravado) é apagado e só então o erro sobe. Assim o pedido não fica `running` até a varredura e o aluno pode pedir de novo.
+ * A nova tentativa da fila encontra `failed` e não refaz nada.
  * O registro leva só o código do resultado, nunca id, nome, caminho ou conteúdo.
  */
 @Injectable()
@@ -51,7 +54,16 @@ export class ExportJob {
       this.log.log('EXPORT result=SKIPPED');
       return;
     }
-    const { userId } = start;
+    const key = exportKey(p.tenantId, exportId);
+    try {
+      await this.produce(exportId, start.userId, key);
+    } catch (e) {
+      await this.failUnexpected(exportId, key);
+      throw e;
+    }
+  }
+
+  private async produce(exportId: string, userId: string, key: string): Promise<void> {
     let zip: Buffer;
     try {
       zip = (await buildExportZip(this.entries(userId, exportId), {
@@ -64,7 +76,6 @@ export class ExportJob {
       return;
     }
     const sealed = seal(zip, exportId, this.ring);
-    const key = exportKey(p.tenantId, exportId);
     await this.store.put(key, sealed.ciphertext, { contentType: 'application/octet-stream' });
     const now = this.clock.now();
     const ok = await this.db.transaction(() =>
@@ -81,6 +92,19 @@ export class ExportJob {
     await this.store.delete(key);
     await this.db.transaction(() => this.repo.setStatus(exportId, 'failed', this.clock.now(), 'ACCOUNT_ERASING'));
     this.log.warn('EXPORT result=ACCOUNT_ERASING');
+  }
+
+  /**
+   * Só o pedido ainda `running` vira `failed` (EXPORT_FAILED), e só então o objeto, se chegou a ser gravado, é apagado.
+   * Se o estado não pôde ser gravado, o pedido segue `running` e a varredura o devolve à fila (o objeto é regravado na mesma chave).
+   * Nenhuma dessas falhas esconde o erro original, que o chamador relança.
+   */
+  private async failUnexpected(exportId: string, key: string): Promise<void> {
+    const failed = await this.db
+      .transaction(() => this.repo.failIfRunning(exportId, 'EXPORT_FAILED', this.clock.now()))
+      .catch(() => { this.log.error('EXPORT errorCode=EXPORT_STATUS_FAILED'); return false; });
+    if (failed) await this.store.delete(key).catch(() => this.log.error('EXPORT errorCode=EXPORT_CLEANUP_FAILED'));
+    this.log.error('EXPORT result=EXPORT_FAILED');
   }
 
   private async *entries(userId: string, exportRequestId: string): AsyncIterable<ExportEntry> {

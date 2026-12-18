@@ -1,6 +1,10 @@
 import type { ConsentKind } from './consent-kind.js';
 
-export type Need = { link?: true; consent?: ConsentKind[]; board?: true; adminOk?: true };
+/**
+ * `write`: o caso de uso vai gravar dado do aluno. O gate trava a linha do aluno (`FOR SHARE`) até o fim da transação do chamador:
+ * o pedido de apagamento da conta espera a escrita terminar, e escrita que chega depois dele recebe 404. Exige transação aberta.
+ */
+export type Need = { link?: true; consent?: ConsentKind[]; board?: true; adminOk?: true; write?: true };
 /** Cada história acrescenta os seus no fim. */
 export type AccessReason = 'athlete.list' | 'athlete.summary' | 'link.change' | 'health.read' | 'health.write' | 'consent.state' | 'meal.photo'
   | 'athlete.profile' | 'athlete.marks' | 'injury.read' | 'injury.write' | 'generation.context' | 'week.read' | 'week.write'

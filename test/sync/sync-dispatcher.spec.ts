@@ -41,6 +41,23 @@ describe('SyncDispatcher', () => {
     expect(db.rolledBack).toBe(1);
     expect(db.committed).toBe(99);
   });
+  it('cada operação trava a linha do aluno (FOR SHARE, só active) dentro da própria transação, antes do tratador', async () => {
+    const { dispatcher, db } = setup();
+    await dispatcher.run([op({ seq: 1 }), op({ seq: 2 })], ACTOR);
+    expect(db.locks).toHaveLength(2);
+    expect(db.locks.every((l) => l.inTx && /FROM users/.test(l.sql) && /status = 'active'/.test(l.sql) && /FOR SHARE/.test(l.sql))).toBe(true);
+  });
+  it.each(['erasing', 'erased'] as const)('usuário %s: toda operação volta rejected/PERMISSION, o tratador não roda e nada fica gravado', async (status) => {
+    const { dispatcher, db, set } = setup();
+    db.userStatus = status;
+    const out = await dispatcher.run([op({ seq: 1 }), op({ seq: 2 }), op({ seq: 3 })], ACTOR);
+    expect(out.map((r) => [r.result, r.result === 'rejected' ? r.code : null, r.action])).toEqual([
+      ['rejected', 'PERMISSION', 'give_up'], ['rejected', 'PERMISSION', 'give_up'], ['rejected', 'PERMISSION', 'give_up'],
+    ]);
+    expect(set.seen).toHaveLength(0);
+    expect(db.committed).toBe(0);
+    expect(db.rolledBack).toBe(3);
+  });
   it('seq repetido: o segundo recebe rejected/VALIDATION e o tratador roda uma vez só', async () => {
     const { dispatcher, set } = setup();
     const out = await dispatcher.run([op({ seq: 4 }), op({ seq: 4 })], ACTOR);
