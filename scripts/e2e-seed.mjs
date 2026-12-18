@@ -10,7 +10,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { buildUrls, readSecrets } from './lib/env.mjs';
 
 const root = resolve(new URL('..', import.meta.url).pathname);
@@ -104,6 +104,10 @@ function cli(...args) {
     env: {
       PATH: process.env.PATH, NODE_ENV: 'development', EVO_ROLE: 'api', LOG_LEVEL: 'error', DATABASE_URL: u.DATABASE_URL, OPS_DATABASE_URL: u.OPS_DATABASE_URL,
       AUTH_HMAC_KEY: s.AUTH_HMAC_KEY, MAIL_DRIVER: 'file', MAIL_DIR: stack.mailDir, WEB_BASE_URL: 'http://127.0.0.1:4311',
+      // A CLI carrega o módulo de mídia e o de privacidade, que exigem estas variáveis. Os comandos da semente
+      // (equipe e convite) não cifram nada, então uma chave nova, só desta chamada, basta.
+      PHOTO_MASTER_KEY: randomBytes(32).toString('base64'), PHOTO_LINK_SECRET: randomBytes(32).toString('base64url'),
+      PRIVACY_CONTACT_EMAIL: 'privacidade@exemplo.test',
     },
   });
 }
