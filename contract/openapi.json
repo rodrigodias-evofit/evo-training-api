@@ -2542,7 +2542,8 @@
                 "authz.denied",
                 "ai.call",
                 "team.update",
-                "audit.export"
+                "audit.export",
+                "audit.purge"
               ]
             }
           },
@@ -2771,7 +2772,8 @@
                 "authz.denied",
                 "ai.call",
                 "team.update",
-                "audit.export"
+                "audit.export",
+                "audit.purge"
               ]
             }
           }
@@ -14022,7 +14024,8 @@
               "authz.denied",
               "ai.call",
               "team.update",
-              "audit.export"
+              "audit.export",
+              "audit.purge"
             ]
           },
           "actorUserId": {

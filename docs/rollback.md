@@ -16,12 +16,17 @@ Defeito visual ou texto errado não é motivo para voltar: corrija na versão se
 Faça as duas cópias antes de qualquer passo seguinte e confira que os arquivos existem e não estão vazios.
 - Banco: `pg_dump --format=custom --file=backup-AAAA-MM-DD.dump "$MIGRATION_DATABASE_URL"`.
 - Armazenamento (fotos e exportações cifradas): `tar -czf armazenamento-AAAA-MM-DD.tgz -C "$STORAGE_DIR" .` (com o driver `disk`). Com S3, copie o balde inteiro com a ferramenta do provedor.
+- Confira a cópia do banco antes de seguir: `pg_restore --list backup-AAAA-MM-DD.dump > /dev/null` precisa terminar sem erro, e a lista precisa ter linhas `TABLE DATA` e `POLICY`. Arquivo que não abre não é cópia.
 - Guarde as duas cópias fora do servidor, com acesso restrito: elas têm dado de saúde.
-Antes de restaurar uma cópia, leia a seção 9.
+- Guarde `PHOTO_MASTER_KEY`, `PHOTO_MASTER_KEY_VERSION` e `PHOTO_MASTER_KEYS_OLD` num cofre de segredos separado das cópias. Sem a chave, as fotos e as exportações da cópia não abrem. Com a chave junto da cópia, quem pega a cópia abre as fotos.
+- Tempo de guarda das cópias, cópia automática diária e recuperação a um ponto no tempo (PITR) no provedor do banco: a definir pelo dono.
+Antes de restaurar uma cópia, leia as seções 9 e 10.
 
 ## 3. Descer o banco
-Pare o trabalhador da fila e a API. Depois rode:
-`node scripts/migrate-down.mjs v0.6.0 --confirm-data-loss`
+Pare o trabalhador da fila e a API. Depois rode, com `MIGRATION_DATABASE_URL` apontando para o banco que vai descer:
+`node scripts/migrate-down.mjs v0.6.0 --confirm-data-loss --target-db <banco>`
+O comando mostra primeiro o host e o banco da URL. `--target-db` precisa repetir o nome desse banco; com outro nome, o comando para sem mexer em nada.
+Fora de `localhost` e `127.0.0.1`, o comando exige também `EVO_DOWN_APPROVED_BY_OWNER=1`. Defina essa variável só depois da aprovação do dono por escrito (seção 8).
 O comando desce as migrações 0027 e 0025 (a HIST-ET-026 não tem migração). Sem `--confirm-data-loss`, ele para e pede a confirmação.
 A descida apaga:
 - as medidas do corpo (`body_measurements`);
@@ -56,8 +61,40 @@ Qualquer descida em produção precisa da aprovação do dono, registrada por es
 ## 9. Reaplicar apagamentos depois de restaurar um backup
 Um backup mais antigo que um pedido de apagamento traz de volta o aluno apagado e perde a linha de `deletion_requests`. Por isso o roteiro usa um livro externo, que guarda só ids e datas.
 1. **Antes de restaurar, exporte o livro** no banco vivo: `node scripts/reapply-erasures.mjs --export-ledger apagamentos.json`. Guarde o arquivo. Ele traz só `id`, `tenant_id`, `user_id` e `completed_at` dos pedidos concluídos.
-2. Restaure o backup.
+2. Restaure o backup num banco novo, como diz a seção 10.
 3. Rode `node scripts/reapply-erasures.mjs --ledger apagamentos.json` (modo seco). O comando lista os alunos que voltaram e não muda nada.
 4. Rode de novo com `--confirm`: `node scripts/reapply-erasures.mjs --ledger apagamentos.json --confirm`. O comando recoloca o pedido e põe o trabalho `privacy.erase` na fila; o trabalhador apaga o aluno de novo.
 5. Depois que a fila terminar, rode o passo 3 outra vez. A lista de reaplicados tem de ficar vazia.
 Sem o livro exportado antes da restauração, um backup mais antigo que o pedido de apagamento não deixa rastro do pedido.
+O comando usa só `REAPPLY_DATABASE_URL` (papel `app`) e nunca `DATABASE_URL`. Ele mostra o host e o banco antes de ler ou escrever: confira o alvo no modo seco antes de rodar com `--confirm`.
+
+## 10. Restaurar uma cópia num banco novo
+Restaure sempre num banco novo. Não restaure por cima do banco vivo: se a restauração falhar no meio, o banco vivo fica intacto.
+Ordem:
+1. Exporte o livro de apagamentos do banco vivo (seção 9, passo 1).
+2. Confira a cópia: `pg_restore --list backup-AAAA-MM-DD.dump > /dev/null`.
+3. Papéis: no servidor de destino, os papéis `evo_migrator`, `app` e `evo_ops` precisam existir antes da restauração. Crie-os com `docker/initdb/00-roles.sql` (como superusuário, com senhas novas guardadas no cofre). A cópia não leva papéis nem senhas.
+4. Banco novo: crie o banco com dono `evo_migrator` (`CREATE DATABASE <banco novo> OWNER evo_migrator`). Dentro dele, como `evo_migrator`, rode os grants por banco do `00-roles.sql`: `GRANT USAGE ON SCHEMA public TO app, evo_ops` e `ALTER DEFAULT PRIVILEGES FOR ROLE evo_migrator IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC`. Dê `GRANT CONNECT ON DATABASE <banco novo> TO app, evo_ops, evo_migrator`.
+5. Restaure como `evo_migrator`: `pg_restore --exit-on-error --single-transaction --dbname="<URL do evo_migrator no banco novo>" backup-AAAA-MM-DD.dump`. Com `--single-transaction`, um erro desfaz a restauração inteira.
+6. Armazenamento: restaure o arquivo `armazenamento-AAAA-MM-DD.tgz` (driver `disk`) ou o balde (S3) da mesma data da cópia do banco.
+7. Chave: ponha na API as mesmas `PHOTO_MASTER_KEY`, `PHOTO_MASTER_KEY_VERSION` e `PHOTO_MASTER_KEYS_OLD` do cofre que valiam na data da cópia. Se a chave foi trocada depois da cópia, a versão antiga precisa estar em `PHOTO_MASTER_KEYS_OLD`.
+8. Aponte a API e o trabalhador para o banco novo e suba os dois.
+9. Confira: `GET /readyz` responde 200; um administrador entra na web; uma conta da equipe abre uma foto de amostra que ela mesma guardou (refeição ou álbum). Se a foto não abrir, falta a versão da chave no anel: pare e confira o cofre antes de qualquer outro passo.
+10. Reaplique os apagamentos (seção 9, passos 3 a 5).
+
+### Ensaio de restauração registrado
+Data: 2026-12-18, 12:25 UTC. Feito na máquina de desenvolvimento, no contêiner `evo-training-db` (PostgreSQL 18.7, porta 55432), com dois bancos descartáveis apagados no fim.
+O banco de origem recebeu todas as migrações, o esquema `pgboss` e a semente de duas equipes do ensaio de volta (`scripts/seed-rollback.mjs`). A cópia saiu com `pg_dump --format=custom`, dentro do contêiner, como `evo_migrator`. O banco novo foi criado pelo `evo_migrator`, com os grants por banco do passo 4, antes do `pg_restore`.
+Saída real:
+```
+origem evo_test_restoresrc_mxsyp37df82de7: 59 tabelas, 53 políticas de RLS, hash do esquema 81c977780c5c
+pg_dump --format=custom: 284298 bytes
+pg_restore --list: 623 entradas, 57 TABLE DATA, 53 POLICY
+pg_restore --exit-on-error --single-transaction: código 0
+destino evo_test_restoredst_mxsyp6f552b509: 59 tabelas, 53 políticas de RLS, hash do esquema 81c977780c5c
+tabelas com contagem ou soma diferente: nenhuma
+RLS no banco novo (papel app, equipe B): 0 linhas de A, 50 linhas de B
+resultado: ok
+bancos descartáveis apagados: sim
+```
+O ensaio conferiu contagem e soma de todas as tabelas, o hash do esquema, as políticas de RLS e a separação entre equipes no papel `app`. O ensaio não conferiu a abertura de foto: o banco descartável não tinha armazenamento nem fotos cifradas. Esse passo (passo 9) fica para o primeiro ensaio no ambiente do provedor.

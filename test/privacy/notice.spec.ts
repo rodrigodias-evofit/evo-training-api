@@ -36,6 +36,30 @@ describe('aviso de privacidade (critério 14)', () => {
     expect(r.body.consents.find((c: any) => c.kind === 'album_coach').label).toBe('Álbum para o treinador');
   });
 
+  // Auditoria final: guarda por tipo, IA e envio para fora do Brasil, só maiores de 18 anos e direitos de treinador e administrador.
+  it('a rota serve as seções de idade, IA, tempo de guarda e direitos da equipe, com os números do código', async () => {
+    const r = await api<any>(app, 'GET', '/v1/privacy/notice');
+    const sec = (title: string): string => r.body.sections.find((s: any) => s.title === title)?.body ?? '';
+    expect(sec('Quem pode usar')).toMatch(/só para maiores de 18 anos/);
+    const ia = sec('Análise por inteligência artificial e envio para fora do Brasil');
+    for (const t of ['"Análise de refeição por IA"', '"Diário de saúde"', 'OpenRouter', 'fora do Brasil', 'não pode guardar os dados para treinar modelos', 'não retêm os dados', 'a definir com revisão jurídica']) {
+      expect(ia, t).toContain(t);
+    }
+    const guarda = sec('Por quanto tempo guardamos');
+    for (const t of ['48 horas', '5 minutos', 'pelo menos 5 anos', '13 meses', '90 dias', '7 dias']) expect(guarda, t).toContain(t);
+    expect(sec('Os seus direitos')).toMatch(/treinador e o administrador escrevem ao encarregado pelo contato de privacidade/);
+  });
+
+  it('os números do aviso são os do código (link da foto, exportação, pedidos de IA)', async () => {
+    const { PHOTO_LINK_TTL_SEC } = await import('../../src/modules/media/app/photo-link.service.js');
+    expect(PHOTO_LINK_TTL_SEC).toBe(5 * 60);
+    const { readFileSync } = await import('node:fs');
+    const src = (f: string) => readFileSync(new URL(`../../src/${f}`, import.meta.url), 'utf8');
+    expect(src('modules/privacy/app/export.job.ts')).toContain('const READY_MS = 48 * 3600_000;');
+    expect(src('modules/privacy/app/sweep.service.ts')).toContain('monthsAgo.getUTCMonth() - 13');
+    expect(src('modules/ai/infra/chat-body.ts')).toContain("data_collection: 'deny', zdr: true");
+  });
+
   it('separa as seções pelos títulos ## e ignora o texto antes do primeiro', () => {
     expect(parseNotice('# Título\nintro\n## Um\nlinha 1\nlinha 2\n\n## Dois\nfim\n')).toEqual([{ title: 'Um', body: 'linha 1\nlinha 2' }, { title: 'Dois', body: 'fim' }]);
   });

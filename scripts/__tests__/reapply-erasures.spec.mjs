@@ -2,7 +2,7 @@
 // A parte com banco usa a API inteira em processo (rota 101 e trabalho `privacy.erase` da HIST-ET-027, papel `app`). O backup é uma cópia
 // do banco de teste (CREATE DATABASE ... TEMPLATE), tirada com a API parada; restaurar é apagar o banco e recriá-lo da cópia. Pessoas fictícias.
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -12,7 +12,7 @@ import { createTestApp } from '../../test/support/app.ts';
 import { connect, createTestDatabase } from '../../test/support/db.ts';
 import { baseUrls } from '../../test/support/env.ts';
 import { seedFull } from '../../test/support/seed-full.ts';
-import { LEDGER_KEYS, parseLedger } from '../reapply-erasures.mjs';
+import { databaseUrl, describeTarget, LEDGER_KEYS, parseLedger } from '../reapply-erasures.mjs';
 
 const root = new URL('../..', import.meta.url).pathname;
 const script = `${root}scripts/reapply-erasures.mjs`;
@@ -31,6 +31,41 @@ describe('reapply-erasures: argumentos', () => {
     const r = run(['--export-ledger', 'a.json', '--confirm']);
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('não aceita --confirm');
+  });
+});
+
+// Auditoria final: o script nunca usa DATABASE_URL (num servidor ela aponta para o banco vivo) e mostra o alvo antes de agir.
+describe('reapply-erasures: alvo explícito', () => {
+  const VIVO = 'postgresql://app:segredo-vivo@127.0.0.1:1/evo_banco_vivo';
+  it('usa REAPPLY_DATABASE_URL; sem ela, só o padrão local; DATABASE_URL nunca', () => {
+    expect(databaseUrl({ REAPPLY_DATABASE_URL: 'postgresql://a@h/x', DATABASE_URL: VIVO }, () => 'dev')).toBe('postgresql://a@h/x');
+    expect(databaseUrl({ DATABASE_URL: VIVO }, () => undefined)).toBeUndefined();
+    expect(databaseUrl({ DATABASE_URL: VIVO }, () => 'postgresql://app@127.0.0.1:55432/evo_dev')).toBe('postgresql://app@127.0.0.1:55432/evo_dev');
+  });
+  it('descreve o alvo com host e banco, sem usuário nem senha', () => {
+    expect(describeTarget(VIVO)).toBe('host 127.0.0.1:1, banco evo_banco_vivo');
+  });
+  it('mostra o alvo antes de conectar', () => {
+    const d = mkdtempSync(join(tmpdir(), 'evo-reapply-alvo-'));
+    try {
+      writeFileSync(join(d, 'livro.json'), '[]');
+      const r = run(['--ledger', join(d, 'livro.json')]);
+      expect(r.status).toBe(1); // a porta 1 não responde
+      expect(r.stdout.split('\n')[0]).toBe('alvo: host 127.0.0.1:1, banco evo_test_nada; modo: conferir (modo seco, não escreve)');
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
+  });
+  it('com só DATABASE_URL no ambiente, o banco dela não é usado nem citado', () => {
+    const d = mkdtempSync(join(tmpdir(), 'evo-reapply-vivo-'));
+    try {
+      writeFileSync(join(d, 'livro.json'), '[]');
+      const r = spawnSync(process.execPath, [script, '--ledger', join(d, 'livro.json')], { cwd: root, encoding: 'utf8', env: { PATH: process.env.PATH, DATABASE_URL: VIVO } });
+      expect(r.stdout + r.stderr).not.toContain('evo_banco_vivo');
+      expect(r.stdout + r.stderr).not.toContain('segredo-vivo');
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
   });
 });
 

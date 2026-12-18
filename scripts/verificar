@@ -12,6 +12,7 @@ fast() {
   run node scripts/check-boundaries.mjs
   node scripts/check-rls.mjs
   node scripts/scan-secrets.mjs
+  node scripts/scan-secrets.mjs --history   # todo o histórico local (git log -p --all)
   run yarn vitest run src scripts --maxWorkers=2
 }
 case "$mode" in

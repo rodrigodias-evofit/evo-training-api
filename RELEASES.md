@@ -16,7 +16,7 @@
 - O limite por IP vale por instância.
 - A API exige `PRIVACY_CONTACT_EMAIL`, além de `PHOTO_MASTER_KEY` e `PHOTO_LINK_SECRET`.
 
-**Como voltar:** `node scripts/migrate-down.mjs v0.6.0 --confirm-data-loss` apaga medidas, pedidos de exportação e de apagamento. Depois, coloque a imagem da v0.6.0. Depois de restaurar uma cópia antiga, siga `docs/rollback.md` para reaplicar os apagamentos.
+**Como voltar:** `node scripts/migrate-down.mjs v0.6.0 --confirm-data-loss --target-db <banco>` apaga medidas, pedidos de exportação e de apagamento. Depois, coloque a imagem da v0.6.0. Depois de restaurar uma cópia antiga, siga `docs/rollback.md` para reaplicar os apagamentos.
 
 ## v0.6.0 | 18/12/2026 | Sprint 5, turmas, WOD, refeições e análise por IA
 
@@ -35,7 +35,7 @@
 - O limite por IP vale por instância.
 - Antes de subir o trabalhador em produção, rode `node scripts/migrate-pgboss.mjs`. A API precisa de `PHOTO_MASTER_KEY` e `PHOTO_LINK_SECRET`.
 
-**Como voltar:** `node scripts/migrate-down.mjs v0.5.0 --confirm-data-loss` apaga turmas, WODs, resultados, refeições, fotos e análises. Depois, coloque a imagem da v0.5.0.
+**Como voltar:** `node scripts/migrate-down.mjs v0.5.0 --confirm-data-loss --target-db <banco>` apaga turmas, WODs, resultados, refeições, fotos e análises. Depois, coloque a imagem da v0.5.0.
 
 ## v0.5.0 | 17/12/2026 | Sprint 4, PDF da semana e treino sem internet
 
@@ -59,7 +59,7 @@
 - O limite de 30 lotes por minuto vale por instância. Com várias instâncias, o limite real se multiplica.
 - Antes de subir o trabalhador em produção, rode `node scripts/migrate-pgboss.mjs`.
 
-**Como voltar:** `node scripts/migrate-down.mjs v0.4.0 --confirm-data-loss` apaga PDFs, sessões, séries e alertas de dor. Depois, coloque a imagem da v0.4.0.
+**Como voltar:** `node scripts/migrate-down.mjs v0.4.0 --confirm-data-loss --target-db <banco>` apaga PDFs, sessões, séries e alertas de dor. Depois, coloque a imagem da v0.4.0.
 
 ## v0.4.0 | 17/12/2026 | Sprint 3, semana do aluno, IA, revisão e aprovação
 
@@ -78,7 +78,7 @@
 - Carga real e várias instâncias do trabalhador.
 - Antes de subir o trabalhador em produção, rode `node scripts/migrate-pgboss.mjs`.
 
-**Como voltar:** `node scripts/migrate-down.mjs v0.3.0 --confirm-data-loss` apaga semanas, versões e árvores. Depois, coloque a imagem da v0.3.0.
+**Como voltar:** `node scripts/migrate-down.mjs v0.3.0 --confirm-data-loss --target-db <banco>` apaga semanas, versões e árvores. Depois, coloque a imagem da v0.3.0.
 
 ## v0.3.0 | 17/12/2026 | Sprint 2, método, ficha e autorizações
 
@@ -97,7 +97,7 @@
 - Dois treinadores que salvam a mesma ficha no mesmo instante ainda podem se sobrepor.
 - Envio de e-mail por SMTP real e carga real.
 
-**Como voltar:** `node scripts/migrate-down.mjs v0.2.0 --confirm-data-loss` apaga ficha, marcas, lesões, autorizações e catálogo. Depois, coloque a imagem da v0.2.0.
+**Como voltar:** `node scripts/migrate-down.mjs v0.2.0 --confirm-data-loss --target-db <banco>` apaga ficha, marcas, lesões, autorizações e catálogo. Depois, coloque a imagem da v0.2.0.
 
 ## v0.2.0 | 17/12/2026 | Sprint 1, acesso e equipes
 
@@ -115,7 +115,7 @@
 - Carga real.
 - O proxy de produção não pode registrar o caminho de `/invite/` nem a consulta de `/reset`.
 
-**Como voltar:** `node scripts/migrate-down.mjs v0.1.0 --confirm-data-loss` desce até a 0001 e apaga contas e auditoria. Depois, coloque a imagem da versão anterior.
+**Como voltar:** `node scripts/migrate-down.mjs v0.1.0 --confirm-data-loss --target-db <banco>` desce até a 0001 e apaga contas e auditoria. Depois, coloque a imagem da versão anterior.
 
 ## v0.1.0 | 17/12/2026 | Sprint 0, fundação
 

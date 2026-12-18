@@ -10,11 +10,12 @@ describe('docs/rollback.md (critério 10)', () => {
   const doc = read('docs/rollback.md');
   const sections = [...doc.matchAll(/^## (\d+)\. (.+)$/gm)].map((m) => [Number(m[1]), m[2]!] as const);
 
-  it('tem as 9 seções, na ordem da história', () => {
-    expect(sections.map(([n]) => n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  it('tem as 10 seções, na ordem da história (a 10 veio da auditoria final)', () => {
+    expect(sections.map(([n]) => n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(sections.map(([, t]) => t)).toEqual([
       'Quando voltar', 'Cópia de segurança antes de qualquer descida', 'Descer o banco', 'O que NÃO volta', 'Voltar o código',
       'Conferir', 'O que dizer ao aluno', 'Aprovação do dono', 'Reaplicar apagamentos depois de restaurar um backup',
+      'Restaurar uma cópia num banco novo',
     ]);
   });
 
@@ -22,7 +23,8 @@ describe('docs/rollback.md (critério 10)', () => {
   it('cada seção traz o comando ou a regra que a história pede', () => {
     expect(body(2)).toMatch(/pg_dump/);
     expect(body(2)).toMatch(/STORAGE_DIR/);
-    expect(body(3)).toContain('node scripts/migrate-down.mjs v0.6.0 --confirm-data-loss');
+    expect(body(3)).toContain('node scripts/migrate-down.mjs v0.6.0 --confirm-data-loss --target-db <banco>');
+    expect(body(3)).toContain('EVO_DOWN_APPROVED_BY_OWNER=1');
     for (const t of ['body_measurements', 'export_requests', 'deletion_requests']) expect(body(3)).toContain(t);
     expect(body(4)).toContain('<tenant>/exports/');
     expect(body(4)).toMatch(/storage:prune/);
@@ -36,6 +38,26 @@ describe('docs/rollback.md (critério 10)', () => {
     expect(body(9)).toContain('node scripts/reapply-erasures.mjs --ledger apagamentos.json');
     expect(body(9)).toContain('--confirm');
     expect(body(9)).toMatch(/Antes de restaurar/i);
+    expect(body(9)).toContain('REAPPLY_DATABASE_URL');
+  });
+
+  it('a cópia é conferida, a chave fica em cofre separado e a restauração tem ordem, conferência de foto e ensaio registrado', () => {
+    expect(body(2)).toContain('pg_restore --list');
+    for (const k of ['PHOTO_MASTER_KEY', 'PHOTO_MASTER_KEY_VERSION', 'PHOTO_MASTER_KEYS_OLD']) expect(body(2)).toContain(`\`${k}\``);
+    expect(body(2)).toMatch(/cofre de segredos separado das cópias/);
+    expect(body(2)).toMatch(/PITR\) no provedor do banco: a definir pelo dono/);
+    const b10 = body(10);
+    expect(b10).toContain('docker/initdb/00-roles.sql');
+    expect(b10).toContain('OWNER evo_migrator');
+    expect(b10).toContain('pg_restore --exit-on-error --single-transaction');
+    expect(b10).toMatch(/foto de amostra/);
+    // ordem: papéis, banco novo, restauração, chave, conferência, apagamentos
+    const at = ['Papéis:', 'Banco novo:', 'Restaure como', 'Chave:', 'Confira:', 'Reaplique os apagamentos'].map((t) => b10.indexOf(t));
+    expect(at.every((x) => x >= 0)).toBe(true);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    expect(b10).toMatch(/Data: \d{4}-\d{2}-\d{2}/);
+    expect(b10).toContain('resultado: ok');
+    expect(b10).toContain('bancos descartáveis apagados: sim');
   });
 });
 

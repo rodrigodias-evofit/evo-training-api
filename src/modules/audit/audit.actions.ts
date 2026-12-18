@@ -4,5 +4,6 @@ export const AUDIT_ACTIONS = [
   'consent.decline', 'consent.revoke', 'access.health_read', 'access.photo_view', 'export.request',
   'export.download', 'account.erase', 'flag.change', 'authz.denied', 'ai.call', 'team.update',
   'audit.export', // HIST-ET-028: rota 26
+  'audit.purge', // comando do operador audit:purge --confirm; linha sem equipe (tenant_id nulo)
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

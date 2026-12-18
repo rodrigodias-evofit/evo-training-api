@@ -9,10 +9,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { AUDIT_ACTIONS, type AuditAction } from '../../src/modules/audit/audit.actions.js';
 import { auditMetaSchemas } from '../../src/modules/audit/audit.meta.schema.js';
+import { auditPurge } from '../../src/cli/audit-purge.js';
 import { flagSet } from '../../src/cli/flag-set.js';
+import { AuditService } from '../../src/modules/audit/index.js';
+import { AuditRepository } from '../../src/modules/audit/infra/audit.repository.js';
+import { SideTransaction } from '../../src/platform/db/index.js';
 import { api } from '../support/app.js';
 import { grantConsent, TEST_PASSWORD, type TeamSeed } from '../support/seed-full.js';
 import { acceptBody, ATHLETE_ROLES, brasiliaDate, COACH_ROLES, createInvite, inviteTokenOf, mailsTo, newMailDir, resetTokenOf } from '../support/team-flows.js';
+import { makeDb } from '../support/tenant-db.js';
 import { createUser } from '../support/users.js';
 import { buildWeeksWorld, createWeek, type WeeksWorld } from '../weeks/harness.js';
 import { approve, draftWeek, freeExercises } from '../weeks/approve/support.js';
@@ -134,6 +139,17 @@ const triggers: Record<string, () => Promise<void>> = {
     const r = await call('GET', `/v1/audit/export.csv?from=2027-01-01&to=2027-01-31&action=team.update&actorId=${A.adminId}`, A.tokens.admin);
     expect(r.status, r.text).toBe(200);
   },
+  // Só o comando do operador `audit:purge --confirm` grava a ação (papel evo_migrator para apagar, evo_ops para a linha sem equipe).
+  async 'audit.purge'() {
+    const m = makeDb(w.td.adminUrl, 2, w.td.opsUrl);
+    try {
+      const audit = new AuditService(m.db, new AuditRepository(m.db), new SideTransaction(m.db));
+      const ctx = { get: (t: unknown) => (t === AuditService ? audit : m.db) } as never;
+      expect(await auditPurge.run(['--older-than-days', '1825', '--confirm'], ctx)).toBe(0);
+    } finally {
+      await m.prisma.onModuleDestroy();
+    }
+  },
   // Rota 56: aprovar publica a versão.
   async 'week.approve'() {
     await relink();
@@ -172,7 +188,7 @@ describe('matriz de ações', () => {
   it('há um fluxo para cada ação implemented e nenhum para ação pendente', () => {
     const implemented = Object.entries(matrix).filter(([, s]) => s === 'implemented').map(([a]) => a).sort();
     expect(Object.keys(triggers).sort()).toEqual(implemented);
-    expect(implemented).toHaveLength(20);
+    expect(implemented).toHaveLength(21);
   });
 
   for (const action of Object.keys(matrix).filter((a) => matrix[a] === 'implemented')) {
