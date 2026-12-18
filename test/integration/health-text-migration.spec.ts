@@ -26,10 +26,14 @@ let dir: string;
 beforeAll(async () => {
   td = await createTestDatabase('healthmig');
   admin = await connect(td.adminUrl);
+  dir = mkdtempSync(join(tmpdir(), 'evo-healthmig-'));
+  writeFileSync(join(dir, 'map.json'), JSON.stringify({ 'v-032': '202701010032', 'v-031': '202701010031', 'v-028': '202701010028' }));
+  // A descida da 033 (aviso versão 2) recusa apagar a versão 2 quando já há aceite gravado: é a prova de aceite.
+  // Este teste cuida só do texto de saúde, então desce a 033 antes da semente; a semente aceita a versão 1, e a
+  // subida no fim do teste aplica a 033 de novo.
+  down('v-032');
   ({ teamA: A, teamB: B } = await seedFull(td.adminUrl));
   app = await createTestApp({ appUrl: td.appUrl, opsUrl: td.opsUrl });
-  dir = mkdtempSync(join(tmpdir(), 'evo-healthmig-'));
-  writeFileSync(join(dir, 'map.json'), JSON.stringify({ 'v-031': '202701010031', 'v-028': '202701010028' }));
 });
 afterAll(async () => {
   await app?.close();

@@ -1,5 +1,23 @@
 # Versões
 
+## v0.8.0 | 18/12/2026 | Decisões do dono: cifra da saúde, idade, prazos de guarda, aviso versão 2 e cópia de segurança
+
+**Entrou**
+- Texto livre de saúde cifrado na aplicação: nota da lesão, nota do alerta de dor, nota do treino, descrição da refeição e alimentos da análise. Cada valor fica preso à linha e à equipe. A chave sai de `PHOTO_MASTER_KEY` e é diferente da chave das fotos, e `keys:rewrap` também troca a chave do texto. Migrações 031 e 032; num banco com dado, rode `health:encrypt-backfill` entre as duas (docs/rollback.md, seção 11).
+- Convite de aluno: quem convida confirma que o aluno tem 18 anos ou mais. Quem confirmou e quando ficam guardados (migração 029).
+- Prazos de guarda: IP e registro de acesso por 6 meses, auditoria por 6 meses, conta parada há 12 meses recebe aviso e é apagada 30 dias depois, e a prova de aceite fica 5 anos depois do fim da conta. Um trabalho diário aplica os prazos às 03:30. O último administrador da equipe nunca é apagado por falta de uso (migração 030).
+- O aviso de privacidade e as autorizações passaram para a versão 2. Todos aceitam de novo, e os aceites antigos ficam guardados (migração 033).
+- Cópia diária cifrada neste Mac, com ensaio de restauração (`docs/backup.md`), e rede interna para o serviço de PDF (`docs/rede-pdf.md`, `deploy/compose.prod.example.yaml`).
+- Os agentes de código não leem os arquivos de segredo.
+
+**Testes:** testes rápidos, testes com banco e o ensaio de volta para a v0.7.1.
+
+**Sem teste ou com limite conhecido**
+- O banco não consegue mais buscar palavra nos campos cifrados.
+- O envio real do e-mail de conta parada e o trabalho diário em produção.
+
+**Como voltar:** a volta para a v0.7.1 tem um passo no meio. Primeiro, desça até a 032. Depois, rode `health:decrypt-rollback --confirm`, que devolve o texto de saúde às colunas de texto puro. Só então desça a 031 e as anteriores, com `--confirm-data-loss`. Siga `docs/rollback.md`, seção 11, e peça a aprovação do dono antes, porque durante a volta o texto de saúde fica sem cifra.
+
 ## v0.7.1 | 18/12/2026 | Correções da auditoria de segurança
 
 **Entrou**

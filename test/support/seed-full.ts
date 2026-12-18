@@ -126,14 +126,17 @@ async function seedCatalogRows(c: pg.Client, t: TeamSeed): Promise<void> {
   t.ids.exerciseFreeId = free;
 }
 
-/** Grava uma decisão de autorização como evo_migrator (ignora a RLS). Cada chamada fica depois da anterior do mesmo tipo. */
+/**
+ * Grava uma decisão de autorização como evo_migrator (ignora a RLS). Cada chamada fica depois da anterior do mesmo tipo.
+ * Sem `textVersion`, usa a versão vigente do texto no banco (a mais alta de consent_texts para o tipo).
+ */
 export async function grantConsent(
-  c: pg.Client, tenantId: string, athleteId: string, kind: string, decision: 'granted' | 'declined' | 'revoked' = 'granted', textVersion = 2,
+  c: pg.Client, tenantId: string, athleteId: string, kind: string, decision: 'granted' | 'declined' | 'revoked' = 'granted', textVersion?: number,
 ): Promise<void> {
   await c.query(
     `INSERT INTO consents (tenant_id, athlete_id, kind, text_version, decision, decided_at)
-     VALUES ($1, $2, $3, $4, $5, GREATEST(clock_timestamp(), COALESCE((SELECT max(decided_at) + interval '1 millisecond' FROM consents WHERE athlete_id = $2 AND kind = $3), '-infinity')))`,
-    [tenantId, athleteId, kind, textVersion, decision],
+     VALUES ($1, $2, $3, COALESCE($4::int, (SELECT max(version) FROM consent_texts WHERE kind = $3)), $5, GREATEST(clock_timestamp(), COALESCE((SELECT max(decided_at) + interval '1 millisecond' FROM consents WHERE athlete_id = $2 AND kind = $3), '-infinity')))`,
+    [tenantId, athleteId, kind, textVersion ?? null, decision],
   );
 }
 

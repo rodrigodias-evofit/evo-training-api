@@ -57,7 +57,16 @@ export async function tableColumns(c) {
 }
 
 /** Filtro de linhas: em _prisma_migrations, só as migrações que a etiqueta alvo conhece (o down apaga as outras; o up as recria com id novo). */
-export const rowFilter = (table, targetStamp) => (table === PRISMA_TABLE ? `WHERE split_part(migration_name, '_', 1) <= '${targetStamp.replace(/\D/g, '')}'` : '');
+/** Linhas de referência que uma migração grava: a volta a uma etiqueta anterior tira essas linhas, então a soma só conta as que já existiam no alvo. */
+const REFERENCE_ROWS = {
+  'public.consent_texts': [{ since: '202701010033', where: 'version < 2' }], // aviso versão 2 (migração 033)
+};
+export const rowFilter = (table, targetStamp) => {
+  const stamp = targetStamp.replace(/\D/g, '');
+  if (table === PRISMA_TABLE) return `WHERE split_part(migration_name, '_', 1) <= '${stamp}'`;
+  const rule = (REFERENCE_ROWS[table] ?? []).find((r) => stamp < r.since);
+  return rule ? `WHERE ${rule.where}` : '';
+};
 
 /** Contagem e soma de hashtextextended das colunas dadas (as da etiqueta alvo), sempre as duas. */
 export async function sumTable(c, table, cols, where = '') {
@@ -241,10 +250,13 @@ export async function main(argv) {
       // 3. somas com as colunas da etiqueta alvo
       const expected = [...targetCols.keys()].filter((t) => currentCols.has(t));
       const checkList = fault.startsWith('skip-table:') ? expected.filter((t) => t !== `public.${fault.slice(11)}`) : expected;
-      const before = await snapshot(c, checkList, targetCols, targetStamp);
-      return { teams, hashBefore, linesBefore, newTables, expected, checkList, before };
+      // Uma coluna que a versão atual apagou (ex.: texto de saúde puro, trocado pela coluna cifrada) não entra na soma:
+      // a semente é gravada na versão atual, então ela não tem dado ali. A soma usa as colunas que existem nas duas versões.
+      const sumCols = new Map([...targetCols].map(([t, cols]) => [t, currentCols.has(t) ? cols.filter((col) => currentCols.get(t).includes(col)) : cols]));
+      const before = await snapshot(c, checkList, sumCols, targetStamp);
+      return { teams, hashBefore, linesBefore, newTables, expected, checkList, before, sumCols };
     });
-    const { teams, hashBefore, linesBefore, newTables, expected, checkList, before } = result;
+    const { teams, hashBefore, linesBefore, newTables, expected, checkList, before, sumCols } = result;
     console.log(`tabelas conferidas: ${expected.length}; tabelas novas que precisam sumir: ${newTables.join(', ') || 'nenhuma'}`);
 
     // 4. down sem confirmação precisa falhar e manter as tabelas; com confirmação, sucesso
@@ -267,7 +279,7 @@ export async function main(argv) {
       const cols = await tableColumns(c);
       const left = newTables.filter((t) => cols.has(t));
       if (left.length) fail(`depois do down ainda existem: ${left.join(', ')}`);
-      return snapshot(c, checkList.filter((t) => cols.has(t)), targetCols, targetStamp);
+      return snapshot(c, checkList.filter((t) => cols.has(t)), sumCols, targetStamp);
     });
     if (!db.app) fail('EVO_APP_PASSWORD ausente: não deu para conferir a RLS');
     else {
@@ -295,7 +307,7 @@ export async function main(argv) {
         if (n !== 0) fail(`${t} voltou com ${n} linhas`);
       }
       console.log(`hash do esquema: ${hashBefore.slice(0, 12)} antes, ${hashAfter.slice(0, 12)} depois do up`);
-      return snapshot(c, checkList, targetCols, targetStamp);
+      return snapshot(c, checkList, sumCols, targetStamp);
     });
 
     // 7. tabela final
