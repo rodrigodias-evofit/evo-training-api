@@ -1806,10 +1806,7 @@ const doc = {
     '/v1/wods/{wodId}/board': {
       get: {
         operationId: 'getWodBoard',
-        summary: 'Quadro de resultados: Rx antes de escalado. Todos veem quem ativou aparecer no quadro; o aluno vê também o próprio, e o treinador também os alunos com vínculo ativo com ele',
-        description:
-          'Linha de quem não ativou aparecer no quadro só sai para o próprio aluno e para o treinador com vínculo ativo com ele. Treinador sem vínculo (inclusive o administrador que também é treinador) não recebe essas linhas: nem nome, nem tempo, nem linha anônima. ' +
-          'As linhas escondidas saem antes de qualquer contagem, e position numera só as linhas que a pessoa vê.',
+        summary: 'Quadro de resultados: Rx antes de escalado. O treinador vê todos com nome; o aluno vê o próprio e quem ativou aparecer no quadro',
         security: bearer,
         'x-roles': ['coach', 'athlete'],
         parameters: [pathWodId],

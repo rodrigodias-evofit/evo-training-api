@@ -85,15 +85,6 @@ export class CohortRepository {
     return new Set(r.map((x) => x.id));
   }
 
-  /** Dos ids recebidos, os que têm vínculo ativo com este treinador (qualquer estado do usuário). Regra do quadro em `BoardService`. */
-  async linkedTo(athleteIds: readonly string[], coachId: string): Promise<Set<string>> {
-    if (athleteIds.length === 0) return new Set();
-    const r = await this.db.client().$queryRaw<{ athlete_id: string }[]>`
-      SELECT l.athlete_id FROM athlete_links l
-      WHERE l.athlete_id = ANY(${[...athleteIds]}::uuid[]) AND l.coach_id = ${coachId}::uuid AND l.ended_at IS NULL`;
-    return new Set(r.map((x) => x.athlete_id));
-  }
-
   async addMembers(cohortId: string, athleteIds: string[]): Promise<void> {
     if (athleteIds.length === 0) return;
     await this.db.client().$executeRaw`

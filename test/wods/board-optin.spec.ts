@@ -91,53 +91,6 @@ describe('opt-in do nome no quadro (critério 7)', () => {
   });
 });
 
-describe('treinador sem vínculo (auditoria final): de quem não ativou o quadro, só vê os alunos com vínculo ativo com ele', () => {
-  const other = () => env.A.ids.otherCoachToken!;
-  it('sem ninguém autorizado, o treinador sem vínculo vê o quadro vazio, sem nome nem tempo dos alunos', async () => {
-    env.optIn.on.clear();
-    const r = await board(other());
-    expect(r.status).toBe(200);
-    expect(entries(r.body)).toEqual([]);
-    for (const p of [a1, a2, a3]) {
-      expect(r.text).not.toContain(p.id);
-      expect(r.text).not.toContain(p.name);
-    }
-  });
-  it('com o aluno 2 autorizado, o treinador sem vínculo vê só o aluno 2, na posição 1', async () => {
-    env.optIn.on.clear();
-    env.optIn.on.add(a2.id);
-    const r = await board(other());
-    expect(entries(r.body).map((e: any) => [e.athleteId, e.athleteName, e.position])).toEqual([[a2.id, a2.name, 1]]);
-    expect(r.text).not.toContain(a1.name);
-    expect(r.text).not.toContain(a3.name);
-    env.optIn.on.clear();
-  });
-  it('administrador que também é treinador, sem vínculo, segue a mesma regra', async () => {
-    env.optIn.on.clear();
-    expect(entries((await board(env.A.ids.adminCoachToken!)).body)).toEqual([]);
-  });
-  it('cada treinador vê os seus alunos sem a opção; quem ativou aparece para os dois', async () => {
-    env.optIn.on.clear();
-    const made = await env.send('POST', '/v1/wods', coach(), wodBody([movement(env.A.ids.exerciseFreeId!)], { title: 'WOD de dois treinadores' }));
-    const id = made.body.id;
-    expect((await env.send('POST', `/v1/wods/${id}/publish`, coach(), {}, { 'idempotency-key': randomUUID() })).status).toBe(200);
-    const mine = await newAthlete(env.admin, env.A, 'Aluno do Outro Treinador', env.A.ids.otherCoachId!);
-    for (const [p, ms] of [[a1, 70000], [mine, 60000]] as const) {
-      await env.admin.query(
-        `INSERT INTO wod_results (tenant_id, wod_id, athlete_id, scale, result_kind, time_ms, performed_at) VALUES ($1, $2, $3, 'rx', 'time', $4, now())`,
-        [env.A.tenantId, id, p.id, ms],
-      );
-    }
-    const ids = async (token: string) => entries((await env.get(`/v1/wods/${id}/board`, token)).body).map((e: any) => e.athleteId);
-    expect(await ids(coach())).toEqual([a1.id]);
-    expect(await ids(other())).toEqual([mine.id]);
-    env.optIn.on.add(mine.id);
-    expect(await ids(coach())).toEqual([mine.id, a1.id]);
-    expect(await ids(other())).toEqual([mine.id]);
-    env.optIn.on.clear();
-  });
-});
-
 describe('dado de treino não depende de autorização (critério 16)', () => {
   it('o aluno sem nenhuma autorização lê o quadro e o WOD publicado pelo contrato de leitura', async () => {
     // Nesta cópia nenhuma autorização foi registrada para nenhum aluno; mesmo assim a leitura funciona.
