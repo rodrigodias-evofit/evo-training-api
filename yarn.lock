@@ -3642,7 +3642,7 @@ __metadata:
     nestjs-pino: "npm:5.3.2"
     nestjs-zod: "npm:5.6.0"
     pg: "npm:8.23.1"
-    pg-boss: "npm:12.42.0"
+    pg-boss: "npm:12.42.1"
     pino: "npm:10.4.0"
     pino-http: "npm:11.0.0"
     prettier: "npm:3.10.3"
@@ -4949,9 +4949,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"pg-boss@npm:12.42.0":
-  version: 12.42.0
-  resolution: "pg-boss@npm:12.42.0"
+"pg-boss@npm:12.42.1":
+  version: 12.42.1
+  resolution: "pg-boss@npm:12.42.1"
   dependencies:
     cron-parser: "npm:^5.10.7"
     pg: "npm:^8.23.1"
@@ -4961,7 +4961,7 @@ __metadata:
     "@opentelemetry/api": ^1.9.0
   bin:
     pg-boss: dist/cli.js
-  checksum: 10c0/7a26fb53caeec44013be0a28c1146c19b959585298558944825d62e614da8cff3a026b4380d061df92b47d3d1e5278e305290a3835733e2fad7a57cbdeb145db
+  checksum: 10c0/db9a29c1186aec3f7bd2fbd105a2705ca399df207910ba42d175883b94ef84c3d54c07b0a8f78cb385ecc3bb510a3a1772920d4b2b70dafbd811927d56c506f4
   languageName: node
   linkType: hard
 
