@@ -101,5 +101,19 @@ describe('docs/incidente.md (porta de saída G-7)', () => {
 });
 
 describe('docs/release-v0.7.0.md (critérios 14 e 15)', () => {
-  it.todo('tem as seções "Não feito" e "Decisões do dono" e "produção e lojas: só com aprovação do dono" (a líder escreve no fechamento)');
+  const doc = read('docs/release-v0.7.0.md');
+  it('tem as seções "Não feito" e "Decisões do dono" e "produção e lojas: só com aprovação do dono"', () => {
+    expect(doc).toMatch(/^## Não feito$/m);
+    expect(doc).toMatch(/^## Decisões do dono$/m);
+    expect(doc.toLowerCase()).toContain('produção e lojas: só com aprovação do dono');
+  });
+  it('"Não feito" cita leitor de tela, aparelho físico, S3, IA real, gordura desligada e revisão jurídica (critério 15)', () => {
+    const naoFeito = doc.split(/^## /m).find((s) => s.startsWith('Não feito'))!;
+    for (const t of ['Leitor de tela', 'Aparelho físico', 'S3', 'Chamada real de IA', 'Estimativa de gordura', 'Revisão jurídica']) expect(naoFeito).toContain(t);
+  });
+  it('tem a saída real dos comandos da varredura final (critério 14)', () => {
+    const saida = doc.split(/^## /m).find((s) => s.startsWith('Saída dos comandos'))!;
+    expect(saida).not.toContain('preenchida no fechamento');
+    for (const t of ['rollback-check: ok', 'scan-secrets', 'npm audit', 'LIMPO']) expect(saida).toContain(t);
+  });
 });
