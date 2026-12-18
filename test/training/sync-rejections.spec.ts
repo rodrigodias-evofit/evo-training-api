@@ -120,10 +120,10 @@ describe('athlete_id vem da sessão, nunca do corpo (critério 5)', () => {
 });
 
 describe('entidade sem tratador (ENTITY_UNSUPPORTED) e lote que continua', () => {
-  it('measurement volta rejected/retry_after_update e a operação seguinte é aplicada', async () => { // `meal` ganhou tratador na HIST-ET-023
+  it('entidade desconhecida volta rejected/retry_after_update e a operação seguinte é aplicada', async () => { // `meal` (023) e `measurement` (025) ganharam tratador
     const id = randomUUID();
     freeLimiter(w);
-    const r = await sync(w, [op('measurement', { x: 1 }), op('session', sessionData(w.A), { id })]);
+    const r = await sync(w, [op('entidade_futura', { x: 1 }), op('session', sessionData(w.A), { id })]);
     expect(r.status).toBe(200);
     expect(code(r.body.results[0])).toEqual(['rejected', 'ENTITY_UNSUPPORTED', 'retry_after_update']);
     expect(r.body.results[1].result).toBe('applied');

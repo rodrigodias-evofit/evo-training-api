@@ -5,7 +5,7 @@ import {
   listMeasurementsQuerySchema, measurementOpDataSchema, measurementSchema, measurementsAthleteParamSchema, measurementsPageSchema,
 } from './measurement.dto.js';
 
-// Rota 92 (HIST-ET-025): contrato do sprint 6. O controlador responde 501 até a etapa 2.
+// Rota 92 (HIST-ET-025): contrato do sprint 6, implementado na etapa 2 (MeasurementService e MeasurementHandler).
 const VF = ['VALIDATION_FAILED'];
 const expected: ExpectedRoute[] = [
   {

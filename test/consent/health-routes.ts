@@ -36,6 +36,9 @@ export const healthRoutes: Record<string /* 'GET /v1/...' */, (w: ConsentWorld) 
   'POST /v1/athletes/me/meals/:mealId/analysis/confirm': (w) => ({
     method: 'POST', path: `/v1/athletes/me/meals/${w.A.ids.mealId}/analysis/confirm`, as: 'athlete', body: { kcal: 465, proteinG: 38, carbsG: 52, fatG: 9 },
   }),
+  // HIST-ET-025: medidas (92), lidas pelo treinador vinculado com (a) e (f). A operação `measurement` da sincronização (rota 64, @NoHealth) é conferida
+  // à parte em consent-revoke.spec.ts, porque quem decide é o tratador.
+  'GET /v1/athletes/:athleteId/measurements': (w) => ({ method: 'GET', path: `/v1/athletes/${w.athleteId}/measurements` }),
   // HIST-ET-026: álbum (93) pelo treinador vinculado, com (c) `album` e (d) `album_coach`; comparação (94) só pelo aluno, com (c). Com tudo concedido,
   // a 94 com ids que não existem responde 404 (a autorização é conferida antes). As rotas 88, 89 e 90 com foto de álbum e a 95 (apagar, @NoHealth)
   // estão em consent-revoke.spec.ts, na seção da HIST-ET-026: a chave deste mapa é a rota, e as três já servem a foto de refeição aqui.
@@ -47,12 +50,9 @@ export const healthRoutes: Record<string /* 'GET /v1/...' */, (w: ConsentWorld) 
 
 /**
  * Rotas de saúde que ainda respondem 501 (o corpo vem com a história dona). O teste exige o 501 e reprova quando a rota deixa de ser 501 sem
- * entrar em `healthRoutes`. Lista curta: as histórias 018, 023, 024 e 025 a esvaziam.
+ * entrar em `healthRoutes`. Vazia desde a HIST-ET-026: as histórias 018, 023, 024, 025 e 026 a esvaziaram.
  */
-export const pendingHealthRoutes: Record<string, (w: ConsentWorld) => RequestSpec> = {
-  // Contrato do sprint 6. HIST-ET-025: medidas (92), lidas pelo treinador vinculado.
-  'GET /v1/athletes/:athleteId/measurements': (w) => ({ method: 'GET', path: `/v1/athletes/${w.athleteId}/measurements` }),
-};
+export const pendingHealthRoutes: Record<string, (w: ConsentWorld) => RequestSpec> = {};
 
 /**
  * Rotas de saúde que são LISTAS (HIST-ET-018, rota 67): sem a autorização em vigor elas não dão 403, elas tiram o aluno da lista e respondem 200 sem erro e sem pista.

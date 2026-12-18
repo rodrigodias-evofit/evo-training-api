@@ -5,34 +5,8 @@ import type { Actor } from '../../../platform/tenancy/index.js';
 import { AccessGate, ConsentService } from '../../access/index.js';
 import { PhotoService, type PhotoMeta } from '../../media/index.js';
 import type { MeasurementDto } from '../api/measurement.dto.js';
-
-interface MeasurementSql {
-  id: string; measured_on: string; weight_kg: string; waist_cm: string | null; hip_cm: string | null; chest_cm: string | null; arm_cm: string | null;
-  thigh_cm: string | null; client_rev: number; created_at: Date;
-}
-const num = (v: string | null): number | null => (v === null ? null : Number(v));
-
-/**
- * A medida de cada dia da comparação (rota 94): a linha mais recente (`received_at DESC`) de `body_measurements` com `measured_on` no dia.
- * A tabela é da HIST-ET-025. Quem chama confere (f) `health_diary` antes; o valor nunca vai para registro.
- */
-@Injectable()
-export class AlbumMeasurements {
-  constructor(private readonly db: Db) {}
-
-  async latestOn(athleteId: string, days: string[]): Promise<Map<string, MeasurementDto>> {
-    const rows = await this.db.client().$queryRaw<MeasurementSql[]>`
-      SELECT DISTINCT ON (m.measured_on) m.id, m.measured_on::text AS measured_on, m.weight_kg::text AS weight_kg, m.waist_cm::text AS waist_cm,
-             m.hip_cm::text AS hip_cm, m.chest_cm::text AS chest_cm, m.arm_cm::text AS arm_cm, m.thigh_cm::text AS thigh_cm, m.client_rev, m.created_at
-      FROM body_measurements m
-      WHERE m.athlete_id = ${athleteId}::uuid AND m.measured_on = ANY(${days}::date[]) AND m.deleted_at IS NULL
-      ORDER BY m.measured_on, m.received_at DESC, m.id DESC`;
-    return new Map(rows.map((r) => [r.measured_on, {
-      id: r.id, measuredOn: r.measured_on, weightKg: Number(r.weight_kg), waistCm: num(r.waist_cm), hipCm: num(r.hip_cm), chestCm: num(r.chest_cm),
-      armCm: num(r.arm_cm), thighCm: num(r.thigh_cm), rev: r.client_rev, createdAt: r.created_at.toISOString(),
-    }]));
-  }
-}
+import { toMeasurementDto } from '../app/measurement.service.js';
+import { MeasurementRepository } from '../infra/measurement.repository.js';
 
 export interface CompareSideDto {
   photoId: string; takenOn: string; angle: string; link: { url: string; expiresAt: string }; measurements: MeasurementDto | null;
@@ -50,7 +24,7 @@ export class CompareService {
     private readonly gate: AccessGate,
     private readonly consents: ConsentService,
     private readonly photos: PhotoService,
-    private readonly measurements: AlbumMeasurements,
+    private readonly measurements: MeasurementRepository,
   ) {}
 
   compare(actor: Actor, aParam: string, bParam: string): Promise<{ a: CompareSideDto; b: CompareSideDto }> {
@@ -66,11 +40,26 @@ export class CompareService {
       const [linkA, linkB] = [await this.photos.issueLink(actor, a), await this.photos.issueLink(actor, b)];
       // L-41: só a decisão vigente conta; sem (f) a medida não aparece, e a comparação continua.
       const withDiary = (await this.consents.missing(actor.userId, ['health_diary'])).length === 0;
-      const byDay = withDiary ? await this.measurements.latestOn(actor.userId, [...new Set([pa.takenOn, pb.takenOn])]) : new Map<string, MeasurementDto>();
+      const byDay = withDiary ? await this.latestOn(actor, [...new Set([pa.takenOn, pb.takenOn])]) : new Map<string, MeasurementDto>();
       const side = (p: PhotoMeta, link: { url: string; expiresAt: string }): CompareSideDto => ({
         photoId: p.id, takenOn: p.takenOn!, angle: p.angle!, link, measurements: byDay.get(p.takenOn!) ?? null,
       });
       return { a: side(pa, linkA), b: side(pb, linkB) };
     });
+  }
+
+  /**
+   * A medida de cada dia da comparação: a linha mais recente do dia, lida pela consulta da rota 92 (`MeasurementRepository.list`, HIST-ET-025)
+   * com `from` e `to` no dia e `limit` 1. A ordem dela (`measured_on`, `received_at` e `id`, tudo decrescente) põe a mais recente primeiro.
+   * Quem chama já conferiu (f) `health_diary`; a concessão `self` do AccessGate não grava registro de acesso. O valor nunca vai para registro.
+   */
+  private async latestOn(actor: Actor, days: string[]): Promise<Map<string, MeasurementDto>> {
+    const grant = await this.gate.forAthlete(actor, 'me', { consent: ['health_diary'] }, 'album.compare');
+    const out = new Map<string, MeasurementDto>();
+    for (const day of days) {
+      const [latest] = await this.measurements.list(grant, { from: day, to: day, after: null, limit: 1 });
+      if (latest) out.set(day, toMeasurementDto(latest));
+    }
+    return out;
   }
 }

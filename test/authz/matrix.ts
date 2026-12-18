@@ -277,6 +277,8 @@ export const routeCases: RouteCase[] = [
   { n: 88, contract: 'POST /v1/athletes/me/photos', method: 'POST', build: () => ({ path: '/v1/athletes/me/photos', body: { purpose: 'meal' } }), expect: only(['athlete'], 400) }, // sem arquivo
   { n: 89, contract: 'GET /v1/photos/{photoId}/link', method: 'GET', build: () => ({ path: `/v1/photos/${GHOST}/link` }), expect: only([...COACHES, 'athlete'], 404) },
   { n: 91, contract: 'DELETE /v1/photos/{photoId}', method: 'DELETE', build: () => ({ path: `/v1/photos/${GHOST}` }), expect: only(['athlete'], 404) },
+  // HIST-ET-025: medidas. O aluno do seed tem (f) e lê as próprias; o treinador vinculado do seed não tem (a) `health`: 403 CONSENT_REQUIRED; sem vínculo, 403.
+  { n: 92, contract: 'GET /v1/athletes/{athleteId}/measurements', method: 'GET', build: (w) => ({ path: `/v1/athletes/${w.athleteId}/measurements` }), expect: only(['athlete'], 200) },
   // HIST-ET-026: álbum. O aluno da matriz não tem (c) `album` e o treinador vinculado não tem (c) nem (d): 403 CONSENT_REQUIRED. Treinador sem vínculo: 404.
   // O caminho com as autorizações está em test/body/album. A rota 96 responde sempre 403 FEATURE_DISABLED ao aluno (e 403 FORBIDDEN aos outros papéis).
   {
@@ -331,7 +333,6 @@ export const pendingS5: Array<{ n: number; contract: string; method: string; pat
 export const pendingS6: Array<{ n: number; contract: string; method: string; path: string; as: Persona; body?: unknown; readonly headers?: Record<string, string> }> = [
   { n: 8, contract: 'PATCH /v1/me', method: 'PATCH', path: '/v1/me', as: 'athlete', body: { name: 'Aluno Exemplo' } },
   { n: 26, contract: 'GET /v1/audit/export.csv', method: 'GET', path: '/v1/audit/export.csv?from=2027-01-01&to=2027-01-31', as: 'admin' },
-  { n: 92, contract: 'GET /v1/athletes/{athleteId}/measurements', method: 'GET', path: '/v1/athletes/me/measurements', as: 'athlete' },
   { n: 97, contract: 'POST /v1/me/exports', method: 'POST', path: '/v1/me/exports', as: 'athlete', get headers() { return idem(); } },
   { n: 98, contract: 'GET /v1/me/exports', method: 'GET', path: '/v1/me/exports', as: 'athlete' },
   { n: 99, contract: 'POST /v1/me/exports/{exportId}/link', method: 'POST', path: `/v1/me/exports/${GHOST}/link`, as: 'athlete', body: { password: 'senha-de-teste' } },

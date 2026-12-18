@@ -9,6 +9,8 @@ export type AccessReason = 'athlete.list' | 'athlete.summary' | 'link.change' | 
   | 'meal.list' | 'meal.summary' | 'photo.link' | 'photo.content'
   // HIST-ET-024: o trabalho `ai.meal` confere (b) e (f) antes e depois da chamada à IA.
   | 'meal.analyze'
+  // HIST-ET-025: medidas corporais (rota 92).
+  | 'measurement.list'
   // HIST-ET-026: lista do álbum (rota 93) e comparação (rota 94).
   | 'album.list' | 'album.compare';
 

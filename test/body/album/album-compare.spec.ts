@@ -2,13 +2,10 @@
 // ângulo; cada lado com link de 300 s e a medida mais recente do dia da foto, ou null sem medida ou sem (f).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildMediaWorld, drainPurge, insertPhoto, openUrl, uploadMeal, type MediaWorld } from '../../media/support.js';
-import { albumPhoto, athlete, compareAlbum, deleteAlbum, ensureMeasurementsTable, errOf, grant, insertMeasurement } from './support.js';
+import { albumPhoto, athlete, compareAlbum, deleteAlbum, errOf, grant, insertMeasurement } from './support.js';
 
 let w: MediaWorld;
-beforeAll(async () => {
-  w = await buildMediaWorld('album_compare');
-  await ensureMeasurementsTable(w);
-}, 120_000);
+beforeAll(async () => { w = await buildMediaWorld('album_compare'); }, 120_000);
 afterAll(async () => { await w?.close(); });
 
 describe('comparação (critério 4)', () => {

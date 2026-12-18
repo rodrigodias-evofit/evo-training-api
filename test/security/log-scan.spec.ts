@@ -240,3 +240,54 @@ describe('HIST-ET-023: refeição e foto fora do registro', () => {
     expect(metas).toEqual([]);
   });
 });
+
+// ---- HIST-ET-025: valor de medida nunca entra em registro nem em `meta` de auditoria (critério 10) ----
+describe('HIST-ET-025: medidas fora do registro', () => {
+  it('gravar, editar, recusar, ler (aluno e treinador) e apagar não deixam 97,3 nem 88,8 em linha de registro nem em meta de auditoria', async () => {
+    const { randomUUID } = await import('node:crypto');
+    const { newToken } = await import('../../src/platform/crypto/token.js');
+    const fresh = async (userId: string): Promise<string> => { // sessões novas: os blocos acima encerram as do seed
+      const { token, hash } = newToken(A.tenantId);
+      await admin.query(`INSERT INTO sessions (tenant_id, user_id, token_hash, client, expires_at) VALUES ($1, $2, $3, 'web', now() + interval '1 day')`, [A.tenantId, userId, hash]);
+      return token;
+    };
+    const athlete = await fresh(A.athleteId);
+    const coach = await fresh(A.coachId);
+    await grantConsent(admin, A.tenantId, A.athleteId, 'health');
+    await grantConsent(admin, A.tenantId, A.athleteId, 'health_diary');
+    const from = lines.length;
+    const id = randomUUID();
+    const data = { measuredOn: '2026-11-08', weightKg: 97.3, waistCm: 88.8, hipCm: null, chestCm: null, armCm: null, thighCm: null };
+    const op = (rev: number, over: Record<string, unknown> = {}) => ({ seq: rev, entity: 'measurement', id, rev, deleted: false, data, ...over });
+    const batch = (ops: unknown[]) => api<any>(app, 'POST', '/v1/sync/batch', { token: athlete, body: { ops } });
+    expect((await batch([op(1)])).body.results[0].result).toBe('applied');
+    expect((await batch([op(1)])).body.results[0].result).toBe('duplicate');
+    expect((await batch([op(2, { data: { ...data, thighCm: 300.1 } })])).body.results[0].code).toBe('VALIDATION'); // recusa com os sentinelas no corpo
+    expect((await batch([op(3, { data: { ...data, measuredOn: '2027-02-30' } })])).body.results[0].code).toBe('VALIDATION');
+    const self = await api<any>(app, 'GET', '/v1/athletes/me/measurements', { token: athlete });
+    expect(self.body.items.some((m: any) => m.weightKg === 97.3 && m.waistCm === 88.8)).toBe(true);
+    expect((await api<any>(app, 'GET', `/v1/athletes/${A.athleteId}/measurements?limit=101`, { token: coach })).status).toBe(400);
+    expect((await api<any>(app, 'GET', `/v1/athletes/${A.athleteId}/measurements`, { token: coach })).status).toBe(200);
+    await grantConsent(admin, A.tenantId, A.athleteId, 'health_diary', 'revoked');
+    expect((await batch([op(4)])).body.results[0].code).toBe('CONSENT_REQUIRED');
+    expect((await api<any>(app, 'GET', `/v1/athletes/${A.athleteId}/measurements`, { token: coach })).status).toBe(403);
+    expect((await batch([op(5, { deleted: true, data: {} })])).body.results[0].result).toBe('applied');
+    const mine = lines.slice(from);
+    expect(mine.length).toBeGreaterThanOrEqual(9);
+    // L-129: tira ids (UUID e hex), horários e durações antes de procurar; o número só conta inteiro (com borda), nas formas 97.3 e 97,3.
+    const noise = (x: string) => x.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '').replace(/\b[0-9a-f]{16,}\b/gi, '')
+      .replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z?/g, '').replace(/"(time|durationMs|pid|ms)":\d+(\.\d+)?/g, '');
+    const hits = (texts: string[]) => {
+      const out: string[] = [];
+      for (const n of ['97.3', '97,3', '88.8', '88,8', '300.1']) {
+        const re = new RegExp(`(^|[^\\d.,])${n.replace(/[.,]/, '[.,]')}($|[^\\d])`);
+        out.push(...texts.map(noise).filter((x) => re.test(x)).map((x) => `${n}: ${x.slice(0, 120)}`));
+      }
+      return out;
+    };
+    expect(hits(mine)).toEqual([]);
+    const metas = (await admin.query('SELECT meta::text AS m FROM audit_log WHERE subject_user_id = $1', [A.athleteId])).rows.map((r) => r.m as string);
+    expect(metas.some((m) => m.includes('measurement.list'))).toBe(true); // a leitura do treinador entrou na auditoria, sem valor
+    expect(hits(metas)).toEqual([]);
+  });
+});
