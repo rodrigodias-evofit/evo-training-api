@@ -53,11 +53,13 @@ export class WeekViews {
 
   /** Só a versão publicada chega aqui. Sem origem, revisão, fase, avisos, marca de mudança, reteste nem nomes internos. */
   async athlete(v: VersionRow) {
+    if (!v.publishedAt) throw new Error('WEEK_VIEW_NOT_PUBLISHED'); // quem chama só passa versão publicada: sem data é erro de programa
+    const publishedAt = v.publishedAt;
     const days = await this.reader.read(v.versionId);
     const infos = await this.lookup.infos(exerciseIdsOf(days));
     return {
       view: 'athlete' as const, versionId: v.versionId, weekId: v.weekId, startDate: v.startDate, versionNo: v.versionNo, intent: v.intent,
-      publishedAt: v.publishedAt!.toISOString(), deliveredAt: iso(v.deliveredAt), changeSummary: v.changeSummary,
+      publishedAt: publishedAt.toISOString(), deliveredAt: iso(v.deliveredAt), changeSummary: v.changeSummary,
       days: days.map((d) => this.day(v, d, (b) => ({
         ...b,
         items: b.items.map((i) => ({

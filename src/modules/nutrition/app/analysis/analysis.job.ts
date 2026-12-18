@@ -64,13 +64,14 @@ export class MealAnalysisJob {
     } catch (e) {
       this.log.error(`AI_MEAL errorCode=WORKER_FAILED stage=${stage} kind=${e instanceof Error ? e.constructor.name : 'unknown'}`); // nunca a mensagem
       if (!plan) return; // a fase 1 desfez a transação: o pedido continua na fila e a varredura o fecha
+      const opened = plan; // constante: a função da transação abaixo enxerga o plano já conferido
       const settle = stage === 'prepare' ? { ok: false as const, failureCode: 'AI_PROVIDER_ERROR' as const }
         : usage ? { ok: false as const, failureCode: 'AI_PROVIDER_ERROR' as const, usage } : null;
       try {
-        if (settle) await this.end(plan, 'failed', 'AI_PROVIDER_ERROR', settle);
+        if (settle) await this.end(opened, 'failed', 'AI_PROVIDER_ERROR', settle);
         else await this.db.transaction(async () => {
-          await this.repo.markEnded(plan!.analysisId, 'failed', 'AI_PROVIDER_ERROR');
-          await this.aiRequests.settleSent(plan!.aiRequestId, 'AI_PROVIDER_ERROR'); // pode ter saído sem custo conhecido: cobra a reserva (L-102)
+          await this.repo.markEnded(opened.analysisId, 'failed', 'AI_PROVIDER_ERROR');
+          await this.aiRequests.settleSent(opened.aiRequestId, 'AI_PROVIDER_ERROR'); // pode ter saído sem custo conhecido: cobra a reserva (L-102)
         });
       } catch {
         this.log.error('AI_MEAL errorCode=END_FAILED');

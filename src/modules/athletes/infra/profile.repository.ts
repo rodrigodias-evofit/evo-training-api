@@ -2,9 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { Db } from '../../../platform/db/index.js';
 import type { Goal, Level } from '../domain/types.js';
 
+/** Linha crua do banco: `goal` e `level` chegam como texto e o serviço confere contra a lista (dbEnumOrNull). */
 export interface ProfileRow {
-  goal: Goal | null;
-  level: Level | null;
+  goal: string | null;
+  level: string | null;
   days_per_week: number | null;
   minutes_per_session: number | null;
   show_on_board: boolean;

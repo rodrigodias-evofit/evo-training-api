@@ -34,7 +34,8 @@ export class PdfRoutes {
       const last = await this.repo.latestOfVersion(versionId);
       if (last && (last.status === 'pending' || last.status === 'rendering')) return { artifactId: last.id, status: last.status };
       const ctx = currentContext();
-      const artifactId = await this.requester.create(this.db.client(), { tenantId: ctx!.tenantId!, versionId, requestId: ctx!.requestId });
+      if (!ctx?.tenantId) throw new Error('PDF_REQUIRES_TENANT'); // a transação já abriu na equipe: sem ela é erro de programa
+      const artifactId = await this.requester.create(this.db.client(), { tenantId: ctx.tenantId, versionId, requestId: ctx.requestId });
       return { artifactId, status: 'pending' as const };
     });
   }

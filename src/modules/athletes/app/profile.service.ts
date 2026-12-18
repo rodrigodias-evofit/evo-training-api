@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { AccessGate, type AccessGrant } from '../../access/index.js';
-import { Db } from '../../../platform/db/index.js';
+import { Db, dbEnumOrNull } from '../../../platform/db/index.js';
 import { AppError } from '../../../platform/errors/index.js';
 import type { Actor } from '../../../platform/tenancy/index.js';
-import { PROFILE_FIELDS, type Goal, type Level, type ProfileDto, type ProfileField } from '../domain/types.js';
+import { GOALS, LEVELS, PROFILE_FIELDS, type ProfileDto, type ProfileField } from '../domain/types.js';
 import { ProfileRepository, type ProfileFields, type ProfileRow } from '../infra/profile.repository.js';
 
 export interface PutProfileInput extends ProfileFields {
@@ -81,8 +81,8 @@ export class ProfileService {
     const missing = missingOf(f);
     return {
       athleteId,
-      goal: f.goal as Goal | null,
-      level: f.level as Level | null,
+      goal: dbEnumOrNull(GOALS, f.goal, 'athlete_profiles.goal'),
+      level: dbEnumOrNull(LEVELS, f.level, 'athlete_profiles.level'),
       daysPerWeek: f.daysPerWeek,
       minutesPerSession: f.minutesPerSession,
       showOnBoard: row?.show_on_board ?? false,
