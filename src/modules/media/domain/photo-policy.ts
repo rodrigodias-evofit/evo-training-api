@@ -3,6 +3,9 @@ import type { Actor } from '../../../platform/tenancy/index.js';
 
 export type PhotoPurpose = 'meal' | 'album';
 
+/** Teto de fotos vivas (`pending` e `active`) por aluno e finalidade. Acima dele, o envio responde 409 `PHOTO_LIMIT_REACHED`. */
+export const PHOTO_CAPS: Readonly<Record<PhotoPurpose, number>> = { album: 200, meal: 2000 };
+
 /**
  * Quem pode guardar e ver foto de uma finalidade. Cada finalidade registra a sua política (refeição: módulo `nutrition`; álbum: HIST-ET-026).
  * O módulo `media` não importa `access`: a autorização fica com quem conhece o tipo de autorização da finalidade.

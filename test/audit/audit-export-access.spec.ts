@@ -4,6 +4,7 @@ import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { AUDIT_EXPORT_LIMITS } from '../../src/modules/audit/app/audit-export.service.js';
 import { AuditExportRepository } from '../../src/modules/audit/infra/audit-export.repository.js';
 import { LOG_STREAM } from '../../src/platform/logging/index.js';
 import { api, baseUrl, createTestApp, uniqueIp } from '../support/app.js';
@@ -23,7 +24,8 @@ beforeAll(async () => {
   td = await createTestDatabase('auditexp');
   admin = await connect(td.adminUrl);
   ({ teamA: A, teamB: B } = await seedFull(td.adminUrl));
-  app = await createTestApp({ appUrl: td.appUrl, opsUrl: td.opsUrl, mailDir: newMailDir(), logLevel: 'info', overrides: [[LOG_STREAM, capture]] });
+  // Este arquivo baixa mais de 10 CSVs com o mesmo administrador: o limite por hora tem teste próprio (audit-export-limits.spec.ts).
+  app = await createTestApp({ appUrl: td.appUrl, opsUrl: td.opsUrl, mailDir: newMailDir(), logLevel: 'info', overrides: [[LOG_STREAM, capture], [AUDIT_EXPORT_LIMITS, { perAdminPerHour: 1000 }]] });
 });
 afterAll(async () => {
   await app?.close();

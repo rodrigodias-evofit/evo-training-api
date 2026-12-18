@@ -20,7 +20,8 @@ export class BoardService {
   /**
    * Treinador: todas as linhas do WOD, com nome, em qualquer estado.
    * Aluno: só o WOD publicado e visível a ele; vê a própria linha e a de quem ativou "aparecer no quadro". As outras linhas
-   * saem antes de qualquer contagem ou nome, e a posição numera só as linhas que ele vê.
+   * saem antes de qualquer contagem ou nome, e a posição numera só as linhas que ele vê. O aluno recebe `athleteId` só na própria
+   * linha (`isMe`); nas dos colegas, `athleteId` é nulo (o id do colega não serve para nada na tela dele e abriria a busca por id).
    */
   get(actor: Actor, wodId: string): Promise<BoardDto> {
     return this.db.transaction(async () => {
@@ -46,7 +47,7 @@ export class BoardService {
           resultKind: g.resultKind,
           entries: g.rows.map((x, i) => ({
             position: i + 1,
-            athleteId: x.r.athlete_id,
+            athleteId: asCoach || x.r.athlete_id === actor.userId ? x.r.athlete_id : null,
             athleteName: x.r.athlete_name,
             isMe: x.r.athlete_id === actor.userId,
             timeMs: x.timeMs,

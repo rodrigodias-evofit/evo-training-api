@@ -70,6 +70,10 @@ export const messages: Record<ErrorCode, string> = {
   STORAGE_UNAVAILABLE: 'Não foi possível guardar o arquivo agora. Tente de novo.',
   COMPARE_INVALID: 'Escolha duas fotos diferentes do mesmo ângulo.',
   EXPORT_TOO_LARGE: 'Seus dados passam do limite de 300 MB. Fale com o contato de privacidade.',
+  PHOTO_LIMIT_REACHED: 'Você chegou ao limite de fotos. Apague uma foto para enviar outra.',
+  AUDIT_EXPORT_BUSY: 'Já existe um CSV da auditoria sendo gerado. Espere terminar.',
+  INVITE_LIMIT_REACHED: 'A equipe chegou ao limite de 50 convites em 24 horas. Tente de novo mais tarde.',
+  INVITE_RESEND_TOO_SOON: 'Espere um minuto antes de reenviar este convite.',
 };
 
 // Textos do rodapé do WOD (HIST-ET-021): divisão por atleta em trio e em dupla.

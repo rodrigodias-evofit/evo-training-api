@@ -32,6 +32,7 @@ const NO_GRANT: Record<string, string> = {
   'src/modules/media/infra/photo.repository.ts#isOwnedActive': 'só PhotoService chama; confere se a foto é do próprio aluno',
   'src/modules/media/infra/photo.repository.ts#isOwnedLive': 'só PhotoService chama; confere se a foto é do próprio aluno',
   'src/modules/media/infra/photo.repository.ts#idsFor': 'só PhotoService chama; revogação e apagamento',
+  'src/modules/media/infra/photo.repository.ts#lockAndCountLive': 'só PhotoService chama; conta as fotos do próprio aluno que envia (teto por finalidade), sem ler conteúdo',
   'src/modules/media/infra/photo.repository.ts#listMeta': 'só PhotoService chama; quem chama o serviço já passou pelo gate',
   'src/modules/media/app/photo.service.ts#readForOwnExport': 'exportação do próprio titular (confere a exportação em andamento)',
   'src/modules/media/app/photo.service.ts#isOwnedActiveMealPhoto': 'o aluno usa a própria foto na refeição',

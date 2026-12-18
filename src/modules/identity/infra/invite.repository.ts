@@ -46,6 +46,31 @@ export class InviteRepository {
     return r.length > 0;
   }
 
+  /**
+   * Teto diário da equipe (rotas 19 e 21): trava a cota da equipe até o fim da transação e conta os convites criados nas últimas 24 horas
+   * (criação e reenvio criam linha). `retryAfterSec`: quando o mais antigo deles sai da janela.
+   */
+  async lockAndCountLastDay(): Promise<{ n: number; retryAfterSec: number }> {
+    await this.db.client().$executeRaw`SELECT pg_advisory_xact_lock(hashtext('evo.invites.quota'), hashtext(app_tenant_id()::text))`;
+    const r = await this.db.client().$queryRaw<Array<{ n: number; retry: number | null }>>`
+      SELECT count(*)::int AS n, ceil(extract(epoch FROM (min(created_at) + interval '1 day' - now())))::int AS retry
+        FROM invites WHERE tenant_id = app_tenant_id() AND created_at > now() - interval '1 day'`;
+    return { n: r[0]?.n ?? 0, retryAfterSec: Math.max(1, r[0]?.retry ?? 1) };
+  }
+
+  /**
+   * Segundos que faltam para poder reenviar o convite deste e-mail: conta a partir do último reenvio (`invite.create` com `resend: true`
+   * na auditoria da equipe). A criação não conta: o primeiro reenvio, por exemplo depois de MAIL_FAILED, sai na hora. `0`: pode reenviar.
+   */
+  async resendWaitSec(email: string, cooldownSec: number): Promise<number> {
+    const r = await this.db.client().$queryRaw<Array<{ wait: number | null }>>`
+      SELECT ceil(extract(epoch FROM (max(a.occurred_at) + make_interval(secs => ${cooldownSec}::int) - now())))::int AS wait
+        FROM audit_log a JOIN invites i ON i.id = a.object_id AND i.tenant_id = a.tenant_id
+       WHERE a.tenant_id = app_tenant_id() AND a.action = 'invite.create' AND a.meta->>'resend' = 'true'
+         AND a.occurred_at > now() - make_interval(secs => ${cooldownSec}::int) AND i.email = ${email}`;
+    return Math.max(0, r[0]?.wait ?? 0);
+  }
+
   async insert(i: { email: string; roles: InviteRoles; coachId: string | null; tokenHash: Buffer; createdBy: string | null }): Promise<InviteRow> {
     const r = await this.db.client().$queryRaw<InviteRow[]>`
       INSERT INTO invites (tenant_id, email, is_admin, is_coach, is_athlete, coach_id, token_hash, expires_at, created_by)

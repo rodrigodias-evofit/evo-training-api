@@ -112,7 +112,7 @@ export const wodBoardSchema = z.object({
     resultKind: z.enum(['time', 'rounds_reps', 'load']),
     entries: z.array(z.object({
       position: z.number().int().min(1),
-      athleteId: z.uuid(),
+      athleteId: z.uuid().nullable(),
       athleteName: z.string().nullable(),
       isMe: z.boolean(),
       timeMs: z.number().int().nullable(),

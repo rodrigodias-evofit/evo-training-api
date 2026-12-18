@@ -25,11 +25,12 @@ it('o quadro obedece à opção que o próprio aluno grava, na chamada seguinte'
       [env.A.tenantId, wodId, p.id, ms],
     );
   }
-  const seen = async () => ((await env.get(`/v1/wods/${wodId}/board`, a1.token)).body.groups[0].entries as { athleteId: string }[]).map((e) => e.athleteId);
+  // O aluno não recebe o id do colega (auditoria final): a linha do colega aparece pelo nome, com athleteId nulo.
+  const seen = async () => ((await env.get(`/v1/wods/${wodId}/board`, a1.token)).body.groups[0].entries as { athleteId: string | null; athleteName: string | null }[]).map((e) => e.athleteId ?? e.athleteName);
   const show = async (on: boolean) => expect((await env.send('PUT', '/v1/athletes/me/preferences', a2.token, { showOnBoard: on })).status).toBe(204);
   expect(await seen()).toEqual([a1.id]); // sem ficha: a opção nasce desligada
   await show(true);
-  expect(await seen()).toEqual([a2.id, a1.id]);
+  expect(await seen()).toEqual([a2.name, a1.id]);
   await show(false);
   expect(await seen()).toEqual([a1.id]);
 });

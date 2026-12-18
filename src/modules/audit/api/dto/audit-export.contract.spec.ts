@@ -6,7 +6,7 @@ import { auditExportQuerySchema } from './audit-export.dto.js';
 // Rota 26 (HIST-ET-028): contrato do sprint 6. O controlador está implementado; este teste confere o contrato com o DTO.
 const VF = ['VALIDATION_FAILED'];
 const expected: ExpectedRoute[] = [
-  { n: 26, key: 'get /v1/audit/export.csv', roles: ['admin'], success: 200, details: [], idempotency: 'none', errors: { 400: VF, 401: AUTH, 403: ['FORBIDDEN'], 422: VF } },
+  { n: 26, key: 'get /v1/audit/export.csv', roles: ['admin'], success: 200, details: [], idempotency: 'none', errors: { 400: VF, 401: AUTH, 403: ['FORBIDDEN'], 409: ['AUDIT_EXPORT_BUSY'], 422: VF, 429: ['RATE_LIMITED'] } },
 ];
 describeRoutes(expected);
 

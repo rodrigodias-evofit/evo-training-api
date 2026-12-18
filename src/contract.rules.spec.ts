@@ -171,6 +171,8 @@ describe('coerência com o que já existe', () => {
       'get /v1/athletes/{athleteId}/measurements 403',
       'get /v1/athletes/{athleteId}/album 403',
       'get /v1/athletes/me/album/compare 403',
+      // Auditoria final: teto de fotos (rota 88) com a finalidade e o teto em details.
+      'post /v1/athletes/me/photos 409',
     ].sort());
   });
 });

@@ -102,7 +102,8 @@ export interface ConversionSuggestionDto {
 
 export interface BoardEntryDto {
   position: number;
-  athleteId: string;
+  /** Nulo na linha de um colega quando quem pede é aluno. O treinador recebe todos. */
+  athleteId: string | null;
   athleteName: string | null;
   isMe: boolean;
   timeMs: number | null;

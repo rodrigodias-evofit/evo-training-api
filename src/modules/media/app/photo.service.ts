@@ -8,7 +8,7 @@ import { BossService } from '../../../platform/queue/index.js';
 import { OBJECT_STORE, StorageNotFound, type ObjectStore } from '../../../platform/storage/index.js';
 import { currentContext, type Actor } from '../../../platform/tenancy/index.js';
 import { PhotoDeletingHooks } from '../domain/photo-deleting-hook.js';
-import { PhotoPolicyRegistry, type PhotoPolicy, type PhotoPurpose } from '../domain/photo-policy.js';
+import { PHOTO_CAPS, PhotoPolicyRegistry, type PhotoPolicy, type PhotoPurpose } from '../domain/photo-policy.js';
 import { PhotoRepository, type PhotoRow, type PhotoStatus } from '../infra/photo.repository.js';
 import { processImage } from './photo-pipeline.js';
 import { PhotoLinkService } from './photo-link.service.js';
@@ -67,15 +67,19 @@ export class PhotoService {
   ) {}
 
   /**
-   * Rota 88 (D-5, L-47). (0) sem transação e sem rede: reprocessa e cifra; (1) transação curta: política e linha `pending`;
+   * Rota 88 (D-5, L-47). (0) sem transação e sem rede: reprocessa e cifra; (1) transação curta: política, teto por aluno e finalidade
+   * (`PHOTO_CAPS`, 409 `PHOTO_LIMIT_REACHED`) e linha `pending`;
    * (2) sem transação: grava o texto cifrado; (3) transação curta: repete a política e ativa. Recusa na fase 3, ou linha que sumiu:
    * a foto vai para `deleting` e some do armazenamento pela fila. Falha do armazenamento: `deleting` e 503.
    */
   async store(actor: Actor, input: StorePhotoInput): Promise<PhotoDto> {
     const policy = this.policyFor(input.purpose);
     const meta = { angle: input.angle, takenOn: input.takenOn };
-    // Sem a autorização, a foto nem é processada.
-    await this.db.transaction(() => policy.assertCanStore(actor, meta));
+    // Sem a autorização, ou com o teto cheio, a foto nem é processada. A fase 1 confere o teto de novo, com a trava.
+    await this.db.transaction(async () => {
+      await policy.assertCanStore(actor, meta);
+      await this.assertUnderLimit(actor, input.purpose);
+    });
     if (!input.file || input.file.length === 0) throw new AppError('VALIDATION_FAILED', 400, [{ path: 'file', code: 'required' }]);
 
     const { jpeg, width, height } = await processImage(input.file);
@@ -85,6 +89,7 @@ export class PhotoService {
 
     const { tenantId, createdAt } = await this.db.transaction(async () => {
       await policy.assertCanStore(actor, meta);
+      await this.assertUnderLimit(actor, input.purpose);
       const tenant = this.tenantOf();
       const at = await this.repo.insertPending({
         id, athleteId: actor.userId, purpose: input.purpose, angle: input.angle ?? null, takenOn: input.takenOn ?? null, storageKey: photoKey(tenant, id),
@@ -116,6 +121,12 @@ export class PhotoService {
     if (outcome === 'gone') throw new NotFoundError();
     if (outcome !== 'ok') throw outcome;
     return { id, purpose: input.purpose, angle: input.angle ?? null, takenOn: input.takenOn ?? null, width, height, bytes: jpeg.length, createdAt: createdAt.toISOString() };
+  }
+
+  /** Teto do próprio aluno por finalidade (`PHOTO_CAPS`), na transação aberta. A trava vale até o fim dela: o `insertPending` seguinte entra na conta. */
+  private async assertUnderLimit(actor: Actor, purpose: PhotoPurpose): Promise<void> {
+    const limit = PHOTO_CAPS[purpose];
+    if ((await this.repo.lockAndCountLive(actor.userId, purpose)) >= limit) throw new AppError('PHOTO_LIMIT_REACHED', 409, [{ purpose, limit }]);
   }
 
   /** Rota 89. A política da finalidade decide; depois monta o link de 300 s preso ao usuário. */

@@ -7,3 +7,4 @@ export { SideTransaction } from './side-transaction.js';
 export { holdActiveUser } from './user-lock.js';
 export { dbErrorText, isUniqueViolation, raisedText } from './pg-error.js';
 export { dbEnum, dbEnumOrNull, dbEnumList, UnknownDbValueError } from './db-enum.js';
+export { SessionLocks, type HeldLock } from './session-lock.js';

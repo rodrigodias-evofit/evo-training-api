@@ -69,6 +69,17 @@ export class PhotoRepository {
     return r[0]!.created_at;
   }
 
+  /**
+   * Teto de fotos por aluno e finalidade: trava o par (aluno, finalidade) até o fim da transação e conta as fotos vivas
+   * (`pending` e `active`). Foto `deleting` não conta: apagar libera a vaga. Dois envios simultâneos não passam juntos do teto.
+   */
+  async lockAndCountLive(athleteId: string, purpose: PhotoPurpose): Promise<number> {
+    await this.db.client().$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${athleteId}::uuid::text || ':photo:' || ${purpose}::text, 31))`;
+    const r = await this.db.client().$queryRaw<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM photos WHERE athlete_id = ${athleteId}::uuid AND purpose = ${purpose} AND status IN ('pending', 'active')`;
+    return r[0]?.n ?? 0;
+  }
+
   /** L-68: com o aluno fora de `active` (apagamento da conta começou), a foto nunca vira `active`. `false`: nenhuma linha mudou. */
   async activate(id: string): Promise<boolean> {
     const n = await this.db.client().$executeRaw`

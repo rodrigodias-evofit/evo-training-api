@@ -36,6 +36,19 @@ export class AuditExportRepository {
   }
 
   /**
+   * Quantos `audit.export` o usuário gravou na equipe na última hora, e em quantos segundos o mais antigo deles sai da janela.
+   * Conta pela própria auditoria (vale com reinício e com várias instâncias).
+   */
+  async exportsInLastHour(userId: string): Promise<{ n: number; retryAfterSec: number }> {
+    const r = await this.db.client().$queryRaw<Array<{ n: number; retry: number | null }>>`
+      SELECT count(*)::int AS n, ceil(extract(epoch FROM (min(a.occurred_at) + interval '1 hour' - now())))::int AS retry
+        FROM audit_log a
+       WHERE a.tenant_id = app_tenant_id() AND a.actor_user_id = ${userId}::uuid AND a.action = 'audit.export'
+         AND a.occurred_at > now() - interval '1 hour'`;
+    return { n: r[0]?.n ?? 0, retryAfterSec: Math.max(1, r[0]?.retry ?? 1) };
+  }
+
+  /**
    * Um lote de até 1000 linhas, em ordem de (occurred_at, id), depois da posição `after`.
    * Filtro de equipe explícito além da RLS; linha sem equipe nunca sai. `meta` não é lido.
    */
