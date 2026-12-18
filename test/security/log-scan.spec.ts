@@ -227,7 +227,15 @@ describe('HIST-ET-023: refeição e foto fora do registro', () => {
     expect((await api<any>(app, 'DELETE', `/v1/photos/${photoId}`, { token: athlete })).status).toBe(404); // já foi com a refeição
     const mine = lines.slice(from);
     expect(mine.length).toBeGreaterThan(5);
-    for (const s of [S_MEAL, photoId, '777', '33.3']) expect(mine.filter((x) => x.includes(s)), s).toEqual([]);
+    for (const s of [S_MEAL, photoId]) expect(mine.filter((x) => x.includes(s)), s).toEqual([]);
+    // Valores numéricos: antes de procurar, tira ids (UUID e hex), horários e durações, que trazem dígitos por acaso
+    // (um id de pedido com "777" já reprovou este teste no GitHub). O número só conta com borda: 777 inteiro, não parte de outro.
+    const noise = (x: string) => x.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '').replace(/\b[0-9a-f]{16,}\b/gi, '')
+      .replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z?/g, '').replace(/"(time|durationMs|pid|ms)":\d+(\.\d+)?/g, '');
+    for (const n of ['777', '33.3']) {
+      const re = new RegExp(`(^|[^\\d.])${n.replace('.', '\\.')}($|[^\\d])`);
+      expect(mine.map(noise).filter((x) => re.test(x)), n).toEqual([]);
+    }
     const metas = (await admin.query(`SELECT meta::text AS m FROM audit_log WHERE meta::text LIKE $1 OR meta::text LIKE $2`, [`%${S_MEAL}%`, `%${photoId}%`])).rows;
     expect(metas).toEqual([]);
   });
