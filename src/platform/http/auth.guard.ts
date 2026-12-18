@@ -5,6 +5,7 @@ import { parseToken } from '../crypto/token.js';
 import { AppError } from '../errors/app-error.js';
 import { als, currentContext, type Actor, type RequestContext } from '../tenancy/context.js';
 import { PUBLIC_KEY, ROLES_KEY, type Role } from './decorators.js';
+import { DeniedWindow } from './denied-window.js';
 import { bearerOf, SessionLookup } from './session-lookup.js';
 
 /** Porta para gravar `authz.denied`. O módulo de identidade liga ao AuditService (platform não importa módulo: BR-4). */
@@ -17,6 +18,12 @@ type EvoRequest = Request & { evoCtx?: RequestContext };
 
 @Injectable()
 export class AuthGuard implements CanActivate {
+  /**
+   * Recusas repetidas (mesma equipe, ator, método, rota e regra) gravam uma linha de `authz.denied` por janela de 60 s.
+   * A memória é por instância: com várias instâncias, cada uma grava a sua linha por janela; um reinício zera a memória.
+   */
+  private readonly deniedWindow = new DeniedWindow();
+
   constructor(
     private readonly reflector: Reflector,
     private readonly sessions: SessionLookup,
@@ -55,7 +62,16 @@ export class AuthGuard implements CanActivate {
     const needed = this.reflector.getAllAndOverride<Role[] | undefined>(ROLES_KEY, targets);
     if (needed?.length && !needed.some((r) => actor.roles[r])) {
       const route = `${req.baseUrl ?? ''}${req.route?.path ?? ''}`.slice(0, 120);
-      await als.run(evoCtx, () => this.denied.recordDenied({ rule: 'roles', method: req.method, route }));
+      const rule = 'roles';
+      const key = [parsed.tenantId, actor.userId, req.method, route, rule].join('|');
+      if (this.deniedWindow.take(key)) {
+        try {
+          await als.run(evoCtx, () => this.denied.recordDenied({ rule, method: req.method, route }));
+        } catch (e) {
+          this.deniedWindow.release(key); // gravação falhou: a próxima recusa tenta de novo
+          throw e;
+        }
+      }
       throw new AppError('FORBIDDEN', 403);
     }
     return true;

@@ -18,6 +18,24 @@ Com `NODE_ENV=production`, a API confere as variáveis na partida (`src/platform
 
 Valores proibidos em produção: `COOKIE_SECURE=false`, `AI_PROVIDER=fake`, `STORAGE_DRIVER=disk`, `PDF_DRIVER=fake` e `MAIL_DRIVER=file`.
 
+## Destinos externos em produção
+
+A API envia chave, senha ou corpo assinado para estes endereços. Em produção, ela confere o destino na partida.
+
+| Variável | Regra em produção |
+|---|---|
+| `AI_BASE_URL` | Precisa ser `https` com o host `openrouter.ai`, sem usuário nem senha no endereço. A chave da IA vai no cabeçalho de todo pedido para esse destino. O padrão `https://openrouter.ai/api/v1` já cumpre a regra. |
+| `S3_ENDPOINT` | Opcional. Quando definida, precisa ser `https`. Sem ela, a API usa o endereço padrão do S3 da região. |
+| `PDF_BASE_URL` | Precisa ser `https`. A API aceita `http` só em dois casos: nome de serviço interno sem ponto (por exemplo `http://pdf:4312`, na rede interna dos contêineres) ou o próprio computador (`localhost`, `127.0.0.1`, `[::1]`). Endereço `http` com ponto no nome ou IP de outra máquina derruba a partida. |
+
+| `DATABASE_URL`, `OPS_DATABASE_URL` | Precisam de `sslmode=require`, `sslmode=verify-ca` ou `sslmode=verify-full`. A API aceita a URL sem TLS só quando o host é interno: nome de serviço sem ponto (por exemplo `db`) ou o próprio computador (`localhost`, `127.0.0.1`, `[::1]`). `OPS_DATABASE_URL` só é conferida quando definida. O comando `migrator` copia `MIGRATION_DATABASE_URL` em `DATABASE_URL`, então a mesma regra vale para ela. |
+
+Fora de produção, nenhuma destas regras vale: os testes usam o servidor falso local e o banco local sem TLS.
+
+## Reserva de custo da IA
+
+`AI_EST_WEEK_MICRO` e `AI_EST_MEAL_MICRO` são a reserva por pedido, em milionésimos de dólar. O mínimo é 1. Com 0, a API não sobe.
+
 ## Rotação da chave mestra (opcionais)
 
 | Variável | Regra |

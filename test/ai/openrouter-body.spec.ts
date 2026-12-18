@@ -44,7 +44,7 @@ describe('corpo da chamada', () => {
     expect(srv.seen).toHaveLength(2);
     for (const s of srv.seen) {
       const body = JSON.parse(s.body);
-      expect(body.provider).toEqual({ data_collection: 'deny', zdr: true, require_parameters: true });
+      expect(body.provider).toEqual({ data_collection: 'deny', zdr: true, require_parameters: true, allow_fallbacks: false });
       expect(body.provider.zdr).toBe(true);
       expect(body.provider.data_collection).toBe('deny');
       expect(body.response_format.type).toBe('json_schema');
@@ -70,7 +70,7 @@ describe('corpo da chamada', () => {
     const fake = new FakeAiGateway();
     await fake.generateWeek(request, ctx());
     const body = JSON.parse(fake.sentBodies[0]!);
-    expect(body.provider).toEqual({ data_collection: 'deny', zdr: true, require_parameters: true });
+    expect(body.provider).toEqual({ data_collection: 'deny', zdr: true, require_parameters: true, allow_fallbacks: false });
     expect(body.response_format.json_schema.strict).toBe(true);
     expect(body.usage.include).toBe(true);
   });

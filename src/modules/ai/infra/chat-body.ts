@@ -23,8 +23,11 @@ Regras:
 - intervals: "everyMin" de 1 a 15 e "times" de 2 a 20.
 - for_time, ladder_21_15_9, chipper, tabata e format null: todos null.`;
 
-/** Opções de privacidade do fornecedor: sem retenção e sem treino, em TODO pedido. `provider` nunca sai do corpo. */
-export const PROVIDER_PRIVACY = { data_collection: 'deny', zdr: true, require_parameters: true } as const;
+/**
+ * Opções de privacidade do fornecedor: sem retenção e sem treino, em TODO pedido. `provider` nunca sai do corpo.
+ * `allow_fallbacks: false`: o roteador não passa o pedido para um fornecedor reserva; se o fornecedor escolhido falhar, o pedido falha.
+ */
+export const PROVIDER_PRIVACY = { data_collection: 'deny', zdr: true, require_parameters: true, allow_fallbacks: false } as const;
 
 export function buildChatBody(model: string, user: unknown, schema: object, maxTokens = 6000) {
   return {
