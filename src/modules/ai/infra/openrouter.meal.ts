@@ -29,7 +29,8 @@ export function buildMealBody(model: string, imageJpegBase64: string, schema: ob
         role: 'user',
         content: [
           { type: 'text', text: MEAL_USER_TEXT },
-          { type: 'input_image', image_url: `data:image/jpeg;base64,${imageJpegBase64}` },
+          // Formato de imagem do endpoint de chat (`/chat/completions`): `image_url` é um objeto com `url`.
+          { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${imageJpegBase64}` } },
         ],
       },
     ],
@@ -53,7 +54,7 @@ const USER_MARK = '<texto-fixo-usuario>';
  */
 export function mealGuardView(body: unknown): string {
   return JSON.stringify(body, function (this: unknown, key: string, value: unknown) {
-    if (key === 'image_url' && typeof value === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/]*={0,2}$/.test(value)) return IMAGE_MARK;
+    if (key === 'url' && typeof value === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/]*={0,2}$/.test(value)) return IMAGE_MARK;
     if (key === 'content' && value === MEAL_SYSTEM_PROMPT) return SYSTEM_MARK;
     if (key === 'text' && value === MEAL_USER_TEXT) return USER_MARK;
     return value;

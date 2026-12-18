@@ -66,9 +66,9 @@ describe('critério 8: corpo entregue ao gateway real', () => {
     expect(body).toEqual(JSON.parse(JSON.stringify(buildMealBody(MODEL, jpeg.toString('base64'), mealStrictSchema()))));
     expect(body.provider).toEqual({ data_collection: 'deny', zdr: true, require_parameters: true });
     expect(body.response_format.json_schema.strict).toBe(true);
-    const images = (body.messages as any[]).flatMap((m) => (Array.isArray(m.content) ? m.content : [])).filter((p: any) => p.type === 'input_image');
+    const images = (body.messages as any[]).flatMap((m) => (Array.isArray(m.content) ? m.content : [])).filter((p: any) => p.type === 'image_url');
     expect(images).toHaveLength(1);
-    const b64 = String(images[0].image_url).replace(/^data:image\/jpeg;base64,/, '');
+    const b64 = String(images[0].image_url.url).replace(/^data:image\/jpeg;base64,/, '');
     const bytes = Buffer.from(b64, 'base64');
     expect(bytes.subarray(0, 2).toString('hex')).toBe('ffd8');
     const segs = jpegSegments(bytes);
@@ -143,7 +143,7 @@ describe('critério 8: ponta a ponta pelo trabalho (FakeAiGateway)', () => {
     for (const f of [s.name, s.email, '1990-05-17', DESCRIPTION, s.id, mealId, photoId, r.body.analysisId, r.body.aiRequestId, w.A.tenantId]) {
       expect(text.toLowerCase(), f).not.toContain(f.toLowerCase());
     }
-    const b64 = JSON.parse(text).messages[1].content[1].image_url.replace(/^data:image\/jpeg;base64,/, '');
+    const b64 = JSON.parse(text).messages[1].content[1].image_url.url.replace(/^data:image\/jpeg;base64,/, '');
     const segs = jpegSegments(Buffer.from(b64, 'base64'));
     expect(segs).not.toContain(0xe1);
     expect(segs).not.toContain(0xed);
