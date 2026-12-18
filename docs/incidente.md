@@ -8,9 +8,24 @@ Qualquer evento que exponha, perca, altere ou permita acesso indevido a dados pe
 
 ## 2. Primeiros passos (as primeiras horas)
 1. Quem percebe avisa a pessoa de plantão (contato no final) e anota hora, o que viu e como viu.
-2. Conter: revogar as sessões da conta envolvida (o administrador marca o usuário como desativado na tela da equipe, rota 18, e isso revoga todas as sessões dele na requisição seguinte), desligar a chave do recurso envolvido (`npm run cli -- flag:set <chave> off`), trocar a chave exposta (segredos de ambiente), isolar o servidor se preciso.
+2. Conter: revogar as sessões da conta envolvida (o administrador marca o usuário como desativado na tela da equipe, rota 18, e isso revoga todas as sessões dele na requisição seguinte), desligar a chave do recurso envolvido (`npm run cli -- flag:set --key real_photo_ai --off` para a análise de refeição; as chaves válidas são `real_photo_ai` e `body_fat_estimate`; o comando usa o papel de banco `evo_ops`) e, para cortar a IA de uma equipe só, `npm run cli -- team:set-ai-limit` com limite zero, trocar a chave exposta (segredos de ambiente), isolar o servidor se preciso.
 3. Preservar: copie os registros e a trilha de auditoria do período; não apague nada. Anote quem teve acesso.
 4. Avaliar: quais dados, de quantas pessoas, de que tipo (dado de saúde e foto são sensíveis), se há risco ou dano relevante.
+
+### Troca de segredos (ordem sugerida)
+
+Troque a partir de uma máquina limpa. Se a máquina de desenvolvimento ou o executor do CI puder estar comprometido, preserve-o antes (não apague nada) e só depois revogue tokens.
+
+| Ordem | Segredo | Como trocar | Efeito da troca |
+|---|---|---|---|
+| 1 | Senhas de banco (`app`, `evo_ops`, `evo_migrator`) | Trocar no banco e nas variáveis, reiniciar API e trabalhador | Conexões antigas caem |
+| 2 | `OPENROUTER_API_KEY` | Revogar no provedor de IA e criar outra | Análises em curso falham e devolvem a reserva |
+| 3 | `S3_ACCESS_KEY_ID` e `S3_SECRET_ACCESS_KEY` | Revogar no provedor de armazenamento e criar outra | Nenhum arquivo muda |
+| 4 | `WEB_SHARED_SECRET` | Trocar na web e na API ao mesmo tempo | Pedidos da web falham até as duas subirem |
+| 5 | `PDF_SHARED_SECRET` | Trocar na API e no serviço de PDF ao mesmo tempo | PDFs em geração falham e são refeitos |
+| 6 | `PHOTO_LINK_SECRET` | Trocar e reiniciar a API | Links de foto (300 s) e de exportação em curso deixam de abrir |
+| 7 | `PHOTO_MASTER_KEY` | Nova versão em `PHOTO_MASTER_KEY_VERSION`, a antiga em `PHOTO_MASTER_KEYS_OLD`, depois `npm run cli -- keys:rewrap` (passo a passo em `docs/producao-variaveis.md`) | Fotos e exportações continuam abrindo |
+| 8 | Sessões | O administrador desativa cada conta envolvida (rota 18) | A pessoa entra de novo depois de reativada |
 
 ## 3. Avaliação de risco
 Pergunte: o dado estava cifrado (foto e exportação estão)? Quem recebeu pode usá-lo? Há dado de saúde ou foto? A pessoa pode sofrer discriminação, constrangimento ou prejuízo? Se houver risco ou dano relevante aos titulares, a comunicação é obrigatória.
@@ -43,4 +58,4 @@ Revisão em até 10 dias úteis. Atualize o pré-mortem e os testes que deveriam
 
 ## 8. Contatos
 Plantão técnico: {PRIVACY_CONTACT_NAME}, {PRIVACY_CONTACT_EMAIL}.
-Encarregado pelo tratamento de dados: preencher pelo dono antes de usar em produção.
+Encarregado pelo tratamento de dados: preencher pelo dono antes de usar em produção. Sem estes contatos preenchidos, este procedimento não pode ser executado.
