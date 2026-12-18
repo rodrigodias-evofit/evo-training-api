@@ -66,7 +66,7 @@ const lookupCode = { type: 'string', pattern: '^[a-z_]{2,30}$' };
 // O nome do exercício vai à IA como dado: letras (com acento), números, espaço comum e . , ; : ! ? ( ) ' / -. Sem quebra de linha nem caractere de controle.
 const exerciseName = {
   type: 'string', minLength: 1, maxLength: 80,
-  pattern: "^[A-Za-z\\u00c0-\\u00d6\\u00d8-\\u00f6\\u00f8-\\u00ff\\u0300-\\u036f0-9 .,;:!?()'/-]+$",
+  pattern: "^[\\p{L}\\p{M}\\p{N} .,;:!?()'/-]+$",
   description: "Letras (com acento), números, espaço e a pontuação . , ; : ! ? ( ) ' / -. Sem quebra de linha nem caractere de controle.",
 };
 const uniqueArray = (items, extra = {}) => ({ type: 'array', items, uniqueItems: true, ...extra });
