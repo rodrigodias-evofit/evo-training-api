@@ -9598,6 +9598,1649 @@
           }
         }
       }
+    },
+    "/v1/wods/{wodId}/pdf": {
+      "post": {
+        "operationId": "requestWodPdf",
+        "summary": "Pedir o PDF de um WOD publicado (também para gerar de novo)",
+        "description": "Só de WOD published da equipe. Cria o artefato em pending e enfileira o trabalho pdf.render na mesma transação; responde 202. A tela consulta a rota 81 com meta=1 a cada 3 segundos enquanto o estado for pending ou rendering. Se o último artefato do WOD já está em pending ou rendering, a rota devolve esse mesmo artefato e não cria outro (status diz qual dos dois). Nos outros casos (ready, qa_failed, failed ou sem artefato) cria um artefato novo, e o último por created_at passa a valer. A mesma Idempotency-Key não cria outro artefato. O PDF do WOD tem 1 página. Ele não leva as observações do WOD (notes), nome de aluno, resultado nem dado de saúde.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "coach"
+        ],
+        "parameters": [
+          {
+            "name": "wodId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "UUID novo por ação. Repetir a chave com o mesmo corpo devolve a resposta guardada por 24 horas.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "pedido aceito; o trabalho de geração está na fila ou já estava",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestWodPdfResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (wodId que não é uuid ou corpo com campo)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (o papel do usuário não pode usar esta rota)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (WOD inexistente ou de outra equipe)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONFLICT (o WOD não está publicado) ou IDEMPOTENCY_IN_PROGRESS (a mesma chave ainda está em execução)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED (cabeçalho Idempotency-Key ausente ou fora do formato uuid) ou IDEMPOTENCY_KEY_REUSED (a chave já foi usada com outro corpo)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até poder tentar de novo.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "getWodPdf",
+        "summary": "Baixar o PDF do WOD, ou consultar o estado dele com meta=1",
+        "description": "Vale o último artefato do WOD (por created_at). Sem meta: devolve o arquivo (application/pdf) só com o artefato em ready, com Content-Disposition attachment e o nome do artefato, Cache-Control private, no-store e ETag igual ao SHA-256 dos bytes, entre aspas. Sem arquivo para entregar, a rota responde 409: PDF_NOT_READY quando não há artefato, ele está em pending, rendering ou failed, ou o objeto sumiu do armazenamento (para o aluno também em qa_failed); PDF_QA_FAILED só para o treinador, com os problemas e as sugestões em details. Com meta=1: responde sempre 200 com o estado em JSON, também sem artefato (status none, artifactId nulo), para a tela decidir o que mostrar sem tratar erro. Para o aluno, qa_failed aparece como failed, problems é sempre lista vazia e failureCode é sempre nulo. O treinador acessa qualquer WOD published da equipe. O aluno acessa só WOD published visível a ele (da equipe inteira ou de uma turma dele). Rascunho, WOD arquivado, de outra turma ou de outra equipe: 404.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "athlete",
+          "coach"
+        ],
+        "parameters": [
+          {
+            "name": "wodId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "meta",
+            "in": "query",
+            "required": false,
+            "description": "Passe 1 para receber o estado em JSON em vez do arquivo. Outro valor devolve 400.",
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "sem meta, o arquivo PDF; com meta=1, o estado em JSON",
+            "headers": {
+              "Content-Disposition": {
+                "description": "Só no arquivo. attachment; filename=\"<nome do artefato>\".",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "Só no arquivo. private, no-store.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "Só no arquivo. SHA-256 dos bytes em hexadecimal, entre aspas.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WodPdfMeta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (wodId que não é uuid, ou meta com valor diferente de 1)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (o papel do usuário não pode usar esta rota)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (WOD inexistente, de outra equipe, não publicado ou, para o aluno, de uma turma que não é dele; corpo igual em todos os casos)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PDF_NOT_READY (sem arquivo para entregar agora; tente de novo depois de consultar meta=1) ou PDF_QA_FAILED (o PDF não passou na checagem de qualidade; só o treinador recebe este código)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-details-item": {
+              "oneOf": [
+                {
+                  "title": "PDF_QA_FAILED",
+                  "type": "object",
+                  "required": [
+                    "problems"
+                  ],
+                  "properties": {
+                    "problems": {
+                      "type": "array",
+                      "maxItems": 50,
+                      "items": {
+                        "$ref": "#/components/schemas/PdfProblem"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até poder tentar de novo.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/athletes/me/wods": {
+      "get": {
+        "operationId": "listAthleteWods",
+        "summary": "WOD publicados visíveis ao aluno, com o resultado dele e o estado do PDF",
+        "description": "O aluno é o do token. A lista traz os WOD published da equipe inteira e das turmas do aluno, publicados nos últimos sinceDays dias (padrão 14), por publishedAt, do mais novo para o mais antigo. Cada item traz allowedResultKinds (os tipos de resultado que o formato aceita; lista vazia quando o formato não tem resultado), myResult (o resultado ativo do aluno, ou nulo) e pdf.status. O item não leva autor, id de turma nem resultado de outro aluno. O pacote sem internet (rota 63) traz a mesma lista, com sinceDays 14, na chave wods.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "athlete"
+        ],
+        "parameters": [
+          {
+            "name": "sinceDays",
+            "in": "query",
+            "required": false,
+            "description": "Janela em dias, contada para trás a partir de hoje no fuso da equipe. Padrão 14.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60,
+              "default": 14
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AthleteWodsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (sinceDays fora de 1 a 60)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (o papel do usuário não pode usar esta rota)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até poder tentar de novo.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/athletes/{athleteId}/meals": {
+      "get": {
+        "operationId": "listAthleteMeals",
+        "summary": "Refeições do aluno (dado de saúde), da mais recente para a mais antiga",
+        "description": "athleteId aceita me (só o aluno). O próprio aluno lê só com a autorização health_diary em vigor. O treinador com vínculo ativo lê só com health e health_diary em vigor. Vale só a autorização concedida na versão vigente do texto. Administrador sem papel de treinador nunca lê refeição. from e to são dias do calendário no fuso da equipe, inclusive, aplicados ao dia de eatenAt. mealId devolve só essa refeição (lista com 0 ou 1 item). Ordem: eatenAt decrescente. Refeição apagada não aparece. analysis só vem preenchido para o próprio aluno. Para o treinador é sempre nulo, porque estimativa não confirmada não é dado do acompanhamento.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "athlete",
+          "coach"
+        ],
+        "x-health": [
+          "health",
+          "health_diary"
+        ],
+        "parameters": [
+          {
+            "name": "athleteId",
+            "in": "path",
+            "required": true,
+            "description": "UUID do aluno, ou \"me\" para o próprio aluno. Outro texto devolve 404.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "description": "Primeiro dia (AAAA-MM-DD), no fuso da equipe.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "description": "Último dia (AAAA-MM-DD), no fuso da equipe, inclusive.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "mealId",
+            "in": "query",
+            "required": false,
+            "description": "Devolve só esta refeição.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "Valor de nextCursor da página anterior.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealsPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (from, to, mealId ou cursor mal escritos, ou limit fora de 1 a 100)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CONSENT_REQUIRED (o próprio aluno lê com health_diary em vigor; o treinador vinculado, com health e health_diary em vigor; vale só a autorização concedida na versão vigente do texto; details traz kinds com as que faltam) ou FORBIDDEN (papel ou vínculo não permitem)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-details-item": {
+              "type": "object",
+              "required": [
+                "kinds"
+              ],
+              "properties": {
+                "kinds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "health",
+                      "health_diary",
+                      "meal_ai",
+                      "album",
+                      "album_coach",
+                      "bodyfat"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (aluno inexistente, de outra equipe ou id mal escrito)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED (from depois de to)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até poder tentar de novo.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/athletes/{athleteId}/meals/summary": {
+      "get": {
+        "operationId": "getAthleteMealSummary",
+        "summary": "Resumo de um dia de refeições do aluno (dado de saúde)",
+        "description": "Mesma regra de acesso da rota 84. date é o dia no fuso da equipe; a refeição entra no dia de eatenAt nesse fuso. totals soma só as refeições confirmadas; valor nulo não soma. withoutValueCount conta as refeições confirmadas com kcal, proteinG, carbsG e fatG todos nulos. items traz todas as refeições do dia, por eatenAt crescente. Dia sem refeição: totais 0 e lista vazia.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "athlete",
+          "coach"
+        ],
+        "x-health": [
+          "health",
+          "health_diary"
+        ],
+        "parameters": [
+          {
+            "name": "athleteId",
+            "in": "path",
+            "required": true,
+            "description": "UUID do aluno, ou \"me\" para o próprio aluno. Outro texto devolve 404.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "description": "Dia (AAAA-MM-DD) no fuso da equipe.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealSummaryDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (date ausente ou mal escrita)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CONSENT_REQUIRED (o próprio aluno lê com health_diary em vigor; o treinador vinculado, com health e health_diary em vigor; vale só a autorização concedida na versão vigente do texto; details traz kinds com as que faltam) ou FORBIDDEN (papel ou vínculo não permitem)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-details-item": {
+              "type": "object",
+              "required": [
+                "kinds"
+              ],
+              "properties": {
+                "kinds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "health",
+                      "health_diary",
+                      "meal_ai",
+                      "album",
+                      "album_coach",
+                      "bodyfat"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (aluno inexistente, de outra equipe ou id mal escrito)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até poder tentar de novo.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/athletes/me/meals/{mealId}/analysis": {
+      "post": {
+        "operationId": "requestMealAnalysis",
+        "summary": "Pedir a estimativa da refeição pela foto (IA)",
+        "description": "Só o aluno, para a própria refeição. A ordem das verificações é esta, e a primeira que falha responde: chave geral real_photo_ai ligada (FEATURE_DISABLED); autorização meal_ai e depois health_diary em vigor (CONSENT_REQUIRED com o tipo que falta); refeição do aluno, não apagada, com foto de refeição ativa (NOT_FOUND ou VALIDATION_FAILED); nenhuma análise pending aberta (CONFLICT); orçamento de IA da equipe e limite de 20 análises por dia por aluno. Análises ready e failed anteriores da refeição viram discarded. A rota cria a análise em pending e enfileira o trabalho na mesma transação; responde 202. A tela acompanha pelo campo analysis da rota 84 (com mealId). Só a foto vai ao fornecedor de IA: nunca o texto da refeição, nome, e-mail ou data de nascimento. A estimativa nunca muda a refeição sozinha; só a confirmação (rota 87) grava valores.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "athlete"
+        ],
+        "x-health": [
+          "meal_ai",
+          "health_diary"
+        ],
+        "parameters": [
+          {
+            "name": "mealId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "UUID novo por ação. Repetir a chave com o mesmo corpo devolve a resposta guardada por 24 horas.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "análise criada em pending e enfileirada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestMealAnalysisResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (mealId que não é uuid ou corpo com campo)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "AI_BUDGET_EXCEEDED (limite mensal de IA da equipe atingido; nada é criado)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FEATURE_DISABLED (a chave geral real_photo_ai está desligada) ou CONSENT_REQUIRED (falta meal_ai ou health_diary em vigor na versão vigente do texto; details traz kinds com as que faltam) ou FORBIDDEN (só o aluno pede)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-details-item": {
+              "type": "object",
+              "required": [
+                "kinds"
+              ],
+              "properties": {
+                "kinds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "health",
+                      "health_diary",
+                      "meal_ai",
+                      "album",
+                      "album_coach",
+                      "bodyfat"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (refeição inexistente, apagada, de outro aluno ou de outra equipe)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONFLICT (já existe uma análise em andamento para esta refeição) ou IDEMPOTENCY_IN_PROGRESS (a mesma chave ainda está em execução)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED (refeição sem foto, foto que não é de refeição, ou cabeçalho Idempotency-Key ausente ou fora do formato uuid) ou IDEMPOTENCY_KEY_REUSED (a chave já foi usada com outro corpo)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "AI_USER_LIMIT (mais de 20 análises hoje; Retry-After diz quando tentar de novo) ou RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até poder tentar de novo.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/athletes/me/meals/{mealId}/analysis/confirm": {
+      "post": {
+        "operationId": "confirmMealAnalysis",
+        "summary": "Confirmar os valores da estimativa na refeição",
+        "description": "Só o aluno, com meal_ai e health_diary em vigor (texto vigente): sem elas a estimativa não vale mais. Exige que a última análise da refeição esteja ready. Grava na refeição os valores enviados (que o aluno pode ter corrigido), a descrição quando vier, source ai e confirmed true, sobe a rev da refeição e marca a análise como confirmed, tudo numa transação. A resposta traz a refeição com a rev nova.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "athlete"
+        ],
+        "x-health": [
+          "meal_ai",
+          "health_diary"
+        ],
+        "parameters": [
+          {
+            "name": "mealId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmMealAnalysisRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "refeição atualizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (mealId que não é uuid, valor fora do limite, campo a mais ou descrição vazia)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CONSENT_REQUIRED (o aluno precisa de meal_ai e health_diary em vigor; vale só a autorização concedida na versão vigente do texto; details traz kinds com as que faltam) ou FORBIDDEN (papel ou vínculo não permitem)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-details-item": {
+              "type": "object",
+              "required": [
+                "kinds"
+              ],
+              "properties": {
+                "kinds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "health",
+                      "health_diary",
+                      "meal_ai",
+                      "album",
+                      "album_coach",
+                      "bodyfat"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (refeição inexistente, apagada, de outro aluno ou de outra equipe)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONFLICT (a refeição não tem análise ready)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até poder tentar de novo.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/athletes/me/photos": {
+      "post": {
+        "operationId": "uploadPhoto",
+        "summary": "Enviar uma foto (refeição ou álbum)",
+        "description": "Só o aluno. Corpo multipart/form-data com file (até 10 MB e até 50 milhões de pixels; jpeg, png ou webp) e purpose. A foto de refeição exige health_diary em vigor. O servidor reprocessa a imagem (sem metadados nem local, orientação aplicada, lado maior até 1600 px, sempre jpeg), cifra o arquivo e só então a foto passa a existir. A foto de refeição não leva mealId: o aparelho envia a foto e depois liga a foto à refeição pela entidade meal da sincronização (campo photoId). Foto de refeição sem refeição por mais de 7 dias é apagada. purpose album, angle e takenOn só valem quando as rotas do álbum existirem; até lá album responde 422. Limite: 10 fotos por minuto por usuário.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "athlete"
+        ],
+        "x-health": [
+          "health_diary"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadPhotoRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "foto guardada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (corpo fora do formato: sem file, purpose ausente ou fora da lista)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CONSENT_REQUIRED (a foto de refeição exige health_diary em vigor; vale só a autorização concedida na versão vigente do texto; details traz kinds com as que faltam) ou FORBIDDEN (papel ou vínculo não permitem)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-details-item": {
+              "type": "object",
+              "required": [
+                "kinds"
+              ],
+              "properties": {
+                "kinds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "health",
+                      "health_diary",
+                      "meal_ai",
+                      "album",
+                      "album_coach",
+                      "bodyfat"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "FILE_TOO_LARGE (arquivo acima de 10 MB ou imagem acima de 50 milhões de pixels)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "FILE_TYPE_INVALID (o arquivo não é imagem jpeg, png ou webp, ou está corrompido)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED (finalidade sem regra registrada, ou angle e takenOn ausentes ou inválidos na foto de álbum)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED (mais de 10 fotos por minuto pelo mesmo usuário)",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até poder tentar de novo.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "STORAGE_UNAVAILABLE (o armazenamento falhou; nada foi guardado; tente de novo)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/photos/{photoId}/link": {
+      "get": {
+        "operationId": "getPhotoLink",
+        "summary": "Link assinado de 300 segundos para abrir uma foto",
+        "description": "O link vale 300 segundos, só para quem o pediu, e cada abertura repete a checagem de acesso. A regra de acesso é a da finalidade da foto. Foto de refeição: o próprio aluno precisa de health_diary em vigor; o treinador vinculado, de health e health_diary em vigor. Cada link e cada abertura do treinador entram no histórico de acesso do aluno. Foto em apagamento não existe para esta rota. A web abre a url pelo próprio servidor (/bff), porque a política de conteúdo só aceita imagem do mesmo endereço.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "athlete",
+          "coach"
+        ],
+        "x-health": [
+          "health_diary",
+          "album"
+        ],
+        "parameters": [
+          {
+            "name": "photoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoLinkResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (photoId que não é uuid)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CONSENT_REQUIRED (a regra é a da finalidade da foto; vale só a autorização concedida na versão vigente do texto; details traz kinds com as que faltam) ou FORBIDDEN (papel ou vínculo não permitem)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-details-item": {
+              "type": "object",
+              "required": [
+                "kinds"
+              ],
+              "properties": {
+                "kinds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "health",
+                      "health_diary",
+                      "meal_ai",
+                      "album",
+                      "album_coach",
+                      "bodyfat"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (foto inexistente, em apagamento, de outra equipe ou de aluno sem vínculo ativo com o treinador; corpo igual em todos os casos)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até poder tentar de novo.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/photos/{photoId}/content": {
+      "get": {
+        "operationId": "getPhotoContent",
+        "summary": "Bytes da foto, pelo link assinado (sem Authorization)",
+        "description": "Use só a url devolvida pela rota 89, sem o cabeçalho Authorization. A rota confere a assinatura antes de tudo: assinatura, u, exp ou photoId alterados, ausentes ou fora do formato respondem 404, como foto em apagamento e usuário inativo. Só com a assinatura válida a rota diz que o link venceu (410). Depois ela repete a checagem de acesso da rota 89: autorização revogada ou com texto antigo responde 403 na hora, mesmo dentro dos 300 segundos. A resposta é a imagem jpeg com Cache-Control private, no-store e X-Content-Type-Options nosniff.",
+        "x-health": [
+          "health_diary",
+          "album"
+        ],
+        "parameters": [
+          {
+            "name": "photoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "exp",
+            "in": "query",
+            "required": true,
+            "description": "Fim da validade, em segundos desde 1970 (UTC).",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{1,12}$"
+            }
+          },
+          {
+            "name": "u",
+            "in": "query",
+            "required": true,
+            "description": "Equipe e usuário que pediram o link: \"<tenantId>.<userId>\".",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f-]{36}\\.[0-9a-f-]{36}$"
+            }
+          },
+          {
+            "name": "sig",
+            "in": "query",
+            "required": true,
+            "description": "Assinatura do link (HMAC-SHA256 em hexadecimal).",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "a imagem",
+            "headers": {
+              "Cache-Control": {
+                "description": "private, no-store.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "nosniff.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CONSENT_REQUIRED (a autorização deixou de valer depois que o link foi emitido; details traz kinds com as que faltam)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-details-item": {
+              "type": "object",
+              "required": [
+                "kinds"
+              ],
+              "properties": {
+                "kinds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "health",
+                      "health_diary",
+                      "meal_ai",
+                      "album",
+                      "album_coach",
+                      "bodyfat"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (assinatura inválida, link alterado, foto inexistente ou em apagamento, usuário inativo ou de outra equipe; corpo igual em todos os casos)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "LINK_EXPIRED (o link venceu; peça outro pela rota 89)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até poder tentar de novo.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/photos/{photoId}": {
+      "delete": {
+        "operationId": "deletePhoto",
+        "summary": "Apagar uma foto do próprio aluno",
+        "description": "Só o aluno dono da foto. Apagar não exige autorização: apagar protege o aluno. A foto deixa de existir para todas as rotas na mesma resposta; a refeição que a usava fica sem foto (photoId nulo), e o arquivo é removido do armazenamento pela fila em seguida.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-roles": [
+          "athlete"
+        ],
+        "parameters": [
+          {
+            "name": "photoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "sem corpo"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (photoId que não é uuid)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED (token ausente, inválido ou vencido) ou AUTH_SESSION_REVOKED (sessão encerrada)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (o papel do usuário não pode usar esta rota)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (foto inexistente, já apagada, de outro aluno ou de outra equipe)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos até poder tentar de novo.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -14644,6 +16287,12 @@
           },
           "pain_alert": {
             "$ref": "#/components/schemas/SyncPainAlertData"
+          },
+          "wod_result": {
+            "$ref": "#/components/schemas/SyncWodResultData"
+          },
+          "meal": {
+            "$ref": "#/components/schemas/SyncMealData"
           }
         }
       },
@@ -15282,7 +16931,16 @@
           }
         },
         "additionalProperties": true,
-        "description": "Chaves além destas entram pelo registro de seções de cada módulo (por exemplo wods). As chaves acima são reservadas."
+        "description": "Chaves além destas entram pelo registro de seções de cada módulo (por exemplo wods). As chaves acima são reservadas. x-sections diz a forma de cada seção conhecida.",
+        "x-sections": {
+          "wods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AthleteWodDto"
+            },
+            "description": "WOD dos últimos 14 dias, como na rota 83."
+          }
+        }
       },
       "SessionListItem": {
         "type": "object",
@@ -16523,6 +18181,1188 @@
             }
           }
         }
+      },
+      "RequestWodPdfResponse": {
+        "type": "object",
+        "required": [
+          "artifactId",
+          "status"
+        ],
+        "properties": {
+          "artifactId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "O artefato do PDF. A tela acompanha pela rota 81 com meta=1."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "rendering"
+            ],
+            "description": "pending: acabou de entrar na fila. rendering: já estava sendo gerado e o pedido devolve o mesmo artefato."
+          }
+        }
+      },
+      "WodPdfMeta": {
+        "type": "object",
+        "required": [
+          "artifactId",
+          "status",
+          "fileName",
+          "pages",
+          "bytes",
+          "generatedAt",
+          "failureCode",
+          "problems"
+        ],
+        "properties": {
+          "artifactId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Último artefato do WOD. Nulo quando status é none."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "none",
+              "pending",
+              "rendering",
+              "ready",
+              "qa_failed",
+              "failed"
+            ],
+            "description": "none: o WOD ainda não tem PDF pedido. pending e rendering: em geração. ready: pronto para baixar. qa_failed: não passou na checagem de qualidade (só o treinador vê; o aluno recebe failed). failed: a geração falhou."
+          },
+          "fileName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Za-z0-9_]{1,80}\\.pdf$",
+            "description": "Nome do arquivo. Preenchido só em ready."
+          },
+          "pages": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 20
+          },
+          "bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "generatedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Hora do servidor em que o PDF ficou pronto."
+          },
+          "failureCode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "PDF_QA_FAILED",
+              "PDF_RENDER_FAILED",
+              null
+            ],
+            "description": "Só para o treinador, em qa_failed e failed. Para o aluno é sempre nulo."
+          },
+          "problems": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/PdfProblem"
+            },
+            "description": "Só para o treinador, em qa_failed. Em todos os outros casos, e sempre para o aluno, é lista vazia."
+          }
+        }
+      },
+      "AthleteWodResult": {
+        "type": "object",
+        "required": [
+          "id",
+          "scale",
+          "resultKind",
+          "timeMs",
+          "rounds",
+          "extraReps",
+          "loadKg",
+          "performedAt",
+          "rev"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id do resultado, criado no aparelho (entidade wod_result)."
+          },
+          "scale": {
+            "type": "string",
+            "enum": [
+              "rx",
+              "scaled"
+            ]
+          },
+          "resultKind": {
+            "type": "string",
+            "enum": [
+              "time",
+              "rounds_reps",
+              "load"
+            ]
+          },
+          "timeMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 36000000,
+            "description": "Só em time."
+          },
+          "rounds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 999,
+            "description": "Só em rounds_reps."
+          },
+          "extraReps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 999,
+            "description": "Só em rounds_reps."
+          },
+          "loadKg": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 999,
+            "description": "Só em load."
+          },
+          "performedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Hora do aparelho (ajustada pelo servidor se estava mais de 24 horas no futuro)."
+          },
+          "rev": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Revisão que o servidor tem. A edição no aparelho envia rev maior."
+          }
+        }
+      },
+      "AthleteWodDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "format",
+          "formatParams",
+          "timeCapSec",
+          "modality",
+          "pairSplit",
+          "state",
+          "cohortName",
+          "notes",
+          "publishedAt",
+          "createdAt",
+          "updatedAt",
+          "footerSplit",
+          "blocks",
+          "allowedResultKinds",
+          "myResult",
+          "pdf"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "amrap",
+              "emom",
+              "for_time",
+              "ladder_21_15_9",
+              "chipper",
+              "n_rounds",
+              "death_by",
+              "intervals",
+              "tabata",
+              "engine"
+            ]
+          },
+          "formatParams": {
+            "type": "object",
+            "required": [
+              "minutes",
+              "rounds",
+              "step",
+              "everyMin",
+              "times"
+            ],
+            "properties": {
+              "minutes": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "rounds": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "step": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "everyMin": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "times": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            }
+          },
+          "timeCapSec": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "modality": {
+            "type": "string",
+            "enum": [
+              "solo",
+              "pair",
+              "trio"
+            ]
+          },
+          "pairSplit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "alternate",
+              "free",
+              null
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "published",
+              "archived"
+            ]
+          },
+          "cohortName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "publishedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "footerSplit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "position",
+                "title",
+                "description",
+                "movements"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "position": {
+                  "type": "integer"
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "movements": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "position",
+                      "exerciseId",
+                      "exerciseName",
+                      "videoQuery",
+                      "reps",
+                      "durationSec",
+                      "distanceM",
+                      "calories",
+                      "rxText",
+                      "scaledExerciseId",
+                      "scaledExerciseName",
+                      "scaledText"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "position": {
+                        "type": "integer"
+                      },
+                      "exerciseId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "exerciseName": {
+                        "type": "string"
+                      },
+                      "videoQuery": {
+                        "type": "string"
+                      },
+                      "reps": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "durationSec": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "distanceM": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "calories": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "rxText": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "scaledExerciseId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "scaledExerciseName": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "scaledText": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "allowedResultKinds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "time",
+                "rounds_reps",
+                "load"
+              ]
+            },
+            "description": "Tipos de resultado que o formato aceita. Lista vazia: o formato não registra resultado."
+          },
+          "myResult": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AthleteWodResult"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "O resultado ativo do aluno neste WOD, ou nulo."
+          },
+          "pdf": {
+            "type": "object",
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "pending",
+                  "rendering",
+                  "ready",
+                  "failed"
+                ],
+                "description": "Estado do PDF do WOD para o aluno. qa_failed do treinador aparece aqui como failed."
+              }
+            }
+          }
+        }
+      },
+      "AthleteWodsResponse": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AthleteWodDto"
+            }
+          }
+        }
+      },
+      "SyncWodResultData": {
+        "type": "object",
+        "required": [
+          "wodId",
+          "scale",
+          "resultKind",
+          "timeMs",
+          "rounds",
+          "extraReps",
+          "loadKg",
+          "performedAt"
+        ],
+        "properties": {
+          "wodId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "WOD published e visível ao aluno. Rascunho, de outra turma, de outra equipe ou inexistente: PERMISSION."
+          },
+          "scale": {
+            "type": "string",
+            "enum": [
+              "rx",
+              "scaled"
+            ]
+          },
+          "resultKind": {
+            "type": "string",
+            "enum": [
+              "time",
+              "rounds_reps",
+              "load"
+            ],
+            "description": "Fora de allowedResultKinds do WOD: VALIDATION."
+          },
+          "timeMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 36000000,
+            "description": "Preenchido só em time."
+          },
+          "rounds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 999,
+            "description": "Preenchido só em rounds_reps."
+          },
+          "extraReps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 999,
+            "description": "Preenchido só em rounds_reps."
+          },
+          "loadKg": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 999,
+            "description": "Preenchido só em load."
+          },
+          "performedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Hora do aparelho. Mais de 24 horas à frente do servidor vira a hora do servidor (clamped)."
+          }
+        },
+        "additionalProperties": false,
+        "description": "data da entidade wod_result. Dado de treino: não exige autorização. Combinação de campos que não bate com resultKind: VALIDATION. Outro resultado ativo do aluno no mesmo WOD, com id diferente: DUPLICATE_RESULT."
+      },
+      "MealAnalysisFood": {
+        "type": "object",
+        "required": [
+          "name",
+          "portion",
+          "kcal"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "portion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "kcal": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5000
+          }
+        }
+      },
+      "MealAnalysisDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "foods",
+          "kcalEst",
+          "proteinEst",
+          "carbsEst",
+          "fatEst",
+          "marginPct",
+          "disclaimerCode",
+          "failureCode"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "ready",
+              "failed",
+              "confirmed",
+              "discarded"
+            ],
+            "description": "pending: na fila. ready: estimativa pronta para o aluno conferir. failed: a IA falhou (failureCode diz o motivo). confirmed: o aluno confirmou os valores. discarded: substituída por outra análise ou descartada pela revogação de meal_ai."
+          },
+          "foods": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/MealAnalysisFood"
+            },
+            "description": "Só em ready e confirmed."
+          },
+          "kcalEst": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "proteinEst": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "carbsEst": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "fatEst": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "marginPct": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 5,
+            "maximum": 100,
+            "description": "Margem de erro da estimativa, em porcentagem."
+          },
+          "disclaimerCode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "ESTIMATE_CHECK_BEFORE_SAVE",
+              null
+            ],
+            "description": "A tela mostra o aviso de que é estimativa e deve ser conferida antes de salvar."
+          },
+          "failureCode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 40,
+            "description": "Só em failed e discarded: código da falha da IA, FEATURE_DISABLED ou CONSENT_REVOKED."
+          }
+        }
+      },
+      "MealDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "eatenAt",
+          "kind",
+          "description",
+          "kcal",
+          "proteinG",
+          "carbsG",
+          "fatG",
+          "confirmed",
+          "source",
+          "photoId",
+          "rev",
+          "analysis"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id da refeição, criado no aparelho (entidade meal)."
+          },
+          "eatenAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Hora da refeição, do aparelho."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack",
+              "other"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "kcal": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "proteinG": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "carbsG": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "fatG": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "confirmed": {
+            "type": "boolean",
+            "description": "Só refeição confirmada entra no resumo do dia."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "ai"
+            ],
+            "description": "manual: valores digitados. ai: valores confirmados a partir da estimativa (rota 87)."
+          },
+          "photoId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Foto de refeição ativa. Abra pela rota 89."
+          },
+          "rev": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "analysis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MealAnalysisDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Última análise da refeição. Só para o próprio aluno; para o treinador é sempre nulo."
+          }
+        }
+      },
+      "MealsPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MealDto"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "MealSummaryDto": {
+        "type": "object",
+        "required": [
+          "date",
+          "timezone",
+          "totals",
+          "confirmedCount",
+          "withoutValueCount",
+          "items"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "timezone": {
+            "type": "string",
+            "description": "Fuso da equipe (nome IANA) usado para decidir o dia."
+          },
+          "totals": {
+            "type": "object",
+            "required": [
+              "kcal",
+              "proteinG",
+              "carbsG",
+              "fatG"
+            ],
+            "properties": {
+              "kcal": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "proteinG": {
+                "type": "number",
+                "minimum": 0
+              },
+              "carbsG": {
+                "type": "number",
+                "minimum": 0
+              },
+              "fatG": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          },
+          "confirmedCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "withoutValueCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Refeições confirmadas com kcal, proteinG, carbsG e fatG todos nulos."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MealDto"
+            }
+          }
+        }
+      },
+      "SyncMealData": {
+        "type": "object",
+        "required": [
+          "eatenAt",
+          "kind",
+          "description",
+          "kcal",
+          "proteinG",
+          "carbsG",
+          "fatG",
+          "photoId"
+        ],
+        "properties": {
+          "eatenAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Hora do aparelho. Mais de 24 horas à frente do servidor vira a hora do servidor (clamped)."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack",
+              "other"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "kcal": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "proteinG": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "O servidor arredonda a 1 casa."
+          },
+          "carbsG": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "O servidor arredonda a 1 casa."
+          },
+          "fatG": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "O servidor arredonda a 1 casa."
+          },
+          "photoId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Foto enviada antes pela rota 88. Foto que não é de refeição, não é do aluno, não está ativa ou já foi apagada: a refeição é gravada sem foto e o item volta applied com photoDropped true."
+          }
+        },
+        "additionalProperties": false,
+        "description": "data da entidade meal. Gravar exige health_diary em vigor (texto vigente); sem ela: CONSENT_REQUIRED e nada é gravado. Apagar (deleted true) não exige autorização: a refeição vira lápide sem conteúdo e a foto dela é apagada."
+      },
+      "PhotoDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "purpose",
+          "angle",
+          "takenOn",
+          "width",
+          "height",
+          "bytes",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "meal",
+              "album"
+            ]
+          },
+          "angle": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "front",
+              "side",
+              "back",
+              null
+            ],
+            "description": "Só em album."
+          },
+          "takenOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "Só em album."
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1600
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1600
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Tamanho do jpeg reprocessado."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "UploadPhotoRequest": {
+        "type": "object",
+        "required": [
+          "file",
+          "purpose"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "description": "A imagem: jpeg, png ou webp, até 10 MB e até 50 milhões de pixels."
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "meal",
+              "album"
+            ]
+          },
+          "angle": {
+            "type": "string",
+            "enum": [
+              "front",
+              "side",
+              "back"
+            ],
+            "description": "Só em album, e obrigatório nele."
+          },
+          "takenOn": {
+            "type": "string",
+            "format": "date",
+            "description": "Só em album, e obrigatório nele."
+          }
+        }
+      },
+      "PhotoLinkResponse": {
+        "type": "object",
+        "required": [
+          "url",
+          "expiresAt"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "pattern": "^\\/v1\\/photos\\/[0-9a-f-]{36}\\/content\\?exp=[0-9]{1,12}&u=[0-9a-f-]{36}\\.[0-9a-f-]{36}&sig=[0-9a-f]{64}$",
+            "description": "Caminho relativo da rota 90, já assinado. O aplicativo junta o endereço da API; a web usa /bff na frente."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Fim da validade do link: 300 segundos depois do pedido."
+          }
+        }
+      },
+      "RequestMealAnalysisResponse": {
+        "type": "object",
+        "required": [
+          "aiRequestId",
+          "analysisId"
+        ],
+        "properties": {
+          "aiRequestId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Pedido de IA (orçamento e custo)."
+          },
+          "analysisId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A análise criada em pending. Acompanhe pelo campo analysis da rota 84."
+          }
+        }
+      },
+      "ConfirmMealAnalysisRequest": {
+        "type": "object",
+        "required": [
+          "kcal",
+          "proteinG",
+          "carbsG",
+          "fatG"
+        ],
+        "properties": {
+          "kcal": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "proteinG": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "carbsG": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "fatG": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Troca a descrição da refeição. Ausente: a descrição fica como está."
+          }
+        },
+        "additionalProperties": false
       }
     }
   }

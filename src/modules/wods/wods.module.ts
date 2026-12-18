@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { CatalogModule } from '../catalog/index.js';
+import { AthleteWodsController } from './api/athlete-wods.controller.js';
 import { CohortsController } from './api/cohorts.controller.js';
+import { WodPdfController } from './api/wod-pdf.controller.js';
 import { WodsController } from './api/wods.controller.js';
 import { BoardService } from './app/board.service.js';
 import { CohortService } from './app/cohort.service.js';
@@ -16,7 +18,7 @@ import { WodRepository } from './infra/wod.repository.js';
 
 @Module({
   imports: [CatalogModule],
-  controllers: [CohortsController, WodsController],
+  controllers: [CohortsController, WodsController, WodPdfController, AthleteWodsController], // rotas 81 a 83: contrato do sprint 5 (501)
   providers: [
     CohortRepository, WodRepository, ResultRepository,
     CohortService, WodService, BoardService, ConversionService, WodQueryServiceImpl,

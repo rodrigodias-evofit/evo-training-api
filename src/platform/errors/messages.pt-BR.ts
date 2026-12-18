@@ -64,6 +64,10 @@ export const messages: Record<ErrorCode, string> = {
   BATCH_TOO_LARGE: 'O lote de registros é grande demais. Envie menos registros por vez.',
   WOD_RULE_VIOLATION: 'O WOD não segue as regras do formato. Confira os movimentos.',
   WOD_NOT_EDITABLE: 'Este WOD já foi publicado. Duplique para editar.',
+  FILE_TOO_LARGE: 'A imagem é grande demais. O limite é 10 MB.',
+  FILE_TYPE_INVALID: 'Este arquivo não é uma imagem aceita. Envie uma foto JPEG, PNG ou WebP.',
+  LINK_EXPIRED: 'Este link expirou. Abra a foto de novo.',
+  STORAGE_UNAVAILABLE: 'Não foi possível guardar o arquivo agora. Tente de novo.',
 };
 
 // Textos do rodapé do WOD (HIST-ET-021): divisão por atleta em trio e em dupla.

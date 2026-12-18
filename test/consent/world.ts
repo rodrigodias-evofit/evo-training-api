@@ -66,7 +66,8 @@ export interface ConsentWorld {
   decideAll(kinds: string[]): Promise<void>;
   close(): Promise<void>;
 }
-export interface RequestSpec { method: string; path: string; body?: unknown; headers?: Record<string, string> }
+/** `as: 'athlete'` chama com o token do aluno principal (rotas só do aluno, como 86 a 88); sem `as`, com o do treinador vinculado. */
+export interface RequestSpec { method: string; path: string; body?: unknown; headers?: Record<string, string>; as?: 'athlete' | 'coach' }
 
 export async function createConsentWorld(label: string, poolMax = 12): Promise<ConsentWorld> {
   const td = await createTestDatabase(label);

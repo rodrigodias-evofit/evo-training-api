@@ -17,7 +17,21 @@ export const healthRoutes: Record<string /* 'GET /v1/...' */, (w: ConsentWorld) 
  * Rotas de saúde que ainda respondem 501 (o corpo vem com a história dona). O teste exige o 501 e reprova quando a rota deixa de ser 501 sem
  * entrar em `healthRoutes`. Lista curta: as histórias 018, 023, 025 e 026 a esvaziam.
  */
-export const pendingHealthRoutes: Record<string, (w: ConsentWorld) => RequestSpec> = {};
+export const pendingHealthRoutes: Record<string, (w: ConsentWorld) => RequestSpec> = {
+  // Contrato do sprint 5. HIST-ET-023: refeições (84, 85) e fotos (88, 89, 90). A 023 move estas linhas para `healthRoutes` e acrescenta a operação `meal`.
+  'GET /v1/athletes/:athleteId/meals': (w) => ({ method: 'GET', path: `/v1/athletes/${w.athleteId}/meals` }),
+  'GET /v1/athletes/:athleteId/meals/summary': (w) => ({ method: 'GET', path: `/v1/athletes/${w.athleteId}/meals/summary?date=2027-01-04` }),
+  'POST /v1/athletes/me/photos': () => ({ method: 'POST', path: '/v1/athletes/me/photos', as: 'athlete' }),
+  'GET /v1/photos/:photoId/link': (w) => ({ method: 'GET', path: `/v1/photos/${w.athleteId}/link` }),
+  'GET /v1/photos/:photoId/content': (w) => ({ method: 'GET', path: `/v1/photos/${w.athleteId}/content?exp=1&u=${w.A.tenantId}.${w.athleteId}&sig=${'0'.repeat(64)}` }),
+  // HIST-ET-024: análise de refeição (86, 87). Só o aluno chama.
+  'POST /v1/athletes/me/meals/:mealId/analysis': (w) => ({
+    method: 'POST', path: `/v1/athletes/me/meals/${w.athleteId}/analysis`, as: 'athlete', headers: { 'idempotency-key': '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f6086' },
+  }),
+  'POST /v1/athletes/me/meals/:mealId/analysis/confirm': (w) => ({
+    method: 'POST', path: `/v1/athletes/me/meals/${w.athleteId}/analysis/confirm`, as: 'athlete', body: { kcal: 465, proteinG: 38, carbsG: 52, fatG: 9 },
+  }),
+};
 
 /**
  * Rotas de saúde que são LISTAS (HIST-ET-018, rota 67): sem a autorização em vigor elas não dão 403, elas tiram o aluno da lista e respondem 200 sem erro e sem pista.
