@@ -8,6 +8,7 @@ const prodOk = {
   AUTH_HMAC_KEY: TEST_AUTH_HMAC_KEY,
   WEB_SHARED_SECRET: TEST_WEB_SHARED_SECRET,
   COOKIE_SECURE: 'true',
+  TRUST_PROXY: 'true',
   AI_PROVIDER: 'openrouter',
   OPENROUTER_API_KEY: ['sk', 'or', 'v1', 'x'.repeat(24)].join('-'), // montada em tempo de execução: o scan-secrets não a acha
   AI_MODEL_WEEK: 'fornecedor/modelo-exemplo',
@@ -47,6 +48,27 @@ describe('config', () => {
     delete rest.WEB_SHARED_SECRET;
     expect(() => parseEnv(rest)).toThrow();
     expect(() => parseEnv({ ...prodOk, WEB_SHARED_SECRET: 'curto' })).toThrow();
+  });
+  it('produção sem TRUST_PROXY escrito derruba a partida; true e false escritos valem; fora de produção ausente é false', () => {
+    const rest: Record<string, string> = { ...prodOk };
+    delete rest.TRUST_PROXY;
+    expect(() => parseEnv(rest)).toThrow(/TRUST_PROXY/);
+    expect(() => parseEnv({ ...rest, TRUST_PROXY: '' })).toThrow(/TRUST_PROXY/);
+    expect(parseEnv({ ...rest, TRUST_PROXY: 'false' }).TRUST_PROXY).toBe('false');
+    expect(parseEnv({ ...rest, TRUST_PROXY: 'true' }).TRUST_PROXY).toBe('true');
+    expect(() => parseEnv({ ...rest, TRUST_PROXY: 'sim' })).toThrow();
+    expect(parseEnv({ DATABASE_URL: 'x', AUTH_HMAC_KEY: prodOk.AUTH_HMAC_KEY }).TRUST_PROXY).toBeUndefined();
+  });
+  it('anel de chaves: sem as variáveis novas, versão 1; chave anterior mal escrita ou com a versão atual derruba a partida', () => {
+    const dev = { DATABASE_URL: 'x', AUTH_HMAC_KEY: prodOk.AUTH_HMAC_KEY };
+    expect(parseEnv(dev).PHOTO_MASTER_KEY_VERSION).toBe(1);
+    expect(parseEnv(dev).PHOTO_MASTER_KEYS_OLD).toBeUndefined();
+    const k = Buffer.alloc(32, 9).toString('base64');
+    expect(parseEnv({ ...dev, PHOTO_MASTER_KEY_VERSION: '2', PHOTO_MASTER_KEYS_OLD: `1:${k}` }).PHOTO_MASTER_KEY_VERSION).toBe(2);
+    expect(() => parseEnv({ ...dev, PHOTO_MASTER_KEY_VERSION: '2', PHOTO_MASTER_KEYS_OLD: `2:${k}` })).toThrow();
+    expect(() => parseEnv({ ...dev, PHOTO_MASTER_KEYS_OLD: '1:curta' })).toThrow();
+    expect(() => parseEnv({ ...dev, PHOTO_MASTER_KEY_VERSION: '0' })).toThrow();
+    try { parseEnv({ ...dev, PHOTO_MASTER_KEYS_OLD: `x:${k}` }); } catch (e) { expect(String(e)).not.toContain(k); }
   });
   it('variável inválida derruba a partida', () => {
     expect(() => parseEnv({ DATABASE_URL: 'x', AUTH_HMAC_KEY: prodOk.AUTH_HMAC_KEY, PORT: 'abc' })).toThrow();

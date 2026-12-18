@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseOldKeys } from '../crypto/envelope.js';
 
 /** Valor vazio (`NOME=` no .env) vale como ausente: o padrão do esquema se aplica. */
 const blank = <T extends z.ZodType>(schema: T) => z.preprocess((v) => (v === '' ? undefined : v), schema);
@@ -15,7 +16,9 @@ export const EnvSchema = z
     AUTH_HMAC_KEY: z.string().min(32), // chave do HMAC das chaves de bloqueio de login; sem ela a API não parte
     WEB_SHARED_SECRET: z.string().min(32).optional(), // segredo da web para X-Evo-Client-Ip (L-81); obrigatório em produção
     COOKIE_SECURE: z.enum(['true', 'false']).default('true'),
-    TRUST_PROXY: z.enum(['true', 'false']).default('false'),
+    // Ausente vale como false fora de produção. Em produção precisa estar escrito (true atrás de proxy reverso, false sem proxy):
+    // um padrão errado faz todo pedido parecer vir do proxy (um só limite por IP) ou deixa o cliente escolher o próprio IP.
+    TRUST_PROXY: blank(z.enum(['true', 'false']).optional()),
     CORS_ORIGINS: z.string().default(''),
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
     AI_PROVIDER: z.enum(['openrouter', 'fake']).default('fake'),
@@ -53,6 +56,10 @@ export const EnvSchema = z
     // HIST-ET-023: chave mestra das fotos (base64 de exatamente 32 bytes) e segredo do link assinado (pelo menos 32 caracteres).
     // O módulo de mídia recusa a partida sem elas; produção as exige já aqui. O valor nunca aparece em registro, resposta nem erro.
     PHOTO_MASTER_KEY: blank(z.string().refine((v) => /^[A-Za-z0-9+/]+={0,2}$/.test(v) && Buffer.from(v, 'base64').length === 32, 'PHOTO_MASTER_KEY precisa ser base64 de 32 bytes').optional()),
+    // Rotação da chave mestra (opcionais). PHOTO_MASTER_KEY_VERSION: versão da PHOTO_MASTER_KEY (padrão 1). PHOTO_MASTER_KEYS_OLD: chaves anteriores,
+    // `<versão>:<base64 de 32 bytes>` separadas por vírgula, só para abrir. Sem as duas, o anel tem só a versão 1, como antes.
+    PHOTO_MASTER_KEY_VERSION: blank(z.coerce.number().int().min(1).max(32767).default(1)),
+    PHOTO_MASTER_KEYS_OLD: blank(z.string().optional()),
     PHOTO_LINK_SECRET: blank(z.string().min(32, 'PHOTO_LINK_SECRET precisa de pelo menos 32 caracteres').optional()),
     // HIST-ET-027: contato e versão do aviso de privacidade (rota 103) e limite do arquivo de exportação. Sem PRIVACY_CONTACT_EMAIL o módulo
     // de privacidade recusa a partida. Nenhum é segredo. EXPORT_MAX_BYTES padrão: 300 MB.
@@ -71,8 +78,18 @@ export const EnvSchema = z
         if (!env[name]) ctx.addIssue({ code: 'custom', message: `${name} é obrigatória com STORAGE_DRIVER=s3`, path: [name] });
       }
     }
+    if (env.PHOTO_MASTER_KEYS_OLD) {
+      try {
+        if (parseOldKeys(env.PHOTO_MASTER_KEYS_OLD).has(env.PHOTO_MASTER_KEY_VERSION)) {
+          ctx.addIssue({ code: 'custom', message: 'PHOTO_MASTER_KEYS_OLD repete a versão atual (PHOTO_MASTER_KEY_VERSION)', path: ['PHOTO_MASTER_KEYS_OLD'] });
+        }
+      } catch (e) {
+        ctx.addIssue({ code: 'custom', message: (e as Error).message, path: ['PHOTO_MASTER_KEYS_OLD'] }); // a mensagem nunca traz o valor
+      }
+    }
     if (env.PDF_DRIVER === 'http' && !env.PDF_SHARED_SECRET) ctx.addIssue({ code: 'custom', message: 'PDF_SHARED_SECRET é obrigatória com PDF_DRIVER=http', path: ['PDF_SHARED_SECRET'] });
     if (env.NODE_ENV !== 'production') return;
+    if (!env.TRUST_PROXY) ctx.addIssue({ code: 'custom', message: 'TRUST_PROXY é obrigatório em produção (true ou false)', path: ['TRUST_PROXY'] });
     if (!env.WEB_SHARED_SECRET) ctx.addIssue({ code: 'custom', message: 'WEB_SHARED_SECRET é obrigatório em produção', path: ['WEB_SHARED_SECRET'] });
     for (const name of ['PHOTO_MASTER_KEY', 'PHOTO_LINK_SECRET'] as const) {
       if (!env[name]) ctx.addIssue({ code: 'custom', message: `${name} é obrigatória em produção`, path: [name] });
