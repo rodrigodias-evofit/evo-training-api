@@ -21,7 +21,7 @@ case "$mode" in
     run yarn vitest run test/ --maxWorkers=2
     # prova que o SQL manual e o esquema Prisma batem (T-5): aplica as migrações em banco limpo e compara
     run node scripts/migrate-diff-check.mjs
-    run yarn npm audit --severity critical
+    run yarn npm audit --severity high
     ../.squad/verificar-nomes.sh . | tail -1 | grep -q LIMPO
     ;;
   --rollback) node scripts/rollback-check.mjs --prev ;;   # alvo = penúltima chave de release-map.json (sem prev-tag.mjs); o script usa heavy só no migrate
