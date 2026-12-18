@@ -123,6 +123,53 @@ describe('config', () => {
     expect(text).toContain('PHOTO_MASTER_KEY');
     expect(text).not.toContain(bad);
   });
+  it('produção: AI_BASE_URL só https com host openrouter.ai; a mensagem não traz o valor', () => {
+    expect(parseEnv(prodOk).AI_BASE_URL).toBe('https://openrouter.ai/api/v1');
+    expect(parseEnv({ ...prodOk, AI_BASE_URL: 'https://openrouter.ai/api/v1/' }).AI_BASE_URL).toBe('https://openrouter.ai/api/v1');
+    for (const bad of ['http://openrouter.ai/api/v1', 'https://ia.exemplo.test/api/v1', 'https://openrouter.ai.exemplo.test/api/v1', 'https://x:y@openrouter.ai/api/v1', 'http://127.0.0.1:9999/api/v1']) {
+      let text = '';
+      try { parseEnv({ ...prodOk, AI_BASE_URL: bad }); } catch (e) { text = String((e as Error).message); }
+      expect(text, bad).toContain('AI_BASE_URL');
+      expect(text, bad).not.toContain(bad);
+    }
+    const dev = { DATABASE_URL: 'x', AUTH_HMAC_KEY: prodOk.AUTH_HMAC_KEY };
+    expect(parseEnv({ ...dev, AI_BASE_URL: 'http://127.0.0.1:9999/api/v1' }).AI_BASE_URL).toBe('http://127.0.0.1:9999/api/v1'); // fora de produção, o servidor falso local vale
+  });
+  it('produção: S3_ENDPOINT, quando definido, só https; ausente vale', () => {
+    expect(parseEnv({ ...prodOk, S3_ENDPOINT: 'https://s3.exemplo.test' }).S3_ENDPOINT).toBe('https://s3.exemplo.test');
+    expect(() => parseEnv({ ...prodOk, S3_ENDPOINT: 'http://s3.exemplo.test:9000' })).toThrow(/S3_ENDPOINT/);
+    expect(parseEnv(prodOk).S3_ENDPOINT).toBeUndefined();
+  });
+  it('produção: PDF_BASE_URL https, ou http só para nome de serviço sem ponto e localhost', () => {
+    for (const ok of ['https://pdf.exemplo.test', 'http://pdf:4312', 'http://evo-pdf:4312', 'http://localhost:4312', 'http://127.0.0.1:4312']) {
+      expect(parseEnv({ ...prodOk, PDF_BASE_URL: ok }).PDF_BASE_URL, ok).toBe(ok);
+    }
+    for (const bad of ['http://pdf.exemplo.test:4312', 'http://10.0.0.5:4312', 'ftp://pdf:4312']) {
+      expect(() => parseEnv({ ...prodOk, PDF_BASE_URL: bad }), bad).toThrow(/PDF_BASE_URL/);
+    }
+  });
+  it('produção: DATABASE_URL e OPS_DATABASE_URL exigem TLS, salvo host interno sem ponto ou localhost; a mensagem não traz o valor', () => {
+    for (const name of ['DATABASE_URL', 'OPS_DATABASE_URL']) {
+      for (const ok of ['postgresql://app:s@db.exemplo.test:5432/evo?sslmode=require', 'postgres://app:s@db.exemplo.test/evo?sslmode=verify-full', 'postgresql://app:s@db.exemplo.test/evo?sslmode=verify-ca', 'postgresql://app:s@db:5432/evo', 'postgresql://app:s@127.0.0.1:55432/evo', 'postgresql://app:s@localhost/evo']) {
+        expect(() => parseEnv({ ...prodOk, [name]: ok }), `${name} ${ok}`).not.toThrow();
+      }
+      for (const bad of ['postgresql://app:s@db.exemplo.test:5432/evo', 'postgresql://app:s@db.exemplo.test/evo?sslmode=prefer', 'postgresql://app:s@db.exemplo.test/evo?sslmode=disable', 'postgresql://app:s@10.0.0.5/evo', 'mysql://app:s@db/evo']) {
+        let text = '';
+        try { parseEnv({ ...prodOk, [name]: bad }); } catch (e) { text = String((e as Error).message); }
+        expect(text, `${name} ${bad}`).toContain(name);
+        expect(text, `${name} ${bad}`).not.toContain('app:s@');
+      }
+    }
+    const dev = { DATABASE_URL: 'postgresql://app:s@db.exemplo.test/evo', AUTH_HMAC_KEY: prodOk.AUTH_HMAC_KEY };
+    expect(parseEnv(dev).DATABASE_URL).toBe(dev.DATABASE_URL); // fora de produção, sem exigência
+  });
+  it('AI_EST_WEEK_MICRO e AI_EST_MEAL_MICRO: mínimo 1; 0 derruba a partida', () => {
+    const dev = { DATABASE_URL: 'x', AUTH_HMAC_KEY: prodOk.AUTH_HMAC_KEY };
+    expect(() => parseEnv({ ...dev, AI_EST_WEEK_MICRO: '0' })).toThrow(/AI_EST_WEEK_MICRO/);
+    expect(() => parseEnv({ ...dev, AI_EST_MEAL_MICRO: '0' })).toThrow(/AI_EST_MEAL_MICRO/);
+    expect(parseEnv({ ...dev, AI_EST_WEEK_MICRO: '1', AI_EST_MEAL_MICRO: '1' })).toMatchObject({ AI_EST_WEEK_MICRO: 1, AI_EST_MEAL_MICRO: 1 });
+    expect(parseEnv(dev)).toMatchObject({ AI_EST_WEEK_MICRO: 150000, AI_EST_MEAL_MICRO: 30000 });
+  });
   it('desenvolvimento aceita padrões', () => {
     const env = parseEnv({ DATABASE_URL: 'x', AUTH_HMAC_KEY: prodOk.AUTH_HMAC_KEY });
     expect(env.AI_PROVIDER).toBe('fake');

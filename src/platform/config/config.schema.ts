@@ -4,6 +4,27 @@ import { parseOldKeys } from '../crypto/envelope.js';
 /** Valor vazio (`NOME=` no .env) vale como ausente: o padrão do esquema se aplica. */
 const blank = <T extends z.ZodType>(schema: T) => z.preprocess((v) => (v === '' ? undefined : v), schema);
 
+/** Host permitido para AI_BASE_URL em produção: a chave da IA vai no cabeçalho de todo pedido para esse destino. */
+export const PROD_AI_HOST = 'openrouter.ai';
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
+const urlOf = (u: string): URL | null => {
+  try {
+    return new URL(u);
+  } catch {
+    return null;
+  }
+};
+/** http só vale para a rede interna: nome de serviço sem ponto (rede do contêiner) ou o próprio computador. */
+const internalHost = (host: string): boolean => LOOPBACK.has(host) || /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/i.test(host);
+const internalHttp = (u: URL): boolean => u.protocol === 'http:' && internalHost(u.hostname);
+/** Banco em produção: TLS (`sslmode` require, verify-ca ou verify-full), salvo host interno (sem ponto ou o próprio computador). */
+const DB_TLS_MODES = new Set(['require', 'verify-ca', 'verify-full']);
+const dbTlsOk = (raw: string): boolean => {
+  const u = urlOf(raw);
+  if (!u || !/^postgres(ql)?:$/.test(u.protocol)) return false;
+  return DB_TLS_MODES.has(u.searchParams.get('sslmode') ?? '') || (u.hostname !== '' && internalHost(u.hostname));
+};
+
 export const EnvSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -27,8 +48,9 @@ export const EnvSchema = z
     AI_BASE_URL: blank(z.url().default('https://openrouter.ai/api/v1').transform((u) => u.replace(/\/+$/, ''))),
     AI_MODEL_WEEK: blank(z.string().min(1).max(120).optional()),
     AI_MODEL_VISION: blank(z.string().min(1).max(120).optional()),
-    AI_EST_WEEK_MICRO: blank(z.coerce.number().int().min(0).default(150000)), // reserva por pedido de semana, em milionésimos de dólar
-    AI_EST_MEAL_MICRO: blank(z.coerce.number().int().min(0).default(30000)),
+    // Reserva por pedido, em milionésimos de dólar. Mínimo 1: com reserva 0, a reserva antes da chamada nunca bate no teto do mês.
+    AI_EST_WEEK_MICRO: blank(z.coerce.number().int().min(1).default(150000)),
+    AI_EST_MEAL_MICRO: blank(z.coerce.number().int().min(1).default(30000)),
     AI_LIMIT_WEEK_PER_HOUR: blank(z.coerce.number().int().min(1).default(10)),
     AI_LIMIT_MEAL_PER_DAY: blank(z.coerce.number().int().min(1).default(20)),
     AI_TIMEOUT_MS_TOTAL: blank(z.coerce.number().int().min(1000).default(90000)),
@@ -102,6 +124,24 @@ export const EnvSchema = z
       ['MAIL_DRIVER=file', env.MAIL_DRIVER === 'file'],
     ];
     if (!env.WEB_BASE_URL.startsWith('https://')) ctx.addIssue({ code: 'custom', message: 'WEB_BASE_URL precisa ser https em produção', path: ['WEB_BASE_URL'] });
+    // Destinos externos: a mensagem diz a regra e nunca o valor.
+    for (const name of ['DATABASE_URL', 'OPS_DATABASE_URL'] as const) {
+      const raw = env[name];
+      if (raw && !dbTlsOk(raw)) {
+        ctx.addIssue({ code: 'custom', message: `${name} precisa de sslmode=require, verify-ca ou verify-full em produção (sem TLS só para host interno sem ponto ou localhost)`, path: [name] });
+      }
+    }
+    const ai = urlOf(env.AI_BASE_URL);
+    if (ai?.protocol !== 'https:' || ai.hostname !== PROD_AI_HOST || ai.username || ai.password) {
+      ctx.addIssue({ code: 'custom', message: `AI_BASE_URL precisa ser https com host ${PROD_AI_HOST} em produção`, path: ['AI_BASE_URL'] });
+    }
+    if (env.S3_ENDPOINT && urlOf(env.S3_ENDPOINT)?.protocol !== 'https:') {
+      ctx.addIssue({ code: 'custom', message: 'S3_ENDPOINT precisa ser https em produção', path: ['S3_ENDPOINT'] });
+    }
+    const pdf = urlOf(env.PDF_BASE_URL);
+    if (!pdf || !(pdf.protocol === 'https:' || internalHttp(pdf))) {
+      ctx.addIssue({ code: 'custom', message: 'PDF_BASE_URL precisa ser https em produção (http só para nome de serviço interno sem ponto ou localhost)', path: ['PDF_BASE_URL'] });
+    }
     for (const [label, isBad] of bad) {
       if (isBad) ctx.addIssue({ code: 'custom', message: `${label} é proibido em produção`, path: [label] });
     }
