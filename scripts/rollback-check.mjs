@@ -123,7 +123,8 @@ function migrateDown(url, tag, confirm) {
 }
 
 async function queues() {
-  return (await import('../dist/platform/queue/queues.js')).QUEUES;
+  // Lê a fonte (o Node 24 tira os tipos sozinho): este script roda em desenvolvimento e no GitHub, onde não há `dist/`.
+  return (await import('../src/platform/queue/queues.ts')).QUEUES;
 }
 
 async function withClient(url, fn) {
