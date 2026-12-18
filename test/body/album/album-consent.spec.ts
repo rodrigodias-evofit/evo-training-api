@@ -153,7 +153,7 @@ describe('isolamento (critério 11)', () => {
     expect((await link(w, w.B.tokens.coach, x)).status).toBe(404);
     expect((await link(w, bAthlete.token, x)).status).toBe(404);
     const exp = Math.floor(Date.now() / 1000) + 300;
-    const sig = signLink(process.env.PHOTO_LINK_SECRET!, ['photo', x, w.B.tenantId, w.B.coachId], exp);
+    const sig = signLink(process.env.PHOTO_LINK_SECRET!, 'photo', ['photo', x, w.B.tenantId, w.B.coachId], exp);
     expect((await openUrl(w, `/v1/photos/${x}/content?exp=${exp}&u=${w.B.tenantId}.${w.B.coachId}&sig=${sig}`)).status).toBe(404);
     expect((await listAlbum(w, w.B.tokens.coach, p.id)).status).toBe(404);
     expect((await compareAlbum(w, bAthlete.token, x, y)).status).toBe(404);

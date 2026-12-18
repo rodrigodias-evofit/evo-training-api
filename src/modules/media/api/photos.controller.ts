@@ -9,7 +9,7 @@ import { PhotoFileInterceptor, PhotoUploadRateInterceptor } from './photo-upload
 import { PHOTO_CONTENT_HEADERS, PhotoIdParamDto, uploadPhotoFieldsSchema } from './photo.dto.js';
 
 /** A guarda da rota 90: assinatura, validade e usuário ativo; depois o serviço repete a checagem de acesso. */
-const PhotoLinkGuard = SignedLinkGuard({ parse: parsePhotoLink, secret: 'PHOTO_LINK_SECRET' });
+const PhotoLinkGuard = SignedLinkGuard({ parse: parsePhotoLink, secret: 'PHOTO_LINK_SECRET', purpose: 'photo' });
 
 /**
  * Rotas 88 a 91 (HIST-ET-023). A foto de refeição é dado de saúde (L-3). As marcas seguem a história:

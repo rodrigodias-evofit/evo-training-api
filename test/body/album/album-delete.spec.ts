@@ -88,7 +88,7 @@ describe('foto pela metade (critério 10c)', () => {
     const { signLink } = await import('../../../src/platform/http/signed-link.js');
     const exp = Math.floor(Date.now() / 1000) + 300;
     for (const x of [pending.id, deleting.id]) {
-      const sig = signLink(process.env.PHOTO_LINK_SECRET!, ['photo', x, p.t.tenantId, p.id], exp);
+      const sig = signLink(process.env.PHOTO_LINK_SECRET!, 'photo', ['photo', x, p.t.tenantId, p.id], exp);
       const res = await fetch(`${(await import('../../support/app.js')).baseUrl(w.app)}/v1/photos/${x}/content?exp=${exp}&u=${p.t.tenantId}.${p.id}&sig=${sig}`);
       expect(res.status).toBe(404);
     }

@@ -22,7 +22,7 @@ export const healthRoutes: Record<string /* 'GET /v1/...' */, (w: ConsentWorld) 
   'GET /v1/photos/:photoId/link': (w) => ({ method: 'GET', path: `/v1/photos/${w.A.ids.photoId}/link`, kinds: ['health', 'health_diary'] }),
   'GET /v1/photos/:photoId/content': (w) => {
     const exp = Math.floor(Date.now() / 1000) + 300;
-    const sig = signLink(process.env.PHOTO_LINK_SECRET!, ['photo', w.A.ids.photoId!, w.A.tenantId, w.A.coachId], exp);
+    const sig = signLink(process.env.PHOTO_LINK_SECRET!, 'photo', ['photo', w.A.ids.photoId!, w.A.tenantId, w.A.coachId], exp);
     // O objeto da foto do seed não existe: com tudo concedido a rota responde 404 (depois da checagem de acesso); sem autorização, 403.
     return { method: 'GET', path: `/v1/photos/${w.A.ids.photoId}/content?exp=${exp}&u=${w.A.tenantId}.${w.A.coachId}&sig=${sig}`, kinds: ['health', 'health_diary'] };
   },

@@ -7,7 +7,7 @@ import { AppError } from '../errors/app-error.js';
 import { NotFoundError } from '../errors/http-errors.js';
 import { ACTOR_LOADER, type ActorLoader } from '../ports/identity.port.js';
 import { currentContext, type RequestContext } from '../tenancy/context.js';
-import { verifyLink } from './signed-link.js';
+import { verifyLink, type LinkPurpose } from './signed-link.js';
 
 /** O que a rota tira do pedido para conferir o link. `null` quando falta algo ou algo está fora do formato (a guarda responde 404). */
 export interface SignedLinkClaims {
@@ -21,6 +21,8 @@ export interface SignedLinkOptions {
   parse(req: Request): SignedLinkClaims | null;
   /** Nome da variável de ambiente com o segredo. */
   secret: keyof Env;
+  /** Finalidade do link: escolhe a chave derivada do segredo (linkKey). */
+  purpose: LinkPurpose;
 }
 export type SignedLinkRequest = Request & { evoCtx?: RequestContext; signedLink?: { tenantId: string; userId: string } };
 
@@ -48,7 +50,7 @@ export function SignedLinkGuard(opts: SignedLinkOptions): Type<CanActivate> {
       const secret = this.env[opts.secret];
       if (!claims || typeof secret !== 'string' || secret.length === 0) throw new NotFoundError();
       const nowSec = Math.floor(this.clock.now().getTime() / 1000);
-      const v = verifyLink(secret, claims.parts, claims.exp, claims.sig, nowSec);
+      const v = verifyLink(secret, opts.purpose, claims.parts, claims.exp, claims.sig, nowSec);
       if (v === 'invalid') throw new NotFoundError();
       if (v === 'expired') throw new AppError('LINK_EXPIRED', 410);
       const base: RequestContext = { requestId: currentContext()?.requestId ?? '', tenantId: claims.tenantId, inTx: false };

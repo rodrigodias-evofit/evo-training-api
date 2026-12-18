@@ -10,7 +10,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const partsOf = (photoId: string, tenantId: string, userId: string): string[] => ['photo', photoId, tenantId, userId];
 
 /**
- * Link da rota 90, preso ao usuário: `u = <equipe>.<usuário>` e `sig = HMAC(PHOTO_LINK_SECRET, photo.<id>.<equipe>.<usuário>.<exp>)`.
+ * Link da rota 90, preso ao usuário: `u = <equipe>.<usuário>` e `sig = HMAC(linkKey(PHOTO_LINK_SECRET, 'photo'), photo.<id>.<equipe>.<usuário>.<exp>)`.
  * Quem abre o link passa de novo pela checagem de acesso (a guarda carrega o usuário; o serviço aplica a política).
  */
 @Injectable()
@@ -24,7 +24,7 @@ export class PhotoLinkService {
     const secret = this.env.PHOTO_LINK_SECRET;
     if (!secret) throw new Error('PHOTO_LINK_SECRET ausente');
     const exp = Math.floor(this.clock.now().getTime() / 1000) + PHOTO_LINK_TTL_SEC;
-    const sig = signLink(secret, partsOf(photoId, tenantId, userId), exp);
+    const sig = signLink(secret, 'photo', partsOf(photoId, tenantId, userId), exp);
     return { url: `/v1/photos/${photoId}/content?exp=${exp}&u=${tenantId}.${userId}&sig=${sig}`, expiresAt: new Date(exp * 1000).toISOString().replace('.000Z', 'Z') };
   }
 }

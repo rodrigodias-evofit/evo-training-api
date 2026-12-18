@@ -132,7 +132,7 @@ describe('acesso a cada abertura (critério 5)', () => {
     // link montado para o administrador (assinatura válida) também não abre: a política recusa quem não é dono nem treinador vinculado
     const { signLink } = await import('../../src/platform/http/signed-link.js');
     const exp = Math.floor(Date.now() / 1000) + 300;
-    const sig = signLink(process.env.PHOTO_LINK_SECRET!, ['photo', id, w.A.tenantId, w.A.adminId], exp);
+    const sig = signLink(process.env.PHOTO_LINK_SECRET!, 'photo', ['photo', id, w.A.tenantId, w.A.adminId], exp);
     expect((await openUrl(w, `/v1/photos/${id}/content?exp=${exp}&u=${w.A.tenantId}.${w.A.adminId}&sig=${sig}`)).status).toBe(404);
   });
 });

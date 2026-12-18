@@ -4,9 +4,9 @@ import { signLink, type SignedLinkClaims } from '../../../platform/http/index.js
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const partsOf = (exportId: string, tenantId: string, userId: string): string[] => ['export', exportId, tenantId, userId];
 
-/** Rota 99: o caminho relativo da rota 100, assinado com PHOTO_LINK_SECRET. O `u` prende o link ao usuário e à equipe. */
+/** Rota 99: o caminho relativo da rota 100, assinado com a chave de exportação derivada de PHOTO_LINK_SECRET. O `u` prende o link ao usuário e à equipe. */
 export function exportLinkUrl(secret: string, exportId: string, tenantId: string, userId: string, exp: number): string {
-  const sig = signLink(secret, partsOf(exportId, tenantId, userId), exp);
+  const sig = signLink(secret, 'export', partsOf(exportId, tenantId, userId), exp);
   return `/v1/me/exports/${exportId}/download?exp=${exp}&u=${tenantId}.${userId}&sig=${sig}`;
 }
 

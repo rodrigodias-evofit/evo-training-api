@@ -68,6 +68,18 @@ describe('link assinado (rota 100)', () => {
     expect(a.at(-1)).toEqual({ actor_user_id: p.id, object_id: exportId, subject_user_id: p.id, meta: { exportId } });
   });
 
+  it('assinatura com o segredo puro ou com a chave de foto não abre a exportação: 404; o link emitido abre (chave por finalidade)', async () => {
+    const { createHmac } = await import('node:crypto');
+    const { linkKey } = await import('../../src/platform/http/signed-link.js');
+    const secret = process.env.PHOTO_LINK_SECRET!;
+    const exp = Math.floor(Date.now() / 1000) + 300;
+    const msg = `export.${exportId}.${p.t.tenantId}.${p.id}.${exp}`;
+    const url = (sig: string) => `/v1/me/exports/${exportId}/download?exp=${exp}&u=${p.t.tenantId}.${p.id}&sig=${sig}`;
+    expect((await openUrl(w, url(createHmac('sha256', secret).update(msg).digest('hex')))).status).toBe(404);
+    expect((await openUrl(w, url(createHmac('sha256', linkKey(secret, 'photo')).update(msg).digest('hex')))).status).toBe(404);
+    expect((await openUrl(w, url(createHmac('sha256', linkKey(secret, 'export')).update(msg).digest('hex')))).status).toBe(200);
+  });
+
   it('depois de 301 s: 410 LINK_EXPIRED; sig, u, exp ou exportId alterados: 404', async () => {
     const url: string = (await exportLink(w, p.token, exportId)).body.url;
     const other = await person(w, { consents: ['health_diary'] });

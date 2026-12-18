@@ -13,7 +13,7 @@ import {
 } from './privacy.dto.js';
 
 /** Guarda do link assinado da rota 100: a mesma da rota 90 (HIST-ET-023), com o segredo PHOTO_LINK_SECRET. */
-const ExportLinkGuard = SignedLinkGuard({ parse: parseExportLink, secret: 'PHOTO_LINK_SECRET' });
+const ExportLinkGuard = SignedLinkGuard({ parse: parseExportLink, secret: 'PHOTO_LINK_SECRET', purpose: 'export' });
 
 /**
  * Rotas 97 a 103 (HIST-ET-027): exportar os dados, apagar a conta, histórico de acesso e aviso de privacidade.

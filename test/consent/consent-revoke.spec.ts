@@ -297,7 +297,7 @@ describe('HIST-ET-026: foto de álbum depois da revogação de album ou album_co
     );
     const content = () => {
       const exp = Math.floor(Date.now() / 1000) + 300;
-      const sig = signLink(process.env.PHOTO_LINK_SECRET!, ['photo', photoId, w.A.tenantId, w.A.coachId], exp);
+      const sig = signLink(process.env.PHOTO_LINK_SECRET!, 'photo', ['photo', photoId, w.A.tenantId, w.A.coachId], exp);
       return api<any>(w.app, 'GET', `/v1/photos/${photoId}/content?exp=${exp}&u=${w.A.tenantId}.${w.A.coachId}&sig=${sig}`);
     };
     const calls = {
