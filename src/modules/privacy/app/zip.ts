@@ -20,7 +20,7 @@ const SAFE = /^[a-z0-9][a-z0-9._/-]{0,199}$/;
 /**
  * Monta o ZIP da exportação: `dados/<path>.json`, `fotos/<path>`, `manifest.json` e `leia-me.txt`. As fotos (.jpg) entram sem compressão.
  * Soma dos arquivos acima de `maxBytes`: lança ExportTooLarge antes de montar. Foto que não abre entra em `skipped` (UNREADABLE).
- * Caminho fora do formato (`..`, maiúscula, espaço) é erro de programa: o participante monta o caminho.
+ * Caminho fora do formato (`..`, absoluto, maiúscula, espaço, repetido) é erro de programa: o participante monta o caminho.
  */
 export async function buildExportZip(
   entries: AsyncIterable<ExportEntry>,
@@ -31,7 +31,8 @@ export async function buildExportZip(
   const skipped: ZipResult['skipped'] = [];
   let total = 0;
   const add = (path: string, bytes: Buffer, store: boolean) => {
-    if (!SAFE.test(path) || path.includes('..') || path in out) throw new Error('EXPORT_PATH_INVALID');
+    // `//` só aparece quando o participante manda caminho absoluto (`dados/` + `/etc/...`): também é recusado.
+    if (!SAFE.test(path) || path.includes('..') || path.includes('//') || path in out) throw new Error('EXPORT_PATH_INVALID');
     total += bytes.length;
     if (total > meta.maxBytes) throw new ExportTooLarge();
     out[path] = store ? [new Uint8Array(bytes), { level: 0 }] : new Uint8Array(bytes);
