@@ -6,7 +6,7 @@ import type { Env } from '../../../platform/config/config.schema.js';
 import { Db, GateService } from '../../../platform/db/index.js';
 import { AppError } from '../../../platform/errors/index.js';
 import { truncateIp } from '../../../platform/logging/index.js';
-import { EMAIL_LOCK_LIMIT, IP_LOCK_LIMIT, SESSION_TTL_DAYS, rolesCsv, rolesFromFlags } from '../domain/roles.js';
+import { EMAIL_LOCK_LIMIT, IP_LOCK_LIMIT, rolesCsv, rolesFromFlags } from '../domain/roles.js';
 import { SessionRepository } from '../infra/session.repository.js';
 import { UserRepository } from '../infra/user.repository.js';
 import { PasswordService } from './password.service.js';
@@ -100,7 +100,6 @@ export class LoginService implements OnModuleInit {
           deviceId: input.deviceId ?? null,
           deviceLabel: input.deviceLabel ?? null,
           userAgent: userAgent ? userAgent.slice(0, 200) : null,
-          ttlDays: SESSION_TTL_DAYS,
         });
         await this.users.touchLogin(u.user_id);
         await this.audit.record('auth.login', {

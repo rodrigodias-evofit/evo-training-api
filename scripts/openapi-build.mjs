@@ -356,6 +356,9 @@ const doc = {
       post: {
         operationId: 'login',
         summary: 'Entrar com e-mail e senha',
+        description:
+          'A sessão de `client: web` vence em 30 dias; a de `client: mobile`, em 180 dias. As duas caem antes com 30 dias sem uso. ' +
+          'O prazo não se renova: vencida, a sessão responde 401 AUTH_REQUIRED e a pessoa entra de novo.',
         security: [],
         requestBody: { required: true, content: json(ref('LoginRequest')) },
         responses: {
@@ -512,6 +515,7 @@ const doc = {
       post: {
         operationId: 'acceptInvite',
         summary: 'Aceitar o convite: cria o usuário e abre a sessão',
+        description: 'A sessão aberta segue o prazo do login: 30 dias para `client: web` e 180 dias para `client: mobile`.',
         security: [],
         requestBody: { required: true, content: json(ref('InviteAcceptRequest')) },
         responses: {

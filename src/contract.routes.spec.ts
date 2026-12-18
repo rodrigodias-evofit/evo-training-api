@@ -7,7 +7,8 @@ import { featureModules } from './modules.js';
 import { messages } from './platform/errors/index.js';
 import { HttpModule } from './platform/http/index.js';
 import { PUBLIC_KEY, ROLES_KEY } from './platform/http/decorators.js';
-import { THROTTLERS } from './platform/http/http.module.js';
+import { buildThrottlers } from './platform/http/http.module.js';
+import type { SessionLookup } from './platform/http/session-lookup.js';
 import { rateLimitIp } from './platform/http/client-ip.js';
 import { openapi, type Json } from './testing/contract-compare.js';
 import { pendingS3, pendingS4 } from '../test/authz/matrix.js';
@@ -99,6 +100,7 @@ describe('contract/openapi.json contra os controladores', () => {
 describe('limite das rotas públicas que consomem código (L-82)', () => {
   const fakeCtx = (path: string) =>
     ({ switchToHttp: () => ({ getRequest: () => ({ path, headers: {} }) }) }) as unknown as ExecutionContext;
+  const THROTTLERS = buildThrottlers({ isValid: async () => false } as unknown as SessionLookup);
   const auth = THROTTLERS.find((t) => t.name === 'auth')!;
   const ip = THROTTLERS.find((t) => t.name === 'ip')!;
   const skips = (t: typeof auth, path: string) => (t.skipIf as (c: ExecutionContext) => boolean)(fakeCtx(path));

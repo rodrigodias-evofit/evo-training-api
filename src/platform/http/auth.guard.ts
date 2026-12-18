@@ -2,10 +2,10 @@ import { CanActivate, ExecutionContext, Inject, Injectable } from '@nestjs/commo
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import { parseToken } from '../crypto/token.js';
-import { Db } from '../db/db.js';
 import { AppError } from '../errors/app-error.js';
 import { als, currentContext, type Actor, type RequestContext } from '../tenancy/context.js';
 import { PUBLIC_KEY, ROLES_KEY, type Role } from './decorators.js';
+import { bearerOf, SessionLookup } from './session-lookup.js';
 
 /** Porta para gravar `authz.denied`. O módulo de identidade liga ao AuditService (platform não importa módulo: BR-4). */
 export interface AuthzDeniedRecorder {
@@ -13,23 +13,13 @@ export interface AuthzDeniedRecorder {
 }
 export const AUTHZ_DENIED_RECORDER = Symbol('AUTHZ_DENIED_RECORDER');
 
-interface SessionRow {
-  session_id: string;
-  user_id: string;
-  client: string;
-  revoked_at: Date | null;
-  is_admin: boolean;
-  is_coach: boolean;
-  is_athlete: boolean;
-}
-
 type EvoRequest = Request & { evoCtx?: RequestContext };
 
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
-    private readonly db: Db,
+    private readonly sessions: SessionLookup,
     @Inject(AUTHZ_DENIED_RECORDER) private readonly denied: AuthzDeniedRecorder,
   ) {}
 
@@ -38,28 +28,12 @@ export class AuthGuard implements CanActivate {
     if (this.reflector.getAllAndOverride<boolean>(PUBLIC_KEY, targets)) return true;
 
     const req = ctx.switchToHttp().getRequest<EvoRequest>();
-    const header = req.headers.authorization;
-    const raw = typeof header === 'string' && header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+    const raw = bearerOf(req);
     const parsed = raw ? parseToken(raw) : null;
     if (!parsed) throw new AppError('AUTH_REQUIRED', 401);
 
-    // Uma consulta, sem cache: a revogação vale já na requisição seguinte.
-    const row = await this.db.asTenant(parsed.tenantId, () =>
-      this.db.transaction(async () => {
-        const rows = await this.db.client().$queryRaw<SessionRow[]>`
-          SELECT s.id AS session_id, s.user_id, s.client, s.revoked_at, u.is_admin, u.is_coach, u.is_athlete
-          FROM sessions s JOIN users u ON u.tenant_id = s.tenant_id AND u.id = s.user_id
-          WHERE s.tenant_id = ${parsed.tenantId}::uuid AND s.token_hash = ${parsed.hash} AND s.expires_at > now()
-            AND s.last_used_at > now() - interval '30 days' AND u.status = 'active'`;
-        const found = rows[0];
-        if (found && !found.revoked_at) {
-          await this.db.client().$executeRaw`
-            UPDATE sessions SET last_used_at = now()
-            WHERE id = ${found.session_id}::uuid AND last_used_at < now() - interval '5 minutes'`;
-        }
-        return found;
-      }),
-    );
+    // A mesma consulta que o limitador já fez neste pedido (SessionLookup guarda o resultado por pedido).
+    const row = await this.sessions.find(req);
     if (!row) throw new AppError('AUTH_REQUIRED', 401);
     if (row.revoked_at) throw new AppError('AUTH_SESSION_REVOKED', 401);
 

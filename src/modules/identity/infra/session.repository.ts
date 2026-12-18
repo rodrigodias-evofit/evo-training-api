@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Db } from '../../../platform/db/index.js';
+import { SESSION_TTL_DAYS } from '../domain/roles.js';
 
 export interface NewSession {
   userId: string;
@@ -8,7 +9,6 @@ export interface NewSession {
   deviceId: string | null;
   deviceLabel: string | null;
   userAgent: string | null;
-  ttlDays: number;
 }
 export interface OpenSession {
   id: string;
@@ -21,11 +21,13 @@ export interface OpenSession {
 export class SessionRepository {
   constructor(private readonly db: Db) {}
 
+  /** O prazo sai do cliente (SESSION_TTL_DAYS): quem chama não escolhe. */
   async insert(s: NewSession): Promise<string> {
+    const ttlDays = SESSION_TTL_DAYS[s.client];
     const rows = await this.db.client().$queryRaw<{ id: string }[]>`
       INSERT INTO sessions (tenant_id, user_id, token_hash, client, device_id, device_label, user_agent, expires_at)
       VALUES (app_tenant_id(), ${s.userId}::uuid, ${s.tokenHash}, ${s.client}, ${s.deviceId}::uuid, ${s.deviceLabel},
-              ${s.userAgent}, now() + make_interval(days => ${s.ttlDays}::int))
+              ${s.userAgent}, now() + make_interval(days => ${ttlDays}::int))
       RETURNING id`;
     return rows[0]!.id;
   }

@@ -69,10 +69,29 @@ describe('limitador (L-82)', () => {
     expect(anon[120]).toBe(429);
   }, 60_000);
 
+  it('token inventado não sobe o limite por IP: conta no limite sem token (120) e gasta a mesma contagem', async () => {
+    const ip = '192.0.2.40';
+    // `Bearer x` e um token no formato certo que não existe: os dois respondem 401 e contam como pedido sem token.
+    const fake = `${A.tenantId}.${'x'.repeat(43)}`;
+    const statuses: number[] = [];
+    for (let i = 0; i < 121; i++) {
+      const headers = { authorization: i % 2 ? 'Bearer x' : `Bearer ${fake}` };
+      statuses.push((await api(app, 'GET', '/v1/me', { ip, headers })).status);
+    }
+    expect(statuses.slice(0, 120).every((s) => s === 401)).toBe(true);
+    expect(statuses[120]).toBe(429);
+    // O link de foto (sem token) do mesmo IP também está esgotado: a contagem é a mesma.
+    const link = '/v1/photos/00000000-0000-4000-8000-000000000000/content?exp=4102444800&u=x.y&sig=' + '0'.repeat(64);
+    expect((await api(app, 'GET', link, { ip })).status).toBe(429);
+    // Token válido no mesmo IP segue no limite com token (L-127).
+    expect((await api(app, 'GET', '/v1/me', { token: A.tokens.admin, ip })).status).toBe(200);
+  }, 60_000);
+
   it('a chave do limite por token é o hash, nunca o token', async () => {
     // O armazenamento do limitador é em memória: o token não pode aparecer como chave. Confere pela função de rastreio.
-    const { THROTTLERS } = await import('../../src/platform/http/http.module.js');
-    const t = THROTTLERS.find((x) => x.name === 'token')!;
+    const { buildThrottlers } = await import('../../src/platform/http/http.module.js');
+    const { SessionLookup } = await import('../../src/platform/http/session-lookup.js');
+    const t = buildThrottlers(app.get(SessionLookup)).find((x) => x.name === 'token')!;
     const ctx = { switchToHttp: () => ({ getRequest: () => ({ headers: { authorization: `Bearer ${A.tokens.coach}` } }) }) };
     const tracker = await t.getTracker!({}, ctx as never);
     expect(tracker).toMatch(/^[0-9a-f]{64}$/);

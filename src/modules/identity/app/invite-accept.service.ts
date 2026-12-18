@@ -5,7 +5,7 @@ import { Db, GateService, isUniqueViolation, raisedText } from '../../../platfor
 import { AppError } from '../../../platform/errors/index.js';
 import { InviteAcceptedBus } from '../../../platform/events/index.js';
 import { maskEmail } from '../domain/invite.js';
-import { SESSION_TTL_DAYS, rolesCsv, rolesFromFlags } from '../domain/roles.js';
+import { rolesCsv, rolesFromFlags } from '../domain/roles.js';
 import { InviteRepository } from '../infra/invite.repository.js';
 import { SessionRepository } from '../infra/session.repository.js';
 import { TeamUserRepository } from '../infra/team-user.repository.js';
@@ -129,7 +129,6 @@ export class InviteAcceptService {
           deviceId: input.deviceId ?? null,
           deviceLabel: input.deviceLabel ?? null,
           userAgent: userAgent ? userAgent.slice(0, 200) : null,
-          ttlDays: SESSION_TTL_DAYS,
         });
         await this.users.touchLogin(userId);
         const profile = (await this.users.profile(userId))!;
