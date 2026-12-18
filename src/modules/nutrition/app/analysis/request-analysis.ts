@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { Db } from '../../../../platform/db/index.js';
+import { Db, isUniqueViolation } from '../../../../platform/db/index.js';
 import { AppError, NotFoundError } from '../../../../platform/errors/index.js';
 import { FLAG_READER, type FlagReader } from '../../../../platform/features/index.js';
 import { BossService } from '../../../../platform/queue/index.js';
@@ -8,8 +8,6 @@ import { AccessGate } from '../../../access/index.js';
 import { AiRequestService } from '../../../ai/index.js';
 import { PhotoService } from '../../../media/index.js';
 import { AnalysisRepository } from '../../infra/analysis.repository.js';
-
-const isUniqueViolation = (e: unknown): boolean => /23505|unique constraint/i.test(`${(e as Error)?.message ?? ''} ${JSON.stringify((e as { meta?: unknown })?.meta ?? {})}`);
 
 /**
  * Rota 86 (HIST-ET-024). A primeira verificação que falha responde: chave `real_photo_ai` (FEATURE_DISABLED); (b) `meal_ai`; (f) `health_diary`;
@@ -47,7 +45,7 @@ export class RequestAnalysis {
         return { aiRequestId, analysisId };
       });
     } catch (e) {
-      if (isUniqueViolation(e)) throw new AppError('CONFLICT', 409); // outra análise abriu entre a leitura e a gravação (meal_analyses_one_open)
+      if (isUniqueViolation(e, 'meal_analyses_one_open')) throw new AppError('CONFLICT', 409); // outra análise abriu entre a leitura e a gravação
       throw e;
     }
   }
