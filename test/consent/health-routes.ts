@@ -17,7 +17,8 @@ export const healthRoutes: Record<string /* 'GET /v1/...' */, (w: ConsentWorld) 
   // A foto é a de refeição do seed. Nas rotas 89 e 90 a política da finalidade decide: para foto de refeição valem (a) e (f), não `album` (`kinds`).
   'GET /v1/athletes/:athleteId/meals': (w) => ({ method: 'GET', path: `/v1/athletes/${w.athleteId}/meals` }),
   'GET /v1/athletes/:athleteId/meals/summary': (w) => ({ method: 'GET', path: `/v1/athletes/${w.athleteId}/meals/summary?date=2027-01-04` }),
-  'POST /v1/athletes/me/photos': () => ({ method: 'POST', path: '/v1/athletes/me/photos', as: 'athlete', body: { purpose: 'meal' } }),
+  // A rota 88 leva health_diary e album desde o contrato do sprint 6 (HIST-ET-026); para foto de refeição só vale (f) `health_diary` (`kinds`).
+  'POST /v1/athletes/me/photos': () => ({ method: 'POST', path: '/v1/athletes/me/photos', as: 'athlete', body: { purpose: 'meal' }, kinds: ['health_diary'] }),
   'GET /v1/photos/:photoId/link': (w) => ({ method: 'GET', path: `/v1/photos/${w.A.ids.photoId}/link`, kinds: ['health', 'health_diary'] }),
   'GET /v1/photos/:photoId/content': (w) => {
     const exp = Math.floor(Date.now() / 1000) + 300;
@@ -41,7 +42,14 @@ export const healthRoutes: Record<string /* 'GET /v1/...' */, (w: ConsentWorld) 
  * Rotas de saúde que ainda respondem 501 (o corpo vem com a história dona). O teste exige o 501 e reprova quando a rota deixa de ser 501 sem
  * entrar em `healthRoutes`. Lista curta: as histórias 018, 023, 024, 025 e 026 a esvaziam.
  */
-export const pendingHealthRoutes: Record<string, (w: ConsentWorld) => RequestSpec> = {};
+export const pendingHealthRoutes: Record<string, (w: ConsentWorld) => RequestSpec> = {
+  // Contrato do sprint 6. HIST-ET-025: medidas (92), lidas pelo treinador vinculado. HIST-ET-026: álbum (93) pelo treinador e comparação (94) só pelo aluno.
+  'GET /v1/athletes/:athleteId/measurements': (w) => ({ method: 'GET', path: `/v1/athletes/${w.athleteId}/measurements` }),
+  'GET /v1/athletes/:athleteId/album': (w) => ({ method: 'GET', path: `/v1/athletes/${w.athleteId}/album` }),
+  'GET /v1/athletes/me/album/compare': () => ({
+    method: 'GET', path: `/v1/athletes/me/album/compare?a=${randomUUID()}&b=${randomUUID()}`, as: 'athlete',
+  }),
+};
 
 /**
  * Rotas de saúde que são LISTAS (HIST-ET-018, rota 67): sem a autorização em vigor elas não dão 403, elas tiram o aluno da lista e respondem 200 sem erro e sem pista.

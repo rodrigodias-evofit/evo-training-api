@@ -10,7 +10,7 @@ import { api, createTestApp } from '../support/app.js';
 import { connect, createTestDatabase, type TestDatabase } from '../support/db.js';
 import { grantConsent, seedFull, type TeamSeed } from '../support/seed-full.js';
 import { newMailDir } from '../support/team-flows.js';
-import { PERSONAS, pendingS2, pendingS3, pendingS4, pendingS5, pendingUntil007, routeCases, type Persona, type World } from './matrix.js';
+import { PERSONAS, pendingS2, pendingS3, pendingS4, pendingS5, pendingS6, pendingUntil007, routeCases, type Persona, type World } from './matrix.js';
 
 let td: TestDatabase;
 let admin: pg.Client;
@@ -128,12 +128,14 @@ describe('cobertura da matriz', () => {
   );
 
   it('toda rota autenticada do contrato tem linha na matriz ou está na lista pendente', () => {
-    const covered = new Set([...routeCases.map((r) => r.contract), ...pendingUntil007.map((r) => r.contract), ...pendingS2, ...pendingS3, ...pendingS4, ...pendingS5.map((r) => r.contract)]);
+    const covered = new Set([...routeCases.map((r) => r.contract), ...pendingUntil007.map((r) => r.contract), ...pendingS2, ...pendingS3, ...pendingS4, ...pendingS5.map((r) => r.contract), ...pendingS6.map((r) => r.contract)]);
     expect(pendingS2.filter((k) => !authenticated.includes(k) || routeCases.some((c) => c.contract === k))).toEqual([]);
     expect(pendingS3.filter((k) => !authenticated.includes(k) || routeCases.some((c) => c.contract === k))).toEqual([]);
     expect(pendingS4.filter((k) => !authenticated.includes(k) || routeCases.some((c) => c.contract === k))).toEqual([]);
     expect(pendingS5.filter((r) => !authenticated.includes(r.contract) || routeCases.some((c) => c.contract === r.contract))).toEqual([]);
     expect(new Set(pendingS5.map((r) => r.contract)).size, 'rota repetida na pendingS5').toBe(pendingS5.length);
+    expect(pendingS6.filter((r) => !authenticated.includes(r.contract) || routeCases.some((c) => c.contract === r.contract))).toEqual([]);
+    expect(new Set(pendingS6.map((r) => r.contract)).size, 'rota repetida na pendingS6').toBe(pendingS6.length);
     expect(authenticated.filter((k) => !covered.has(k))).toEqual([]);
   });
   it('toda linha da matriz existe no contrato e a lista pendente não repete linha da matriz', () => {
@@ -153,6 +155,14 @@ describe('cobertura da matriz', () => {
   }
   for (const r of pendingS5) {
     it(`pendente do sprint 5 (rota ${r.n}) ${r.contract} ainda responde 501 (se mudar, mova para a matriz)`, async () => {
+      const res = await api<{ error: { code: string } }>(app, r.method, r.path, { token: userOf(r.as)!.token, body: r.body, headers: r.headers });
+      expect([res.status, res.body.error?.code], res.text).toEqual([501, 'NOT_IMPLEMENTED']);
+      const anon = await api<{ error: { code: string } }>(app, r.method, r.path, { body: r.body, headers: r.headers });
+      expect(anon.status, 'sem token: 401 antes do 501').toBe(401);
+    });
+  }
+  for (const r of pendingS6) {
+    it(`pendente do sprint 6 (rota ${r.n}) ${r.contract} ainda responde 501 (se mudar, mova para a matriz)`, async () => {
       const res = await api<{ error: { code: string } }>(app, r.method, r.path, { token: userOf(r.as)!.token, body: r.body, headers: r.headers });
       expect([res.status, res.body.error?.code], res.text).toEqual([501, 'NOT_IMPLEMENTED']);
       const anon = await api<{ error: { code: string } }>(app, r.method, r.path, { body: r.body, headers: r.headers });
