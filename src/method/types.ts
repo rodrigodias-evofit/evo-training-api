@@ -35,6 +35,7 @@ export interface WeekItem {
   sets: number | null;
   reps: number | null;
   durationSec: number | null;
+  restSec?: number | null | undefined;
   distanceM: number | null;
   calories: number | null;
   load: Load;

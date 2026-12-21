@@ -5,6 +5,7 @@ import {
   diffItemSchema, diffResponseSchema, diffValuesSchema, blockInputSchema, itemInputSchema, pendingChangeSchema, rowsPerDaySchema, validateWeekRequestSchema,
   validationSchema, violationSchema,
 } from './content.dto.js';
+import { mergeContent, mergedToTreeDays } from '../domain/week-merge.js';
 import { versionIdParamSchema } from './dto.js';
 
 // Rotas 51 a 54 (HIST-ET-014).
@@ -59,6 +60,21 @@ const withBlock = (patch: Record<string, unknown>) => ({ days: [{ ...day(1), blo
 const ok = (v: unknown) => contentBodySchema.safeParse(v).success;
 
 describe('rota 51: o que o corpo aceita e recusa', () => {
+  it('aceita o descanso de 1 a 3600 segundos independente da duração da série', () => {
+    for (const restSec of [null, 1, 75, 3600]) expect(ok(withItem({ restSec, durationSec: 30 }))).toBe(true);
+    for (const restSec of [0, -1, 1.5, 3601, '75']) expect(ok(withItem({ restSec }))).toBe(false);
+  });
+
+  it('preserva o descanso se um cliente antigo omitir o campo e permite apagá-lo explicitamente', () => {
+    const input = (patch: Record<string, unknown>) => contentBodySchema.parse(withItem(patch)).days;
+    const stored = mergedToTreeDays(mergeContent(input({ restSec: 75 }), []).days);
+    stored[0]!.blocks[0]!.items[0]!.id = uuid;
+    const saved = (patch: Record<string, unknown>) => mergeContent(input({ id: uuid, ...patch }), stored).days[0]!.blocks[0]!.items[0]!.restSec;
+    expect(saved({})).toBe(75);
+    expect(saved({ restSec: 30 })).toBe(30);
+    expect(saved({ restSec: null })).toBeNull();
+  });
+
   it('árvore válida, vazia e com marca de mudança mantida', () => {
     expect(ok({ days: [] })).toBe(true);
     expect(ok({ days: [day(1), day(7)] })).toBe(true);

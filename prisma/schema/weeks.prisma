@@ -101,6 +101,7 @@ model WeekItem {
   sets              Int?      @db.SmallInt
   reps              Int?      @db.SmallInt
   perSide           Boolean   @default(false) @map("per_side")
+  restSec           Int?      @map("rest_sec")
   durationSec       Int?      @map("duration_sec")
   distanceM         Int?      @map("distance_m")
   calories          Int?

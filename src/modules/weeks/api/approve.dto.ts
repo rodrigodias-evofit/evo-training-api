@@ -49,6 +49,7 @@ export const athleteItemSchema = z.object({
   reps: z.number().int().min(1).max(200).nullable(),
   perSide: z.boolean(),
   durationSec: z.number().int().min(1).max(7200).nullable(),
+  restSec: z.number().int().min(1).max(3600).nullable().optional(),
   distanceM: z.number().int().min(1).max(100000).nullable(),
   calories: z.number().int().min(1).max(1000).nullable(),
   loadKind: loadKindSchema,

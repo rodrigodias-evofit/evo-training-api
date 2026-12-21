@@ -10,6 +10,7 @@ export interface ItemIn {
   reps: number | null;
   perSide: boolean;
   durationSec: number | null;
+  restSec?: number | null | undefined;
   distanceM: number | null;
   calories: number | null;
   loadKind: 'none' | 'pct_1rm' | 'rpe';
@@ -76,7 +77,8 @@ export function mergeContent(input: DayIn[], stored: TreeDay[]): MergeResult {
     }
     return {
       key: s ? s.id : `new:${(fresh += 1)}`, persisted: s !== undefined,
-      exerciseId: it.exerciseId, sets: it.sets, reps: it.reps, perSide: it.perSide, durationSec: it.durationSec, distanceM: it.distanceM, calories: it.calories,
+      exerciseId: it.exerciseId, sets: it.sets, reps: it.reps, perSide: it.perSide, durationSec: it.durationSec,
+      restSec: it.restSec === undefined ? s?.restSec ?? null : it.restSec, distanceM: it.distanceM, calories: it.calories,
       loadKind: it.loadKind, loadValue: it.loadValue, rpe: it.rpe, note: it.note,
       origin: s?.origin ?? 'coach', change, retestRecommended: s?.retestRecommended ?? false,
     };
@@ -108,7 +110,7 @@ export function mergedToTreeDays(days: MergedDay[]): TreeDay[] {
           id: `block:${d.dayIndex}:${b.part}:${position}`, part: b.part, position, kind: b.kind, title: b.title, format: b.format, formatParams: b.formatParams,
           description: b.description,
           items: b.items.map((i, pos): TreeItem => ({
-            id: i.key, position: pos, exerciseId: i.exerciseId, sets: i.sets, reps: i.reps, perSide: i.perSide, durationSec: i.durationSec, distanceM: i.distanceM,
+            id: i.key, position: pos, exerciseId: i.exerciseId, sets: i.sets, reps: i.reps, perSide: i.perSide, durationSec: i.durationSec, restSec: i.restSec ?? null, distanceM: i.distanceM,
             calories: i.calories, loadKind: i.loadKind, loadValue: i.loadValue, rpe: i.rpe, note: i.note, origin: i.origin, change: i.change,
             retestRecommended: i.retestRecommended,
           })),

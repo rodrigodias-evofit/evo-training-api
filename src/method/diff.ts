@@ -28,7 +28,7 @@ function volDir(a: WeekItem, b: WeekItem): Dir {
 }
 const stable = (p: Record<string, string | number>): string => JSON.stringify(Object.keys(p).sort().map(k => [k, p[k]]));
 const layoutChanged = (a: WeekItem, b: WeekItem): boolean =>
-  a.position !== b.position || a.blockKind !== b.blockKind || a.format !== b.format || stable(a.formatParams) !== stable(b.formatParams);
+  (a.restSec ?? null) !== (b.restSec ?? null) || a.position !== b.position || a.blockKind !== b.blockKind || a.format !== b.format || stable(a.formatParams) !== stable(b.formatParams);
 
 function classify(cur: WeekItem, prev: WeekItem): ChangeCategory {
   const l = loadDir(cur.load, prev.load);

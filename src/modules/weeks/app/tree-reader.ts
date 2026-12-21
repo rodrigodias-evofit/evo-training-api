@@ -7,7 +7,7 @@ interface Row {
   block_id: string | null; part: 1 | 2 | null; block_pos: number | null; kind: string | null; block_title: string | null; format: string | null;
   format_params: Record<string, number | null> | null; description: string | null;
   item_id: string | null; item_pos: number | null; exercise_id: string | null; sets: number | null; reps: number | null; per_side: boolean | null;
-  duration_sec: number | null; distance_m: number | null; calories: number | null; load_kind: StoredLoadKind | null; load_value: number | null; rpe: number | null;
+  duration_sec: number | null; rest_sec: number | null; distance_m: number | null; calories: number | null; load_kind: StoredLoadKind | null; load_value: number | null; rpe: number | null;
   note: string | null; origin: 'ai' | 'coach' | null; change_field: 'pct_1rm' | 'rpe' | null; change_from: number | null; change_to: number | null;
   change_state: 'pending' | 'confirmed' | 'reverted' | null; retest_recommended: boolean | null;
 }
@@ -21,7 +21,7 @@ export class TreeReader {
     const rows = await this.db.client().$queryRaw<Row[]>`
       SELECT d.day_index, d.title AS day_title, d.parts,
              b.id AS block_id, b.part, b.position AS block_pos, b.kind, b.title AS block_title, b.format, b.format_params, b.description,
-             i.id AS item_id, i.position AS item_pos, i.exercise_id, i.sets, i.reps, i.per_side, i.duration_sec, i.distance_m, i.calories, i.load_kind,
+             i.id AS item_id, i.position AS item_pos, i.exercise_id, i.sets, i.reps, i.per_side, i.duration_sec, i.rest_sec, i.distance_m, i.calories, i.load_kind,
              i.load_value::float8 AS load_value, i.rpe::float8 AS rpe, i.note, i.origin, i.change_field, i.change_from::float8 AS change_from,
              i.change_to::float8 AS change_to, i.change_state, i.retest_recommended
       FROM week_days d
@@ -48,7 +48,7 @@ export class TreeReader {
       }
       if (r.item_id === null) continue;
       const item: TreeItem = {
-        id: r.item_id, position: r.item_pos!, exerciseId: r.exercise_id!, sets: r.sets, reps: r.reps, perSide: r.per_side!, durationSec: r.duration_sec,
+        id: r.item_id, position: r.item_pos!, exerciseId: r.exercise_id!, sets: r.sets, reps: r.reps, perSide: r.per_side!, durationSec: r.duration_sec, restSec: r.rest_sec,
         distanceM: r.distance_m, calories: r.calories, loadKind: r.load_kind!, loadValue: r.load_value, rpe: r.rpe, note: r.note, origin: r.origin!,
         change: r.change_state && r.change_field ? { field: r.change_field, from: r.change_from!, to: r.change_to!, state: r.change_state } : null,
         retestRecommended: r.retest_recommended!,

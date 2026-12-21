@@ -43,6 +43,7 @@ export interface TreeItem {
   reps: number | null;
   perSide: boolean;
   durationSec: number | null;
+  restSec?: number | null | undefined;
   distanceM: number | null;
   calories: number | null;
   loadKind: StoredLoadKind;

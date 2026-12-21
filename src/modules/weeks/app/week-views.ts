@@ -43,7 +43,7 @@ export class WeekViews {
           const x = infos.get(i.exerciseId);
           return {
             id: i.id, position: i.position, exerciseId: i.exerciseId, exerciseName: x?.namePt ?? '', exerciseArchived: x?.archived ?? false, videoQuery: x?.videoQuery ?? null,
-            sets: i.sets, reps: i.reps, perSide: i.perSide, durationSec: i.durationSec, distanceM: i.distanceM, calories: i.calories, loadKind: i.loadKind,
+            sets: i.sets, reps: i.reps, perSide: i.perSide, durationSec: i.durationSec, restSec: i.restSec ?? null, distanceM: i.distanceM, calories: i.calories, loadKind: i.loadKind,
             loadValue: i.loadValue, rpe: i.rpe, note: i.note, origin: i.origin, change: i.change, retestRecommended: i.retestRecommended,
           };
         }),
@@ -64,7 +64,7 @@ export class WeekViews {
         ...b,
         items: b.items.map((i) => ({
           id: i.id, position: i.position, exerciseId: i.exerciseId, exerciseName: infos.get(i.exerciseId)?.namePt ?? '', videoQuery: infos.get(i.exerciseId)?.videoQuery ?? null,
-          sets: i.sets, reps: i.reps, perSide: i.perSide, durationSec: i.durationSec, distanceM: i.distanceM, calories: i.calories, loadKind: i.loadKind,
+          sets: i.sets, reps: i.reps, perSide: i.perSide, durationSec: i.durationSec, restSec: i.restSec ?? null, distanceM: i.distanceM, calories: i.calories, loadKind: i.loadKind,
           loadValue: i.loadValue, rpe: i.rpe, note: i.note,
         })),
       }))),

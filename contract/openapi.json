@@ -15890,6 +15890,15 @@
             "minimum": 1,
             "maximum": 7200
           },
+          "restSec": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 3600,
+            "description": "Intervalo sugerido entre séries, em segundos. O aluno pode ajustar no próprio treino."
+          },
           "distanceM": {
             "type": [
               "integer",
@@ -16452,6 +16461,15 @@
             "minimum": 1,
             "maximum": 7200
           },
+          "restSec": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 3600,
+            "description": "Intervalo sugerido entre séries, em segundos. O aluno pode ajustar no próprio treino."
+          },
           "distanceM": {
             "type": [
               "integer",
@@ -16923,6 +16941,14 @@
               "integer",
               "null"
             ]
+          },
+          "restSec": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 3600
           },
           "distanceM": {
             "type": [
@@ -17432,6 +17458,15 @@
             ],
             "minimum": 1,
             "maximum": 7200
+          },
+          "restSec": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 3600,
+            "description": "Intervalo sugerido entre séries, em segundos. O aluno pode ajustar no próprio treino."
           },
           "distanceM": {
             "type": [

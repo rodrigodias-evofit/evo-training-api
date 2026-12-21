@@ -4,7 +4,7 @@ import { countByCategory, diffWeeks, type ChangeCategory, type WeekItem, type We
 // Quem classifica cada item é `diffWeeks` do motor; aqui só se juntam nomes e valores.
 
 export type Counts = Record<ChangeCategory, number>;
-export interface DiffValues { loadKind: string; loadValue: number | null; sets: number | null; reps: number | null; durationSec: number | null; distanceM: number | null; calories: number | null }
+export interface DiffValues { loadKind: string; loadValue: number | null; sets: number | null; reps: number | null; durationSec: number | null; restSec?: number | null | undefined; distanceM: number | null; calories: number | null }
 export interface DiffItem {
   itemId: string | null;
   dayIndex: number;
@@ -17,7 +17,7 @@ export interface DiffItem {
 }
 
 const valuesOf = (i: WeekItem): DiffValues => ({
-  loadKind: i.load.kind, loadValue: i.load.value, sets: i.sets, reps: i.reps, durationSec: i.durationSec, distanceM: i.distanceM, calories: i.calories,
+  loadKind: i.load.kind, loadValue: i.load.value, sets: i.sets, reps: i.reps, durationSec: i.durationSec, restSec: i.restSec ?? null, distanceM: i.distanceM, calories: i.calories,
 });
 const indexById = (t: WeekTree | null): Map<string, WeekItem> => new Map((t?.days ?? []).flatMap((d) => d.items.map((i): [string, WeekItem] => [i.id, i])));
 

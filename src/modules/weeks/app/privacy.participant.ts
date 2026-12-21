@@ -29,7 +29,7 @@ export class WeeksPrivacyParticipant implements PersonalDataParticipant {
               'parte', b.part, 'posicao', b.position, 'tipo', b.kind, 'titulo', b.title, 'formato', b.format, 'parametros', b.format_params, 'descricao', b.description,
               'itens', COALESCE((SELECT json_agg(json_build_object(
                 'posicao', i.position, 'exercicioId', i.exercise_id, 'exercicio', e.name_pt, 'series', i.sets, 'repeticoes', i.reps, 'porLado', i.per_side,
-                'duracaoSeg', i.duration_sec, 'distanciaM', i.distance_m, 'calorias', i.calories, 'tipoCarga', i.load_kind, 'carga', i.load_value, 'rpe', i.rpe,
+                'duracaoSeg', i.duration_sec, 'descansoSeg', i.rest_sec, 'distanciaM', i.distance_m, 'calorias', i.calories, 'tipoCarga', i.load_kind, 'carga', i.load_value, 'rpe', i.rpe,
                 'nota', i.note) ORDER BY i.position) FROM week_items i JOIN exercises e ON e.id = i.exercise_id WHERE i.block_id = b.id), '[]'::json)
             ) ORDER BY b.part, b.position) FROM week_blocks b WHERE b.day_id = d.id), '[]'::json)
           ) ORDER BY d.day_index) FROM week_days d WHERE d.version_id = v.id), '[]'::json)

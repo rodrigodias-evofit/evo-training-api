@@ -15,7 +15,7 @@ export function toMethodTree(days: TreeDay[], refs: ReadonlyMap<string, Exercise
           const exercise = refs.get(i.exerciseId);
           if (!exercise) return []; // não acontece: a chave estrangeira e o catálogo da equipe garantem o exercício
           return [{
-            id: i.id, exercise, blockKind: b.kind as BlockKind, part: b.part, position: i.position, sets: i.sets, reps: i.reps, durationSec: i.durationSec,
+            id: i.id, exercise, blockKind: b.kind as BlockKind, part: b.part, position: i.position, sets: i.sets, reps: i.reps, durationSec: i.durationSec, restSec: i.restSec ?? null,
             distanceM: i.distanceM, calories: i.calories, load: { kind: i.loadKind, value: i.loadValue }, format: b.format as Format | null,
             formatParams: Object.fromEntries(Object.entries(b.formatParams).filter((e): e is [string, number] => e[1] !== null)), groupMode: 'solo',
             videoQuery: videoQueries.get(i.exerciseId) ?? null, changeState: i.change?.state ?? null,

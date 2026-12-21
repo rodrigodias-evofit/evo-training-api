@@ -52,6 +52,7 @@ export function schemeOf(i: TreeItem): string | null {
   const parts = [
     i.sets && i.reps ? `${i.sets}x${i.reps}${i.perSide ? ' por lado' : ''}` : null,
     i.durationSec ? `${i.durationSec} s` : null, i.distanceM ? `${i.distanceM} m` : null, i.calories ? `${i.calories} cal` : null, loadText(i),
+    i.restSec ? `Descanso ${i.restSec} s` : null,
   ].filter(Boolean).join(' · ');
   if (!parts) return null;
   return parts.length > 80 ? `${parts.slice(0, 79)}…` : parts; // o contrato aceita 80; nunca provoca 422 por tamanho

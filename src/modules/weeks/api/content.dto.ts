@@ -20,6 +20,7 @@ export const itemInputSchema = z.object({
   reps: z.number().int().min(L.reps.min).max(L.reps.max).nullable(),
   perSide: z.boolean(),
   durationSec: z.number().int().min(L.durationSec.min).max(L.durationSec.max).nullable(),
+  restSec: z.number().int().min(1).max(3600).nullable().optional(),
   distanceM: z.number().int().min(L.distanceM.min).max(L.distanceM.max).nullable(),
   calories: z.number().int().min(L.calories.min).max(L.calories.max).nullable(),
   loadKind: z.enum(LOAD_KINDS_INPUT),
@@ -87,6 +88,7 @@ export const diffValuesSchema = z.object({
   sets: z.number().int().nullable(),
   reps: z.number().int().nullable(),
   durationSec: z.number().int().nullable(),
+  restSec: z.number().int().min(1).max(3600).nullable().optional(),
   distanceM: z.number().int().nullable(),
   calories: z.number().int().nullable(),
 });
