@@ -19,6 +19,7 @@ export interface AcceptInput {
   name: string;
   password: string;
   birthDate?: string;
+  equipment?: string[];
   acceptedDocs: { docKind: 'terms' | 'privacy'; version: number }[];
   client: 'web' | 'mobile';
   deviceLabel?: string;
@@ -56,6 +57,7 @@ export class InviteAcceptService {
           teamName: (await this.invites.teamName()) ?? '',
           roles: { admin: inv.is_admin, coach: inv.is_coach, athlete: inv.is_athlete },
           emailMasked: maskEmail(inv.email),
+          ...(inv.is_athlete ? { equipmentOptions: await this.invites.equipmentOptions() } : {}),
           documents: docs.map((d) => ({ docKind: d.doc_kind, version: d.version, bodyPt: d.body_pt })),
         };
       }),
@@ -91,6 +93,7 @@ export class InviteAcceptService {
           if (!input.birthDate) throw new AppError('VALIDATION_FAILED', 422);
           if (!(await this.teamUsers.isAdultOnBrasiliaToday(input.birthDate))) throw new AppError('AGE_UNDER_18', 422);
         }
+        if (!inv.is_athlete && input.equipment !== undefined) throw new AppError('VALIDATION_FAILED', 422);
         // (4) Senha.
         if (!passwordHash) throw new AppError('PASSWORD_WEAK', 422);
         // (5) E-mail que passou a existir depois do convite.
@@ -120,6 +123,7 @@ export class InviteAcceptService {
           coachId: inv.coach_id,
           isAthlete: inv.is_athlete,
           invitedBy: inv.created_by,
+          equipment: input.equipment,
         }); // dentro da transação: erro do tratador desfaz o aceite
         const { token, hash } = newToken(parsed.tenantId);
         const sessionId = await this.sessions.insert({

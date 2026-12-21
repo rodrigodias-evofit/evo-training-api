@@ -15,6 +15,7 @@ import { AthletesListRepository } from './infra/athletes-list.repository.js';
 import { InjuryRepository } from './infra/injury.repository.js';
 import { MarksRepository } from './infra/marks.repository.js';
 import { ProfileRepository } from './infra/profile.repository.js';
+import { InviteAcceptedBus } from '../../platform/events/index.js';
 import { PersonalDataRegistry } from '../../platform/privacy/index.js';
 import { AthletesPrivacyParticipant } from './app/privacy.participant.js';
 
@@ -30,6 +31,8 @@ import { AthletesPrivacyParticipant } from './app/privacy.participant.js';
 })
 export class AthletesModule implements OnModuleInit {
   constructor(
+    private readonly invites: InviteAcceptedBus,
+    private readonly profiles: ProfileService,
     private readonly personalData: PersonalDataRegistry,
     private readonly privacyParticipant: AthletesPrivacyParticipant,
     private readonly revoked: ConsentRevokedRegistry,
@@ -40,5 +43,10 @@ export class AthletesModule implements OnModuleInit {
   onModuleInit(): void {
     this.personalData.register(this.privacyParticipant); // HIST-ET-027: participante de dados pessoais
     this.revoked.register(this.injuryHandler);
+    this.invites.register({
+      handle: async ({ isAthlete, userId, equipment }) => {
+        if (isAthlete && equipment?.length) await this.profiles.saveEquipment(userId, equipment);
+      },
+    });
   }
 }

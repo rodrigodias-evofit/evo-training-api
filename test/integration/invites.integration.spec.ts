@@ -86,6 +86,7 @@ describe('critério 2: aceite, uso único, vencimento e reenvio', () => {
     expect(ins.body).toMatchObject({ teamName: A.name, roles: COACH_ROLES, emailMasked: 'a***@exemplo.test' });
     expect(ins.body.documents.map((d: any) => [d.docKind, d.version]).sort()).toEqual([['privacy', 2], ['terms', 1]]);
     expect(ins.text).not.toContain('aceita1@');
+    expect(ins.body).not.toHaveProperty('equipmentOptions');
 
     const r = await accept(token);
     expect(r.status, r.text).toBe(201);
@@ -199,6 +200,20 @@ describe('critério 3: EMAIL_IN_USE', () => {
 });
 
 describe('critério 5: tratador do convite dentro da transação do aceite', () => {
+  it('o aluno escolhe equipamentos no convite e o treinador vinculado lê a lista na ficha', async () => {
+    const email = 'aluno-equipamento@exemplo.test';
+    const { token } = await invite(email, ATHLETE_ROLES, { coachId: A.coachId });
+    const info = await api<any>(app, 'POST', '/v1/auth/invites/inspect', { body: { token } });
+    expect(info.body.equipmentOptions).toContainEqual({ code: 'band', namePt: 'Elástico' });
+    const birthDate = await brasiliaDate(admin, '-30 years');
+    expect((await accept(token, { birthDate, equipment: ['nao_existe'] })).status).toBe(422);
+    expect(await usersByEmail(email)).toHaveLength(0);
+    const ok = await accept(token, { birthDate, equipment: ['dumbbell', 'band'] });
+    expect(ok.status, ok.text).toBe(201);
+    const sheet = await api<any>(app, 'GET', `/v1/athletes/${ok.body.user.id}/profile`, { token: A.tokens.coach });
+    expect(sheet.body).toMatchObject({ equipment: ['band', 'dumbbell'], complete: false, bodyweightOnly: false });
+  });
+
   it('recebe o evento dentro da transação; se lança erro, o aceite inteiro é desfeito', async () => {
     const bus = app.get(InviteAcceptedBus);
     const seen: Array<{ inTx: boolean; coachId: string | null; isAthlete: boolean; invitedBy: string | null; tenantId: string }> = [];

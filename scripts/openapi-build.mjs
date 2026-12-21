@@ -540,7 +540,7 @@ const doc = {
           ...invalid,
           409: errorResponse('EMAIL_IN_USE (o e-mail já existe em alguma equipe)'),
           410: errorResponse('TOKEN_INVALID (convite inexistente, usado, revogado ou vencido)'),
-          422: errorResponse('AGE_UNDER_18 (aluno menor de 18 anos), PASSWORD_WEAK (senha fora de 10 a 128 caracteres ou senha comum) ou VALIDATION_FAILED (documentos vigentes não aceitos ou aluno sem birthDate)'),
+          422: errorResponse('AGE_UNDER_18 (aluno menor de 18 anos), PASSWORD_WEAK (senha fora de 10 a 128 caracteres ou senha comum) ou VALIDATION_FAILED (documentos vigentes não aceitos, equipamento inválido ou aluno sem birthDate)'),
           ...common,
         },
       },
@@ -924,11 +924,11 @@ const doc = {
     '/v1/athletes/me/preferences': {
       put: {
         operationId: 'putMyPreferences',
-        summary: 'O aluno escolhe se aparece no quadro da turma (padrão desligado)',
+        summary: 'O aluno atualiza seus equipamentos e/ou sua participação no quadro da turma',
         security: bearer,
         'x-roles': ['athlete'],
         requestBody: { required: true, content: json(ref('PreferencesRequest')) },
-        responses: { ...noContent, ...invalid, ...authed, ...forbidden, ...common },
+        responses: { ...noContent, ...invalid, ...authed, ...forbidden, 422: errorResponse('VALIDATION_FAILED (equipamento desconhecido)'), ...common },
       },
     },
     // ---- HIST-ET-010: autorizações e chaves gerais (rotas 37, 38, 39 e 104) ----
@@ -2478,6 +2478,7 @@ const doc = {
         teamName: { type: 'string' },
         roles: ref('Roles'),
         emailMasked: { type: 'string' },
+        equipmentOptions: { type: 'array', items: ref('CatalogCodeName'), description: 'Opções para o convite de aluno.' },
         documents: { type: 'array', items: ref('InviteDocument') },
       }),
       InviteAcceptRequest: obj(['token', 'name', 'password', 'acceptedDocs', 'client'], {
@@ -2485,6 +2486,7 @@ const doc = {
         name: { type: 'string', minLength: 1, maxLength: 120 },
         password: { type: 'string', maxLength: 128 },
         birthDate: { type: 'string', format: 'date' },
+        equipment: uniqueArray(lookupCode, { maxItems: 17, description: 'Só para alunos. Lista vazia indica treino com o peso do corpo.' }),
         acceptedDocs: {
           type: 'array',
           items: obj(['docKind', 'version'], { docKind: { type: 'string', enum: ['terms', 'privacy'] }, version: { type: 'integer', minimum: 1 } }),
@@ -2638,7 +2640,11 @@ const doc = {
         note: nullable({ type: 'string', maxLength: 300 }),
         closedOn: date,
       }),
-      PreferencesRequest: obj(['showOnBoard'], { showOnBoard: { type: 'boolean' } }),
+      PreferencesRequest: {
+        ...obj([], { showOnBoard: { type: 'boolean' }, equipment: uniqueArray(lookupCode, { maxItems: 17 }) }),
+        minProperties: 1,
+        description: 'Envie ao menos um campo. Os campos omitidos são preservados. Uma lista vazia remove os equipamentos.',
+      },
       // ---- HIST-ET-010 ----
       ConsentTextsResponse: obj(['texts'], {
         texts: {

@@ -1137,7 +1137,7 @@
             }
           },
           "422": {
-            "description": "AGE_UNDER_18 (aluno menor de 18 anos), PASSWORD_WEAK (senha fora de 10 a 128 caracteres ou senha comum) ou VALIDATION_FAILED (documentos vigentes não aceitos ou aluno sem birthDate)",
+            "description": "AGE_UNDER_18 (aluno menor de 18 anos), PASSWORD_WEAK (senha fora de 10 a 128 caracteres ou senha comum) ou VALIDATION_FAILED (documentos vigentes não aceitos, equipamento inválido ou aluno sem birthDate)",
             "content": {
               "application/json": {
                 "schema": {
@@ -3840,7 +3840,7 @@
     "/v1/athletes/me/preferences": {
       "put": {
         "operationId": "putMyPreferences",
-        "summary": "O aluno escolhe se aparece no quadro da turma (padrão desligado)",
+        "summary": "O aluno atualiza seus equipamentos e/ou sua participação no quadro da turma",
         "security": [
           {
             "bearerAuth": []
@@ -3885,6 +3885,16 @@
           },
           "403": {
             "description": "FORBIDDEN (o papel do usuário não pode usar esta rota)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED (equipamento desconhecido)",
             "content": {
               "application/json": {
                 "schema": {
@@ -13506,6 +13516,13 @@
           "emailMasked": {
             "type": "string"
           },
+          "equipmentOptions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogCodeName"
+            },
+            "description": "Opções para o convite de aluno."
+          },
           "documents": {
             "type": "array",
             "items": {
@@ -13541,6 +13558,16 @@
           "birthDate": {
             "type": "string",
             "format": "date"
+          },
+          "equipment": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z_]{2,30}$"
+            },
+            "uniqueItems": true,
+            "maxItems": 17,
+            "description": "Só para alunos. Lista vazia indica treino com o peso do corpo."
           },
           "acceptedDocs": {
             "type": "array",
@@ -14519,14 +14546,22 @@
       },
       "PreferencesRequest": {
         "type": "object",
-        "required": [
-          "showOnBoard"
-        ],
         "properties": {
           "showOnBoard": {
             "type": "boolean"
+          },
+          "equipment": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z_]{2,30}$"
+            },
+            "uniqueItems": true,
+            "maxItems": 17
           }
-        }
+        },
+        "minProperties": 1,
+        "description": "Envie ao menos um campo. Os campos omitidos são preservados. Uma lista vazia remove os equipamentos."
       },
       "ConsentTextsResponse": {
         "type": "object",

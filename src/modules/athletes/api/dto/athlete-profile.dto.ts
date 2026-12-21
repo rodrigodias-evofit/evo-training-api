@@ -7,7 +7,7 @@ import { athleteRefParamSchema } from './athletes.dto.js';
 // Rotas 29 a 36 (HIST-ET-011). Ficha e marcas são dado comum; lesão (rotas 33 a 35) é dado de saúde e nunca aparece
 // nas respostas das rotas 28, 29, 31 e 32.
 const lookupCode = z.string().regex(/^[a-z_]{2,30}$/); // formato; se o código existe é regra de negócio (422)
-const unique = (a: string[]) => new Set(a).size === a.length;
+const equipmentSchema = z.array(lookupCode).max(17).refine((a) => new Set(a).size === a.length, 'sem repetição');
 export const goalSchema = z.enum(['strength', 'hypertrophy', 'conditioning', 'weight_loss', 'general']);
 export const levelSchema = z.enum(['beginner', 'intermediate', 'advanced']);
 export { PROFILE_FIELDS };
@@ -37,7 +37,7 @@ export const putProfileRequestSchema = z.object({
   level: levelSchema.nullable(),
   daysPerWeek: z.number().int().min(1).max(7).nullable(),
   minutesPerSession: z.number().int().min(20).max(180).nullable(),
-  equipment: z.array(lookupCode).max(17).refine(unique, 'sem repetição'),
+  equipment: equipmentSchema,
 });
 
 // Rotas 31 e 32
@@ -81,7 +81,10 @@ export const updateInjuryRequestSchema = z.object({
 });
 
 // Rota 36
-export const preferencesRequestSchema = z.object({ showOnBoard: z.boolean() });
+export const preferencesRequestSchema = z.object({
+  showOnBoard: z.boolean().optional(),
+  equipment: equipmentSchema.optional(),
+}).refine((body) => body.showOnBoard !== undefined || body.equipment !== undefined);
 
 export class AthleteRefDto extends createZodDto(athleteRefParamSchema) {}
 export class AthleteMarkParamDto extends createZodDto(athleteMarkParamSchema) {}

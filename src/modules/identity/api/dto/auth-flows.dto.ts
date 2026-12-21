@@ -25,6 +25,7 @@ export const inviteInspectResponseSchema = z.object({
   teamName: z.string(),
   roles: rolesSchema,
   emailMasked: z.string(),
+  equipmentOptions: z.array(z.object({ code: z.string(), namePt: z.string() })).optional(),
   documents: z.array(inviteDocumentSchema),
 });
 
@@ -34,6 +35,7 @@ export const inviteAcceptRequestSchema = z.object({
   name: z.string().min(1).max(120),
   password: z.string().max(128), // PASSWORD_WEAK, 422
   birthDate: z.iso.date().optional(), // obrigatório para aluno: AGE_UNDER_18 ou VALIDATION_FAILED
+  equipment: z.array(z.string().regex(/^[a-z_]{2,30}$/)).max(17).refine((codes) => new Set(codes).size === codes.length).optional(),
   acceptedDocs: z.array(z.object({ docKind: termsDocKindSchema, version: z.number().int().min(1) })),
   client: z.enum(['web', 'mobile']),
   deviceLabel: z.string().max(80).optional(),

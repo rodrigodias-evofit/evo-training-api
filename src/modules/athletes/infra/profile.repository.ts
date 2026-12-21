@@ -58,6 +58,8 @@ export class ProfileRepository {
   }
 
   async replaceEquipment(athleteId: string, codes: string[]): Promise<void> {
+    // Aluno e treinador podem salvar ao mesmo tempo, inclusive quando ainda não há linhas para travar.
+    await this.db.client().$executeRaw`SELECT pg_advisory_xact_lock(hashtext('evo.athlete_equipment'), hashtext(${athleteId}::uuid::text))`;
     await this.db.client().$executeRaw`DELETE FROM athlete_equipment WHERE athlete_id = ${athleteId}::uuid`;
     if (codes.length === 0) return;
     await this.db.client().$executeRaw`

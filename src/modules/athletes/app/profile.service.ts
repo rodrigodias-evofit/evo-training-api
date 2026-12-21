@@ -39,19 +39,25 @@ export class ProfileService {
   put(actor: Actor, athleteIdParam: string, input: PutProfileInput): Promise<ProfileDto> {
     return this.db.transaction(async () => {
       const grant = await this.gate.forAthlete(actor, athleteIdParam, { link: true, write: true }, 'athlete.profile');
-      const known = new Set(await this.repo.knownEquipment(input.equipment));
-      if (input.equipment.some((c) => !known.has(c))) throw new AppError('VALIDATION_FAILED', 422);
+      await this.saveEquipment(grant.athleteId, input.equipment);
       await this.repo.upsert(grant.athleteId, input, actor.userId);
-      await this.repo.replaceEquipment(grant.athleteId, input.equipment);
       return this.dto(grant.athleteId);
     });
   }
 
-  /** Rota 36. Só o próprio aluno. Cria a linha de ficha, com os campos nulos, se ela não existir. */
-  setShowOnBoard(actor: Actor, showOnBoard: boolean): Promise<void> {
+  /** Na transação do aceite ou da edição da ficha. */
+  async saveEquipment(athleteId: string, codes: string[]): Promise<void> {
+    const known = new Set(await this.repo.knownEquipment(codes));
+    if (codes.some((code) => !known.has(code))) throw new AppError('VALIDATION_FAILED', 422);
+    await this.repo.replaceEquipment(athleteId, codes);
+  }
+
+  /** Rota 36. Cada escolha do aluno preserva as demais e os campos do treinador. */
+  setPreferences(actor: Actor, input: { showOnBoard?: boolean; equipment?: string[] }): Promise<void> {
     return this.db.transaction(async () => {
       const grant = await this.gate.forAthlete(actor, 'me', { link: true, write: true }, 'athlete.profile');
-      await this.repo.setShowOnBoard(grant.athleteId, showOnBoard);
+      if (input.equipment !== undefined) await this.saveEquipment(grant.athleteId, input.equipment);
+      if (input.showOnBoard !== undefined) await this.repo.setShowOnBoard(grant.athleteId, input.showOnBoard);
     });
   }
 

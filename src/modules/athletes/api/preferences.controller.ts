@@ -14,6 +14,6 @@ export class PreferencesController {
   @Put()
   @HttpCode(204)
   async put(@CurrentActor() actor: Actor, @Body() body: PreferencesDto): Promise<void> {
-    await this.profile.setShowOnBoard(actor, body.showOnBoard);
+    await this.profile.setPreferences(actor, body);
   }
 }

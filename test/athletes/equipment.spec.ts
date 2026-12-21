@@ -18,6 +18,23 @@ const put = (id: string, equipment: unknown) => api<any>(w.app, 'PUT', `/v1/athl
 const stored = async (id: string) => (await rows(w, 'SELECT equipment_code FROM athlete_equipment WHERE athlete_id = $1 ORDER BY 1', [id])).map((r) => r.equipment_code);
 
 describe('equipamento do aluno', () => {
+  it('o aluno atualiza só a própria lista e preserva o resto da ficha', async () => {
+    const s = await student(w);
+    const other = await student(w);
+    const save = (body: object) => api(w.app, 'PUT', '/v1/athletes/me/preferences', { token: s.token, body });
+    await put(s.id, ['band']);
+    await save({ showOnBoard: true });
+    expect((await save({ equipment: ['rings'], athleteId: other.id, goal: 'strength' })).status).toBe(204);
+    expect(await stored(other.id)).toEqual([]);
+    expect((await save({ equipment: ['barbell', 'nao_existe'] })).status).toBe(422);
+    expect((await save({ equipment: ['band', 'band'] })).status).toBe(400);
+    expect((await save({})).status).toBe(400);
+    const sheet = await api(w.app, 'GET', `/v1/athletes/${s.id}/profile`, { token: w.coachToken });
+    expect(sheet.body).toMatchObject({ ...BASE, equipment: ['rings'], showOnBoard: true });
+    expect((await save({ equipment: [] })).status).toBe(204);
+    expect(await stored(s.id)).toEqual([]);
+  });
+
   it('grava as duas linhas e a segunda chamada troca a lista (não acumula)', async () => {
     const s = await student(w);
     const a = await put(s.id, ['barbell', 'dumbbell']);

@@ -36,6 +36,12 @@ export const toInviteDto = (r: InviteRow): InviteDto => ({
 export class InviteRepository {
   constructor(private readonly db: Db) {}
 
+  /** Catálogo global, sem dados da equipe ou do aluno. */
+  async equipmentOptions(): Promise<{ code: string; namePt: string }[]> {
+    return this.db.client().$queryRaw<{ code: string; namePt: string }[]>`
+      SELECT code, name_pt AS "namePt" FROM equipment_types ORDER BY sort, code`;
+  }
+
   async teamName(): Promise<string | null> {
     const r = await this.db.client().$queryRaw<{ name: string }[]>`SELECT name FROM teams WHERE id = app_tenant_id()`;
     return r[0]?.name ?? null;

@@ -5,6 +5,7 @@ export interface InviteAcceptedEvent {
   userId: string;
   coachId: string | null;
   isAthlete: boolean;
+  equipment?: string[];
   invitedBy: string | null;
 }
 export interface InviteAcceptedHandler {
