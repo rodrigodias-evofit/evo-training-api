@@ -99,9 +99,43 @@ const athlete = await one(`SELECT id, tenant_id FROM users WHERE email = 'aluno@
 const coach = await one(`SELECT id FROM users WHERE email = 'treinador@exemplo.test'`);
 if (!athlete || !coach) fail('semente não encontrada: rode `node scripts/e2e-seed.mjs` antes.');
 const tenant = athlete.tenant_id;
+
+// A carga por SQL pula a aprovação que normalmente enfileira o PDF. Após o commit, use a rota do treinador.
+// Uma nova execução recupera pedidos interrompidos sem substituir arquivos ou duplicar trabalhos.
+async function requestMissingPdfs() {
+  const { rows } = await c.query(
+    `SELECT v.id FROM week_versions v JOIN weeks w ON w.id = v.week_id
+     WHERE w.athlete_id = $1 AND w.coach_id = $2 AND v.state = 'published'
+       AND NOT EXISTS (SELECT 1 FROM pdf_artifacts a WHERE a.week_version_id = v.id)
+     ORDER BY w.start_date DESC`, [athlete.id, coach.id],
+  );
+  if (!rows.length) return;
+  const base = stack.apiUrl;
+  if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base)) throw new Error('API de demonstração fora da pilha local.');
+  async function post(path, body, headers = {}) {
+    const response = await fetch(`${base}/v1/${path}`, {
+      method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body),
+    });
+    if (!response.ok) throw new Error(`Falha em ${path} (HTTP ${response.status}).`);
+    return response;
+  }
+  const login = await post('auth/login', { email: 'treinador@exemplo.test', password: 'senha-de-teste-10', client: 'web' });
+  const { token } = await login.json();
+  const authorization = `Bearer ${token}`;
+  try {
+    for (const { id } of rows) {
+      const response = await post(`week-versions/${id}/pdf`, {}, { authorization, 'idempotency-key': randomUUID() });
+      await response.json();
+    }
+  } finally {
+    await post('auth/logout', {}, { authorization });
+  }
+  console.log(`demo-seed: PDFs solicitados para ${rows.length} semanas.`);
+}
+
 if ((await one('SELECT count(*)::int AS n FROM weeks WHERE athlete_id = $1', [athlete.id])).n > 0) {
-  console.log('demo-seed: o aluno de exemplo já tem semanas; nada foi gravado.');
-  await c.end();
+  console.log('demo-seed: o aluno de exemplo já tem semanas. Conferindo os PDFs.');
+  try { await requestMissingPdfs(); } finally { await c.end(); }
   process.exit(0);
 }
 const ex = new Map((await c.query('SELECT id, slug FROM exercises WHERE tenant_id IS NULL AND archived_at IS NULL')).rows.map((r) => [r.slug, r.id]));
@@ -229,5 +263,5 @@ try {
   await c.end();
   fail(e instanceof Error ? e.message : String(e));
 }
-await c.end();
+try { await requestMissingPdfs(); } finally { await c.end(); }
 console.log(`demo-seed: ok (${count.weeks} semanas de ${firstMonday} a ${day(monday, 7)}, ${count.sessions} sessões, ${count.sets} séries)`);

@@ -13,5 +13,6 @@ export function configureApp(app: NestExpressApplication, env: Pick<Env, 'TRUST_
   });
   app.useBodyParser('json', { limit: '1mb' });
   const origins = env.CORS_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean);
-  if (origins.length) app.enableCors({ origin: origins, credentials: true });
+  // O app web usa o nome do anexo para salvar o PDF. O navegador oculta esse cabeçalho entre origens.
+  if (origins.length) app.enableCors({ origin: origins, credentials: true, exposedHeaders: ['Content-Disposition'] });
 }

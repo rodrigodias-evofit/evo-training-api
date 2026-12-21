@@ -19,13 +19,13 @@ class EchoController {
   }
 }
 
-async function boot(databaseUrl: string): Promise<{ app: INestApplication; base: string }> {
+async function boot(databaseUrl: string, corsOrigins = ''): Promise<{ app: INestApplication; base: string }> {
   process.env.NODE_ENV = 'test';
   process.env.LOG_LEVEL = 'fatal';
   process.env.DATABASE_URL = databaseUrl;
   const mod = await Test.createTestingModule({ imports: [AppModule], controllers: [EchoController] }).compile();
   const app = mod.createNestApplication<NestExpressApplication>();
-  configureApp(app, { TRUST_PROXY: 'false', CORS_ORIGINS: '' });
+  configureApp(app, { TRUST_PROXY: 'false', CORS_ORIGINS: corsOrigins });
   await app.listen(0, '127.0.0.1');
   const addr = app.getHttpServer().address() as { port: number };
   return { app, base: `http://127.0.0.1:${addr.port}` };
@@ -65,6 +65,19 @@ describe('saúde', () => {
     const r = await fetch(`${down.base}/readyz`);
     expect(r.status).toBe(503);
     expect(await r.json()).toEqual({ db: false, queue: null });
+  });
+  it('permite que o app leia o nome do anexo sem liberar outras origens', async () => {
+    const origin = 'http://127.0.0.1:4313';
+    const server = await boot(td.appUrl, origin);
+    try {
+      const allowed = await fetch(`${server.base}/healthz`, { headers: { Origin: origin } });
+      expect(allowed.headers.get('access-control-allow-origin')).toBe(origin);
+      expect(allowed.headers.get('access-control-expose-headers')).toMatch(/content-disposition/i);
+      const denied = await fetch(`${server.base}/healthz`, { headers: { Origin: 'https://outro.exemplo' } });
+      expect(denied.headers.get('access-control-allow-origin')).toBeNull();
+    } finally {
+      await server.app.close();
+    }
   });
   it('cabeçalhos de segurança do helmet e CORS desligado', async () => {
     const r = await fetch(`${up.base}/healthz`, { headers: { Origin: 'https://outro.exemplo' } });
