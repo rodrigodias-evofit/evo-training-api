@@ -80,6 +80,8 @@ const steps: { name: string; tables: string[]; funcs: string[] }[] = [
   { name: '202701010032_s6_health_text_drop', tables: [], funcs: [] },
   // Aviso de privacidade versão 2: só textos novos em consent_texts
   { name: '202701010033_aviso_v2', tables: [], funcs: [] },
+  // Descanso por exercício: só a coluna week_items.rest_sec
+  { name: '202701010034_week_rest', tables: [], funcs: [] },
 ];
 /** Última migração de cada etiqueta, do mesmo arquivo que o script usa. */
 const releases = JSON.parse(readFileSync(`${root}scripts/release-map.json`, 'utf8')) as Record<string, string>;

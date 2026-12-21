@@ -31,7 +31,7 @@ beforeAll(async () => {
   // A descida da 033 (aviso versão 2) recusa apagar a versão 2 quando já há aceite gravado: é a prova de aceite.
   // Este teste cuida só do texto de saúde, então desce a 033 antes da semente; a semente aceita a versão 1, e a
   // subida no fim do teste aplica a 033 de novo.
-  down('v-032');
+  down('v-032', '--confirm-data-loss'); // passa pela 034, que apaga o descanso prescrito
   ({ teamA: A, teamB: B } = await seedFull(td.adminUrl));
   app = await createTestApp({ appUrl: td.appUrl, opsUrl: td.opsUrl });
 });
@@ -89,7 +89,7 @@ describe('migrações 031 e 032 com dado', () => {
   });
 
   it('com texto puro sem cifra, a 032 para antes de apagar; o backfill cifra e confere; a 032 passa; o texto abre igual', async () => {
-    down('v-031');
+    down('v-031', '--confirm-data-loss'); // passa pela 034, que apaga o descanso prescrito
     expect(await columns('pain_alerts')).toEqual(expect.arrayContaining(['note', 'note_enc']));
     await legacyRows();
 
@@ -134,7 +134,7 @@ describe('migrações 031 e 032 com dado', () => {
   });
 
   it('volta: desce a 032, devolve o texto ao texto puro (só com --confirm), desce a 031 sem perder texto; sobe de novo', async () => {
-    down('v-031');
+    down('v-031', '--confirm-data-loss'); // passa pela 034, que apaga o descanso prescrito
     const cmd = commands.find((c) => c.name === 'health:decrypt-rollback')!;
     expect(await quiet(() => cmd.run([], app))).toBe(1); // sem --confirm não grava
     expect(Number((await admin.query('SELECT count(*) AS n FROM pain_alerts WHERE note IS NOT NULL')).rows[0].n)).toBe(0);
